@@ -7,6 +7,8 @@ alwaysApply: true
 
 The reason for a design choice is the product's goal and the requirements that realize it (`docs/design.ja.md`). Implementation volume and ease are not reasons. If a requirement cannot be met, recommend "do not build it" over a reduced version.
 
+The same holds for work on the repository itself: a check, a gate, a setting, or a text is decided from its purpose, what it checks or what it protects, and is put where that purpose is served. Putting the setting in place or getting the text written is not the goal. The owner's words of 2026-11-28: 「作業を何の目的で実施すべきか考えていないのですか？取り敢えず設定すればいいとか、書けばいいとか考えている？」. V1d21 answered finding F11 (threats T22 and T25) with required checks on `main` (PR #539): they stood at the merge, where they protected nothing that ships and made every PR, documents alone included, wait for CI. Question 21-1 had counted the wait but did not offer, as an option, how it would weigh on a repository where many PRs change documents only. The owner removed the setting on the day PR #539 merged (Issue #340), PR #547 recorded it, and the gate went to the release path, where `release.yml` attests and publishes only a commit whose `main` CI passed (PR #553). A check that reads none of the files a PR changes checks nothing: CI ran on PR #545, which changed only rules, skills, `AGENTS.md`, and `CONTRIBUTING.md`, until PR #551 listed such files in `paths-ignore` (the owner: 「検査していないファイルの変更のCIって何ですか？何を目的で実施ているのですか？…」).
+
 Do not recommend a partial implementation because it is smaller or easier. If a split is real, the same decision names where the rest lives: a roadmap row with an ID and an Issue, or an entry under **Intentionally out of scope**.
 
 Allowed splits:
