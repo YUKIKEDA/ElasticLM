@@ -2,13 +2,15 @@
 
 This is the owner's guide to the release path of design §20.5 (decision 0.109) and the threats it holds against (§5.3
 T22–T25, and T28 for the documentation site of §20.7). `.github/workflows/release.yml` builds, checks, and attests every release; nothing is published without the
-owner's approval. Nothing has been published yet: the first release is the prerelease `v1.0.0-rc.1` (roadmap rows V1e0a and V1e0b).
+owner's approval. The first release, the prerelease `v1.0.0-rc.1` (roadmap rows V1e0a and V1e0b), was published on
+2026-11-29 at 05:22Z (UTC). It is immutable: its notes and files cannot change.
 
 ## One-time setup
 
-Do these once, before the first tag. Each step closes a gap the threat model names.
+Do these once. Each step closes a gap the threat model names. Step 5, nuget.org, and the documentation site are used
+only by a version without a suffix (V1e): an rc pushes no package and publishes no site.
 
-Some of them are done. While `release.yml` is on `main`, a `v*` tag must not start the `publish` job without the
+The others were done before the first tag, `v1.0.0-rc.1`. While `release.yml` is on `main`, a `v*` tag must not start the `publish` job without the
 owner's approval, so the owner set the environment `release` and the tag rulesets before V1e (roadmap row V1d20,
 Issue #339). The owner then turned on immutable releases as well, so that a release published before V1e cannot
 change either. Read with `gh api` on 2026-11-28 between 11:14Z and 11:45Z (UTC):
@@ -44,7 +46,8 @@ change either. Read with `gh api` on 2026-11-28 between 11:14Z and 11:45Z (UTC):
    (https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/about-rulesets).
    The page does not say that a bypass leaves the rules of another ruleset in force. What shows it is the reading of
    `current_user_can_bypass` with `gh api`: `always` for `release-create` and `never` for `release`. Moving or removing
-   a tag as the owner has not been tried: no `v*` tag exists, and pushing one starts `release.yml`.
+   a tag as the owner has not been tried: the only `v*` tag, `v1.0.0-rc.1`, is the tag of a published release, and
+   pushing a tag starts `release.yml`.
 
    The rulesets do not hold against the owner's own account. "You can edit, monitor, and delete existing rulesets in a
    repository"
@@ -94,8 +97,8 @@ Settings → Environments → New environment `release`:
 3. Account → Trusted Publishing → add a policy (https://learn.microsoft.com/en-us/nuget/nuget-org/trusted-publishing):
    - Repository owner `YUKIKEDA`, repository `ElasticLM`, workflow file `release.yml`, environment `release`.
    - Packages: `ElasticLM.*`.
-   - The first release creates the two packages, so the policy needs the scope that allows new packages. After the first
-     release, narrow it to new versions of existing packages.
+   - The first version without a suffix creates the two packages (an rc pushes none), so the policy needs the scope that
+     allows new packages. After that release, narrow it to new versions of existing packages.
 4. In V1e, before the pull request that switches the user documentation to nuget.org, decide whether to reserve the ID
    prefix `ElasticLM.` or to publish first and so take the names
    (https://learn.microsoft.com/en-us/nuget/nuget-org/id-prefix-reservation).
@@ -137,8 +140,9 @@ release is published (design §20.7, T28).
    example with `docker buildx imagetools inspect <image>`), and update them in a pull request if they changed. Raising
    `DOTNET_SDK_VERSION` always changes the Alpine image's tag and digest. The base of the `elm-service` image, in
    `eng/container/Dockerfile`, is raised by Dependabot's pull requests; merge the open one before the release.
-3. Release a candidate first: the owner tags the merge commit on `main` with `v<version>-rc.1` and pushes the tag.
-   Before the tag, check that the date of the version's `CHANGELOG.md` section is the day of the tag, and correct it in a
+3. Release a candidate first: the owner tags the merge commit on `main` with `v<version>-rc.<n>` (`v1.0.0-rc.1`, then
+   `v1.0.0-rc.2`) and pushes the tag. No tag is pushed before [the check before a tag](#the-check-before-a-tag) is done
+   and the owner has read its result. Before the tag, also check that the date of the version's `CHANGELOG.md` section is the day of the tag, and correct it in a
    pull request if not: `release.yml` reads the section but not its date. An
    rc tag (a version with a suffix) publishes only a GitHub prerelease, after the same approval of the environment
    `release` (step 6): the `publish` job pushes nothing to nuget.org or GHCR and attests no image, and the `pages` job
@@ -180,18 +184,53 @@ release is published (design §20.7, T28).
 7. If the push succeeds and publishing the release fails, re-run the `publish` job: the push skips versions that exist.
 8. For a version without a suffix, after `publish`, approve the `github-pages` environment in the same run. The `pages` job deploys the site the `site` job
    built from the tag. The site's artifact is kept for 7 days: approve both environments within that time. If the `pages` job fails because the artifact expired, re-run the `site` job of the same run: `gh run rerun <run ID> --job <site job ID>` (the job IDs are in `gh run view <run ID> --json jobs`). GitHub runs `site` again from the same tag, then `pages`, which needs the approval again; the jobs `site` does not depend on, `publish` among them, are not run again. A run can be re-run for up to 30 days. The tag's run does not run `pnpm audit`, so an advisory published since the tag does not stop it.
-9. When the candidate is good, tag `v<version>` the same way. Until roadmap row A-6, each tag's site replaces the one
-   before it; that row comes before any tag after `v1.0.0`.
+9. When the candidate is good, tag `v<version>` the same way, after the same check. Until roadmap row A-6, each tag's
+   site replaces the one before it; that row comes before any tag after `v1.0.0`.
 
 A run that fails before the draft leaves nothing behind. Fix the cause on `main` and release the next version: a tag is
 never moved.
+
+### The check before a tag
+
+A published release cannot be changed (immutable releases, step 4 of the repository setup). Its notes are the
+version's `CHANGELOG.md` section, which `release.yml` copies as it is, and its documentation is the zip built from the
+tagged commit. So both are checked before the owner gives the tag, on the `main` commit that will be tagged. The owner
+ordered it on 2026-11-29, after `v1.0.0-rc.1`: no page that is wrong, stale, or hard to read is released, since a
+release cannot be changed (Issue #580).
+
+1. Reviewers read every page of `docs/guide/` and `docs/guide.ja/`, and `README.md` and `README.ja.md`, section by
+   section, with no sampling, split by page kind among the reviewers. For `v1.0.0-rc.2` four reviewers took the
+   first half of the reference pages, the second half, the explanation pages with the entry page, and the tutorials
+   with the how-to guides. Each fact (a value, a limit, a default, an error code, a flag, a path, the
+   order of steps, a figure) is read against `src/` and the design. Stale status text, broken links, a difference
+   between English and Japanese, and a paragraph that packs several points are findings too. The findings go on an
+   Issue, and each is fixed in a pull request or answered there with a reason (Issue #580, PR #581). So are the
+   findings of the owner's review of that pull request.
+2. Build the documentation zip as the `site` job of `release.yml` builds it. In `website/`, after
+   `corepack pnpm install --frozen-lockfile`, with `ELASTICLM_SITE_FOR_FILES=1` set:
+
+   ```powershell
+   corepack pnpm exec docusaurus build --locale en --out-dir <folder>
+   corepack pnpm exec docusaurus build --locale ja --out-dir <folder>/ja
+   ```
+
+   Zip the folder, then extract the zip into a new, empty folder.
+3. Open every page of the extracted copy from disk (`file://`), English and Japanese. Each page has its `h1`, and the
+   number of drawn diagrams (an `svg` with `aria-roledescription`, which Mermaid sets) equals the number of `mermaid`
+   blocks in its source page. The site job's `check-mermaid.mjs` opens the site that GitHub Pages serves, over HTTP,
+   not this copy. For PR #581 headless Microsoft Edge opened all 92 pages (46 in each language) this way.
+4. The owner reads the documentation and the version's `CHANGELOG.md` section. The section lists every change a user
+   of the release would notice since the last tag (`git log --merges <last tag>..origin/main`, and the body of each
+   pull request), each item one point. For `v1.0.0-rc.2` the section first named only the documentation zip, and
+   Issue #582 added the documentation changes of PRs #564 to #581 before the tag.
+5. Only then does the owner give the tag (step 3).
 
 ## The container image
 
 The `publish` job of a version without a suffix pushes the `elm-service` image to `ghcr.io/yukikeda/elm-service` (design §20.6); an rc pushes none. A package that is
 published for the first time is private.
 
-1. After the first release pushes it, open the package's settings on GitHub and make it public. This cannot be undone
+1. After the first version without a suffix pushes it, open the package's settings on GitHub and make it public. This cannot be undone
    (https://docs.github.com/en/packages/learn-github-packages/configuring-a-packages-access-control-and-visibility).
 2. In the same settings, give Actions access to this repository only.
 3. Create no personal access token (classic) with `write:packages` or `delete:packages`: GitHub Packages accepts only

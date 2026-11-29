@@ -31,7 +31,7 @@ The independent reviewer of a workflow, or of code that reads untrusted input, i
 
 Before a subagent's report is posted where others can read it, search it for the local account name, network addresses, and the shapes of keys and tokens. A report quotes paths and command output of the machine it ran on. In V1d thirteen reports went to a public Issue after such a search, which found nothing (PR #334).
 
-Before calling a PR ready, and whenever the owner asks for the next step, read the reviews and inline comments of every open PR (`gh pr view <n> --json reviews,comments` and `gh api repos/{owner}/{repo}/pulls/<n>/comments`).
+Before calling a PR ready, and whenever the owner asks for the next step, read the reviews and inline comments of every open PR (`gh pr view <n> --json reviews,comments` and `gh api repos/{owner}/{repo}/pulls/<n>/comments`). The read runs right before `gh pr ready` and before any report that a PR waits for its merge: reading the result of CI is not reading the reviews. In PR #581 the owner's review on 8e9e70b, with six findings to fix and eight suggestions, was submitted at 10:46:32 UTC on 2026-11-29; the agent marked the PR ready at 11:04:45 UTC, right after CI ended, without reading it, and reported the PR as waiting for its merge. The PR merged at 11:05:45 UTC with the findings open, and Issue #584 carries them.
 
 ```text
 # BAD
