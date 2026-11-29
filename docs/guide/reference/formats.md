@@ -619,7 +619,7 @@ A server license that `elm license issue --kind server --feature "pro;seats=5" -
 
 ### The server license file
 
-`elm-server` reads its server license from the `.elmlic` file that its setting `license` names (see [elm-server configuration](server-configuration.md#top-level-settings)). These write that file:
+`elm-server` reads its server license from the `.elmlic` file that its setting `license` names (see [elm-server configuration](server-configuration.md#top-level-settings)). That file is written by:
 
 - [`elm server activate`](elm-cli.md#elm-server-activate)
 - [`elm server refresh`](elm-cli.md#elm-server-refresh)
