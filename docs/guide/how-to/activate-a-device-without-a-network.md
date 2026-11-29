@@ -4,7 +4,24 @@ sidebar_position: 3
 
 # Activate a device without a network
 
-This guide is for a vendor whose customers run the app on devices that never reach `elm-service`, and for the developer who builds the app. The app on the device writes a request file; a person carries it to a computer that can reach the service, where `elm offline process` gets the answer file; the app imports the answer and keeps its license file. The same exchange refreshes the license file before it expires. The guide starts where `elm-service` is running at `http://127.0.0.1:8080`, your terminal has one of its API keys in the environment variable `ELM_API_KEY`, and the service has a product with a feature. [Run the hosted activation service and activate a .NET app online](../tutorials/activate-an-app-online.md) sets all of this up; [Offline activation by file exchange](../explanation/activation.md#offline-activation-by-file-exchange) explains how the exchange works.
+This guide is for a vendor whose customers run the app on devices that never reach `elm-service`, and for the developer who builds the app.
+
+The exchange goes like this:
+
+1. The app on the device writes a request file.
+2. A person carries it to a computer that can reach the service.
+3. There, `elm offline process` gets the answer file.
+4. The app imports the answer and keeps its license file.
+
+The same exchange refreshes the license file before it expires.
+
+The guide starts where:
+
+- `elm-service` is running at `http://127.0.0.1:8080`.
+- Your terminal has one of its API keys in the environment variable `ELM_API_KEY`.
+- The service has a product with a feature.
+
+[Run the hosted activation service and activate a .NET app online](../tutorials/activate-an-app-online.md) sets all of this up. [Offline activation by file exchange](../explanation/activation.md#offline-activation-by-file-exchange) explains how the exchange works.
 
 The figure shows the exchange that the steps below make:
 
@@ -26,23 +43,56 @@ sequenceDiagram
 
 ## Before you start
 
-Type the commands in the folder of the tutorial, with its `tools` folder on your `PATH`. The app below also uses the root public key `root.pub.pem`, the folder `packages` with the two ElasticLM packages, and the file `nuget.config` in the tutorial folder.
+Type the commands in the folder of the tutorial, with its `tools` folder on your `PATH`.
 
-- If the service is stopped, start it again in a second terminal, as in [Start the service](../tutorials/activate-an-app-online.md#start-the-service).
-- If `ELM_API_KEY` is not set, for example because you closed the terminal, make a new API key with `elm-service setup --config service.json`, and read it into `ELM_API_KEY` as in [Set up the service](../tutorials/activate-an-app-online.md#set-up-the-service). `elm-service setup` makes a new key each time it runs, also while the service runs, and the keys it made before stay valid.
+The app below also uses these files of the tutorial folder:
 
-The examples use the values of the tutorial: the product `acme-cad`, its feature `pro`, and the service at `http://127.0.0.1:8080`. Replace them with your own. In the files below, `<product-id>` is the `id` of your product, which this command lists with the product's `code`:
+- the root public key `root.pub.pem`
+- the folder `packages` with the two ElasticLM packages
+- the file `nuget.config`
+
+If the service or the API key is missing:
+
+- **The service is stopped:** start it again in a second terminal, as in [Start the service](../tutorials/activate-an-app-online.md#start-the-service).
+- **`ELM_API_KEY` is not set**, for example because you closed the terminal:
+  1. Make a new API key with `elm-service setup --config service.json`.
+  2. Read it into `ELM_API_KEY` as in [Set up the service](../tutorials/activate-an-app-online.md#set-up-the-service).
+
+  `elm-service setup` makes a new key each time it runs, also while the service runs. The keys it made before stay valid.
+
+The examples use the values of the tutorial:
+
+- the product `acme-cad`
+- its feature `pro`
+- the service at `http://127.0.0.1:8080`
+
+Replace them with your own. In the files below, `<product-id>` is the `id` of your product. This command lists it with the product's `code`:
 
 <!-- steps:run -->
 ```shell
 elm admin request GET /v1/admin/products --url http://127.0.0.1:8080
 ```
 
-In the outputs below, the IDs, the license key, and the times are fake. On your machine they are different every time. Here the device and the connected computer are the same machine; in real use, only the request file and the answer file go from one to the other.
+In the outputs below, the IDs, the license key, and the times are fake. On your machine they are different every time.
+
+Here the device and the connected computer are the same machine. In real use, only the request file and the answer file go from one to the other.
 
 ## Create a license for the device
 
-A device without a network refreshes its license file only when someone carries the files, so give its license a policy with a longer license file. With the defaults, each license file is valid for 30 days and the app keeps working 7 days after that, so someone must carry a refresh at least every 37 days. This policy makes license files valid for 90 days (`tokenLifetime`, 7,776,000 seconds), whose refresh is due in their last 30 days (`refreshWindow`, 2,592,000 seconds); [Set up a policy](set-up-a-policy.md) describes the other settings:
+A device without a network refreshes its license file only when someone carries the files. So give its license a policy with a longer license file.
+
+With the defaults:
+
+- Each license file is valid for 30 days.
+- The app keeps working 7 days after that.
+- So someone must carry a refresh at least every 37 days.
+
+This policy:
+
+- makes license files valid for 90 days (`tokenLifetime`, 7,776,000 seconds)
+- makes their refresh due in their last 30 days (`refreshWindow`, 2,592,000 seconds)
+
+[Set up a policy](set-up-a-policy.md) describes the other settings.
 
 <!-- steps:file path=offline-policy.json -->
 ```json
@@ -82,7 +132,10 @@ dotnet new console -o offline-app
 dotnet add offline-app package ElasticLM.Client --prerelease --source packages
 ```
 
-`dotnet add` also keeps a copy of the packages in NuGet's global packages folder; `dotnet nuget locals global-packages --list` shows where it is, also when the environment variable `NUGET_PACKAGES` moves it. That folder holds the packages of every project on this machine: once you have tried ElasticLM, delete only its folders `elasticlm.licensing` and `elasticlm.client` there.
+`dotnet add` also keeps a copy of the packages in NuGet's global packages folder.
+
+- `dotnet nuget locals global-packages --list` shows where it is, also when the environment variable `NUGET_PACKAGES` moves it.
+- That folder holds the packages of every project on this machine. Once you have tried ElasticLM, delete only its folders `elasticlm.licensing` and `elasticlm.client` there.
 
 Replace the content of `offline-app/Program.cs` with this code. The steps below name the method of `ActivationClient` that each command calls:
 
@@ -249,7 +302,14 @@ static int Refused(LicenseError error)
 }
 ```
 
-The app creates its `ActivationClient` without a service URL, so the client never contacts the service and refreshes nothing on its own; only the command `deactivate` gives it one ([Deactivate a device](deactivate-a-device.md) uses it). The client keeps its installation key, which identifies this copy of the app, and its license file in the data folder of the second argument. Use a new data folder for this guide, `offline-data`: the client refuses to activate in a folder that keeps an activation, such as `client-data` of the tutorial.
+The app creates its `ActivationClient` without a service URL. So the client never contacts the service and refreshes nothing on its own. Only the command `deactivate` gives it one ([Deactivate a device](deactivate-a-device.md) uses it).
+
+The client keeps two things in the data folder of the second argument:
+
+- its installation key, which identifies this copy of the app
+- its license file
+
+Use a new data folder for this guide, `offline-data`. The client refuses to activate in a folder that keeps an activation, such as `client-data` of the tutorial.
 
 ## Make the request on the device
 
@@ -265,7 +325,25 @@ dotnet run --project offline-app -- root.pub.pem offline-data request <offline-l
 file: request.elmreq
 ```
 
-The request file holds the license key, the device's public key, and its machine fingerprints, signed with the installation key, and it expires 7 days after it was made. Keep it where others cannot read it, since anyone with the file has the license key. Until the device imports an answer, the app hands out the same request again. It makes a new one instead when the waiting request is 7 days old by the device's clock, when the app passes `renew: true`, or when the request is for another license key; it then also prints `replaced: discard the earlier request file`.
+The request file holds these, signed with the installation key:
+
+- the license key
+- the device's public key
+- its machine fingerprints
+
+It expires 7 days after it was made. Keep it where others cannot read it, since anyone with the file has the license key.
+
+Until the device imports an answer, the app hands out the same request again. It makes a new one instead in these cases:
+
+- The waiting request is 7 days old by the device's clock.
+- The app passes `renew: true`.
+- The request is for another license key.
+
+It then also prints:
+
+```text
+replaced: discard the earlier request file
+```
 
 ## Hand in the request
 
@@ -282,16 +360,38 @@ elm offline process --url http://127.0.0.1:8080 --in request.elmreq --out respon
 activation 01960000-0000-7000-8000-000000000601, license 01960000-0000-7000-8000-000000000302, seq 1: response.elmresp
 ```
 
+### Who hands in the file
+
 Choose who hands in the file:
 
-- **The customer**, with `elm` and no credentials: `elm offline process` then sends the file to the public entry of the service, which needs none, since the file proves as much as an online request. `elm offline process` takes this path when `ELM_API_KEY` is not set and `elm admin login` has not signed in.
-- **The vendor's administrator**, on the customer's behalf: with `ELM_API_KEY` set, as here, or after `elm admin login`, `elm offline process` sends the file to the administration API, which writes a row of the audit log for each file. The admin UI's offline page does the same.
+- **The customer**, with `elm` and no credentials.
+  - `elm offline process` then sends the file to the public entry of the service.
+  - That entry needs no credentials, since the file proves as much as an online request.
+  - `elm offline process` takes this path when `ELM_API_KEY` is not set and `elm admin login` has not signed in.
+- **The vendor's administrator**, on the customer's behalf.
+  - With `ELM_API_KEY` set, as here, or after `elm admin login`, `elm offline process` sends the file to the administration API.
+  - The administration API writes a row of the audit log for each file.
+  - The admin UI's offline page does the same.
 
-If the answer file gets lost before the device makes another request, hand in the same request again: the service gives the same answer to the same request. Once the device has imported an answer, delete its request file. An older request of the device handed in after a newer one has been processed, such as the activation request after the refresh below, names a sequence number the service has moved past: the service takes it for a copy of the installation (`ELM_CLONE_DETECTED`) and, under the default `cloneStrategy` `deny`, stops the activation.
+### After you hand it in
+
+- **The answer file gets lost** before the device makes another request: hand in the same request again. The service gives the same answer to the same request.
+- **The device has imported an answer:** delete its request file.
+- **An older request is handed in after a newer one has been processed**, such as the activation request after the refresh below:
+  - It names a sequence number the service has moved past.
+  - The service takes it for a copy of the installation (`ELM_CLONE_DETECTED`).
+  - Under the default `cloneStrategy` `deny`, the service stops the activation.
 
 ## Import the answer on the device
 
-Carry `response.elmresp` back to the device. The command `import` calls `ImportResponseAsync` with the file's text, which checks the license file as an online activation does and keeps it, and then calls `Check` for the feature `pro`, as an app does at each start. Import the answer:
+Carry `response.elmresp` back to the device.
+
+The command `import` does two things:
+
+1. It calls `ImportResponseAsync` with the file's text. This checks the license file as an online activation does, and keeps it.
+2. It calls `Check` for the feature `pro`, as an app does at each start.
+
+Import the answer:
 
 <!-- steps:run -->
 ```shell
@@ -307,7 +407,7 @@ sequence: 1
 expires: 2026-04-15 09:30:00Z
 ```
 
-The ID and the time differ on your machine; the feature and the sequence number are the same:
+The ID and the time differ on your machine. The feature and the sequence number are the same:
 
 <!-- steps:expect -->
 ```text
@@ -319,9 +419,17 @@ The device is now activated and works without a network until then, and for its 
 
 ## Refresh the license file
 
-Refresh before the license file expires. The refresh is due when the file's expiry less its `RefreshWindow` has passed, and the app can read both from the verified license, as `ExpiresAt` and `RefreshWindow`. A client without a service URL never refreshes on its own, so the app must ask the user to carry the files. The command `refresh` calls `CreateRefreshRequestAsync`, which needs no license key, and writes the request to a file as `request` does.
+Refresh before the license file expires.
 
-Make the refresh request on the device, hand it in, and import its answer, as for the activation:
+- The refresh is due when the file's expiry less its `RefreshWindow` has passed.
+- The app can read both from the verified license, as `ExpiresAt` and `RefreshWindow`.
+- A client without a service URL never refreshes on its own. So the app must ask the user to carry the files.
+
+The command `refresh` calls `CreateRefreshRequestAsync`, which needs no license key. It writes the request to a file as `request` does.
+
+Do the same three steps as for the activation:
+
+1. Make the refresh request on the device.
 
 <!-- steps:run -->
 ```shell
@@ -332,6 +440,8 @@ dotnet run --project offline-app -- root.pub.pem offline-data refresh refresh.el
 ```text
 file: refresh.elmreq
 ```
+
+2. Hand it in, and import its answer.
 
 <!-- steps:run -->
 ```shell
@@ -354,7 +464,9 @@ activated: pro
 sequence: 2
 ```
 
-Delete `request.elmreq` and `refresh.elmreq` now that their answers are imported. The service refuses a refresh request whose license is suspended, revoked, or expired, as it refuses an online refresh.
+Delete `request.elmreq` and `refresh.elmreq` now that their answers are imported.
+
+The service refuses a refresh request whose license is suspended, revoked, or expired, as it refuses an online refresh.
 
 ## When the service or the app refuses
 
@@ -373,12 +485,14 @@ ELM_REQUEST_MISMATCH: The answer is not for the request this installation waits 
 | Code | What happened | What to do |
 | --- | --- | --- |
 | `ELM_REQUEST_MISMATCH` | The answer is not the answer to the request the app waits for. | Import the answer to the latest request, or make a new request. |
-| `ELM_REQUEST_EXPIRED` | `elm offline process` got this from the service: the request is older than its 7 days, or the device's clock is behind. | Make a new request. When the device's clock is behind, the app passes `renew: true` to `CreateActivationRequestAsync` or `CreateRefreshRequestAsync` to make a new request at once. |
+| `ELM_REQUEST_EXPIRED` | `elm offline process` got this from the service. The request is older than its 7 days, or the device's clock is behind. | Make a new request. When the device's clock is behind, the app passes `renew: true` to `CreateActivationRequestAsync` or `CreateRefreshRequestAsync` to make a new request at once. |
 | `ELM_INVALID_STATE` | The data folder keeps an activation, so the app makes no activation request. | Refresh it instead, or deactivate it first. |
-| `ELM_CLONE_DETECTED` | `elm offline process` got this from the service: the file names a sequence number the activation has moved past, such as an old request handed in after a later one, or a copy of the device's data folder. Under `cloneStrategy` `deny`, the activation is stopped. | Have an administrator deactivate the activation, as in [Deactivate as the administrator](deactivate-a-device.md#deactivate-as-the-administrator), then activate the device again with a new request. |
+| `ELM_CLONE_DETECTED` | `elm offline process` got this from the service. The file names a sequence number the activation has moved past, such as an old request handed in after a later one, or a copy of the device's data folder. Under `cloneStrategy` `deny`, the activation is stopped. | Have an administrator deactivate the activation, as in [Deactivate as the administrator](deactivate-a-device.md#deactivate-as-the-administrator). Then activate the device again with a new request. |
 | `ELM_ACTIVATION_LIMIT` | The license has as many devices as its policy allows. | Deactivate another device, as in [Deactivate a device](deactivate-a-device.md). |
 
-`elm offline process` prints the service's code on a line that starts with `error:`, and ends with exit code 1. [Error codes](../reference/error-codes.md) lists every code.
+`elm offline process` prints the service's code on a line that starts with `error:`, and ends with exit code 1.
+
+[Error codes](../reference/error-codes.md) lists every code.
 
 ## See also
 

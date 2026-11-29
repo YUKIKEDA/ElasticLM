@@ -4,7 +4,21 @@ sidebar_position: 4
 
 # Deactivate a device
 
-This guide is for a vendor who runs `elm-service`, and for the developer who builds the app, when a license's activation should be taken off a device: the customer moves the app to another device, or a device is lost. Deactivation frees the device's place under the license's activation limit. There are three ways: the app deactivates itself online, the app makes a deactivation proof that a person carries to the service when the device has no network, or the vendor's administrator deactivates the device without it. The guide starts where `elm-service` is running at `http://127.0.0.1:8080`, your terminal has one of its API keys in the environment variable `ELM_API_KEY`, and the service has a product with a feature. [Run the hosted activation service and activate a .NET app online](../tutorials/activate-an-app-online.md) sets all of this up; [Deactivation](../explanation/activation.md#deactivation) explains what each way does.
+This guide is for a vendor who runs `elm-service`, and for the developer who builds the app, when a license's activation should be taken off a device: the customer moves the app to another device, or a device is lost.
+
+Deactivation frees the device's place under the license's activation limit. There are three ways:
+
+- The app deactivates itself online.
+- When the device has no network, the app makes a deactivation proof that a person carries to the service.
+- The vendor's administrator deactivates the device without it.
+
+The guide starts where:
+
+- `elm-service` is running at `http://127.0.0.1:8080`.
+- Your terminal has one of its API keys in the environment variable `ELM_API_KEY`.
+- The service has a product with a feature.
+
+[Run the hosted activation service and activate a .NET app online](../tutorials/activate-an-app-online.md) sets all of this up. [Deactivation](../explanation/activation.md#deactivation) explains what each way does.
 
 The figure shows which way fits:
 
@@ -23,12 +37,30 @@ flowchart TD
 
 ## Before you start
 
-Type the commands in the folder of the tutorial, with its `tools` folder on your `PATH`. The app below also uses the root public key `root.pub.pem`, the folder `packages` with the two ElasticLM packages, and the file `nuget.config` in the tutorial folder.
+Type the commands in the folder of the tutorial, with its `tools` folder on your `PATH`.
 
-- If the service is stopped, start it again in a second terminal, as in [Start the service](../tutorials/activate-an-app-online.md#start-the-service).
-- If `ELM_API_KEY` is not set, for example because you closed the terminal, make a new API key with `elm-service setup --config service.json`, and read it into `ELM_API_KEY` as in [Set up the service](../tutorials/activate-an-app-online.md#set-up-the-service). `elm-service setup` makes a new key each time it runs, also while the service runs, and the keys it made before stay valid.
+The app below also uses these files of the tutorial folder:
 
-The examples use the values of the tutorial: the product `acme-cad`, its feature `pro`, and the service at `http://127.0.0.1:8080`. Replace them with your own. In the files below, `<product-id>` is the `id` of your product, which this command lists with the product's `code`:
+- the root public key `root.pub.pem`
+- the folder `packages` with the two ElasticLM packages
+- the file `nuget.config`
+
+If the service or the API key is missing:
+
+- **The service is stopped:** start it again in a second terminal, as in [Start the service](../tutorials/activate-an-app-online.md#start-the-service).
+- **`ELM_API_KEY` is not set**, for example because you closed the terminal:
+  1. Make a new API key with `elm-service setup --config service.json`.
+  2. Read it into `ELM_API_KEY` as in [Set up the service](../tutorials/activate-an-app-online.md#set-up-the-service).
+
+  `elm-service setup` makes a new key each time it runs, also while the service runs. The keys it made before stay valid.
+
+The examples use the values of the tutorial:
+
+- the product `acme-cad`
+- its feature `pro`
+- the service at `http://127.0.0.1:8080`
+
+Replace them with your own. In the files below, `<product-id>` is the `id` of your product. This command lists it with the product's `code`:
 
 <!-- steps:run -->
 ```shell
@@ -39,9 +71,18 @@ In the outputs below, the IDs, the license key, the [thumbprints](../explanation
 
 ## Prepare a device to deactivate
 
-To try each way, you need an activated device. This section creates a license and activates a data folder with the app of [Activate a device without a network](activate-a-device-without-a-network.md), which this guide also uses for the app's own deactivation. If your devices are already activated, skip to the way you need.
+To try each way, you need an activated device. This section creates a license and activates a data folder with the app of [Activate a device without a network](activate-a-device-without-a-network.md). This guide also uses that app for the app's own deactivation.
 
-Create a policy and a license with the feature `pro` under it. With `deactivationLimit`, the policy limits how many times devices may deactivate a license, in total; deactivations by an administrator do not count. This policy allows 3:
+If your devices are already activated, skip to the way you need.
+
+### Create the license
+
+Create a policy and a license with the feature `pro` under it.
+
+- With `deactivationLimit`, the policy limits how many times devices may deactivate a license, in total.
+- Deactivations by an administrator do not count.
+
+This policy allows 3:
 
 <!-- steps:file path=moving-policy.json -->
 ```json
@@ -65,7 +106,10 @@ elm admin request POST /v1/admin/licenses --body moving-license.json --url http:
 
 The `key` at the end of the answer is the license key, `<moving-license-key>` below.
 
-If you made `offline-app` in [Activate a device without a network](activate-a-device-without-a-network.md#create-the-app), use it, and skip to the activation of `device-data` below: `dotnet new` refuses to create it again. Otherwise create the app, and add the `ElasticLM.Client` package to it from `packages`:
+### Create the app
+
+- **You made `offline-app`** in [Activate a device without a network](activate-a-device-without-a-network.md#create-the-app): use it, and skip to the activation of `device-data` below. `dotnet new` refuses to create it again.
+- **Otherwise:** create the app, and add the `ElasticLM.Client` package to it from `packages`:
 
 <!-- steps:run -->
 ```shell
@@ -73,7 +117,10 @@ dotnet new console -o offline-app
 dotnet add offline-app package ElasticLM.Client --prerelease --source packages
 ```
 
-`dotnet add` also keeps a copy of the packages in NuGet's global packages folder; `dotnet nuget locals global-packages --list` shows where it is, also when the environment variable `NUGET_PACKAGES` moves it. That folder holds the packages of every project on this machine: once you have tried ElasticLM, delete only its folders `elasticlm.licensing` and `elasticlm.client` there.
+`dotnet add` also keeps a copy of the packages in NuGet's global packages folder.
+
+- `dotnet nuget locals global-packages --list` shows where it is, also when the environment variable `NUGET_PACKAGES` moves it.
+- That folder holds the packages of every project on this machine. Once you have tried ElasticLM, delete only its folders `elasticlm.licensing` and `elasticlm.client` there.
 
 Replace the content of `offline-app/Program.cs` with this code, the same as in [Activate a device without a network](activate-a-device-without-a-network.md#create-the-app). The steps below name the method of `ActivationClient` that each command calls:
 
@@ -240,7 +287,13 @@ static int Refused(LicenseError error)
 }
 ```
 
-Activate the data folder `device-data` with the license key, by the offline exchange: make a request (`request` calls `CreateActivationRequestAsync`), hand it in, and import the answer (`import` calls `ImportResponseAsync`).
+### Activate the data folder
+
+Activate the data folder `device-data` with the license key, by the offline exchange. The three commands below:
+
+1. make a request (`request` calls `CreateActivationRequestAsync`)
+2. hand it in
+3. import the answer (`import` calls `ImportResponseAsync`)
 
 <!-- steps:run -->
 ```shell
@@ -256,7 +309,7 @@ activated: pro
 
 ## Deactivate from the app
 
-When the device can reach the service, the app calls `DeactivateAsync`. The client needs the service URL for it, so the command `deactivate` takes it as its argument and creates the client with it:
+When the device can reach the service, the app calls `DeactivateAsync`. The client needs the service URL for it. So the command `deactivate` takes it as its argument and creates the client with it:
 
 <!-- steps:run -->
 ```shell
@@ -268,11 +321,22 @@ dotnet run --project offline-app -- root.pub.pem device-data deactivate http://1
 deactivated
 ```
 
-The service frees the activation's place and counts one deactivation of the license, and the client removes the license file it kept. The installation key stays in the data folder, so the same copy of the app can activate again. When the license has reached its `deactivationLimit`, the service answers `ELM_DEACTIVATION_LIMIT` and nothing is removed; an administrator can still deactivate the device, as below.
+What happens:
+
+- The service frees the activation's place and counts one deactivation of the license.
+- The client removes the license file it kept.
+- The installation key stays in the data folder, so the same copy of the app can activate again.
+
+When the license has reached its `deactivationLimit`:
+
+- The service answers `ELM_DEACTIVATION_LIMIT`, and nothing is removed.
+- An administrator can still deactivate the device, as below.
 
 ## Deactivate a device without a network
 
-A device that cannot reach the service makes a deactivation proof instead, a file that a person carries to the service. To try it, activate `device-data` again:
+A device that cannot reach the service makes a deactivation proof instead: a file that a person carries to the service.
+
+To try it, activate `device-data` again:
 
 <!-- steps:run -->
 ```shell
@@ -298,7 +362,9 @@ dotnet run --project offline-app -- root.pub.pem device-data deactivate-proof de
 file: device.elmdeact
 ```
 
-The client removes the license file now, so the app stops working with the license on this device at once. The service still counts the activation until it gets the proof, so the client keeps the proof and refuses to activate again until the app forgets it:
+The client removes the license file now, so the app stops working with the license on this device at once.
+
+The service still counts the activation until it gets the proof. So the client keeps the proof, and refuses to activate again until the app forgets it:
 
 <!-- steps:run exit=1 -->
 ```shell
@@ -310,7 +376,11 @@ dotnet run --project offline-app -- root.pub.pem device-data request <moving-lic
 ELM_INVALID_STATE: A deactivation proof is kept; pass it to the service and forget it first.
 ```
 
-Carry `device.elmdeact` to a computer that can reach the service, and hand it in, as the customer without credentials or as the vendor's administrator, the same choice as for a request file in [Hand in the request](activate-a-device-without-a-network.md#hand-in-the-request). A proof gets no answer file, so there is no `--out`:
+Carry `device.elmdeact` to a computer that can reach the service, and hand it in.
+
+- Hand it in as the customer without credentials, or as the vendor's administrator.
+- This is the same choice as for a request file in [Hand in the request](activate-a-device-without-a-network.md#hand-in-the-request).
+- A proof gets no answer file, so there is no `--out`:
 
 <!-- steps:run -->
 ```shell
@@ -322,7 +392,9 @@ elm offline process --url http://127.0.0.1:8080 --in device.elmdeact
 deactivated
 ```
 
-The service frees the activation and counts one deactivation of the license, as for the app's own deactivation. The app cannot know when this happened, so it must ask the user, and only then call `ForgetDeactivationProofAsync`, as the command `forget` does:
+The service frees the activation and counts one deactivation of the license, as for the app's own deactivation.
+
+The app cannot know when this happened. So it must ask the user, and only then call `ForgetDeactivationProofAsync`, as the command `forget` does:
 
 <!-- steps:run -->
 ```shell
@@ -334,11 +406,27 @@ dotnet run --project offline-app -- root.pub.pem device-data forget
 forgotten
 ```
 
-The data folder can now be activated again. Forget the proof only after it was handed in. If the app forgets it before, the service still holds the old activation for this installation key, and the device's next activation request names a sequence number that does not match it: the service takes it for a copy of the installation (`ELM_CLONE_DETECTED`) and, under the default `cloneStrategy` `deny`, stops the activation. An administrator then deactivates it, as below, and the device activates again.
+The data folder can now be activated again.
+
+Forget the proof only after it was handed in. If the app forgets it before:
+
+1. The service still holds the old activation for this installation key.
+2. The device's next activation request names a sequence number that does not match it.
+3. The service takes it for a copy of the installation (`ELM_CLONE_DETECTED`).
+4. Under the default `cloneStrategy` `deny`, the service stops the activation.
+
+An administrator then deactivates it, as below, and the device activates again.
 
 ## Deactivate as the administrator
 
-The vendor's administrator deactivates a device without it, for example when it was lost, or when the license has reached its `deactivationLimit`. These deactivations do not count against the limit. To try it, activate `device-data` once more, and note the license's ID, which the app prints:
+The vendor's administrator deactivates a device without it. For example:
+
+- the device was lost
+- the license has reached its `deactivationLimit`
+
+These deactivations do not count against the limit.
+
+To try it, activate `device-data` once more, and note the license's ID, which the app prints:
 
 <!-- steps:run capture=moving-license-id pattern="license: ([0-9a-f]{8}-[0-9a-f-]{27})" -->
 ```shell
@@ -360,14 +448,28 @@ elm admin request GET /v1/admin/licenses/<moving-license-id>/activations --url h
 {"items":[{"id":"01960000-0000-7000-8000-000000000603","licenseId":"01960000-0000-7000-8000-000000000302","keyId":"q3V9xYc0lJm2nRtA8sKdE4fGhUiOpWzX1bN5vC7eY6M","fingerprints":["3f2a9c4e1b7d40a8b6e5c2d9f0a1b3c4","9b1e7c3a5d2f4e6081a7c9b3d5e7f901"],"client":null,"app":null,"seq":1,"blockedAt":null,"createdAt":"2026-01-15T09:30:00Z","updatedAt":"2026-01-15T09:30:00Z"}]}
 ```
 
-Each item is one device: `keyId` is the thumbprint of its installation key, `fingerprints` its machine fingerprints, and `createdAt` when it activated. Find the device to deactivate by these, and take its `id`, `<moving-activation-id>` here. Deactivate it:
+Each item is one device:
+
+| Field | What it is |
+| --- | --- |
+| `keyId` | the thumbprint of its installation key |
+| `fingerprints` | its machine fingerprints |
+| `createdAt` | when it activated |
+
+Find the device to deactivate by these, and take its `id`, `<moving-activation-id>` here. Deactivate it:
 
 <!-- steps:run -->
 ```shell
 elm admin request POST /v1/admin/activations/<moving-activation-id>/deactivate --url http://127.0.0.1:8080
 ```
 
-The service answers with no body, so `elm` prints nothing. The place is free at once, but the license file on the device stays valid until it expires, since the device is not told; [Deactivation](../explanation/activation.md#deactivation) explains this. The device's next refresh is refused. The admin UI's page of a license lists its activations and deactivates them too.
+The service answers with no body, so `elm` prints nothing.
+
+- The place is free at once.
+- The license file on the device stays valid until it expires, since the device is not told. [Deactivation](../explanation/activation.md#deactivation) explains this.
+- The device's next refresh is refused.
+
+The admin UI's page of a license lists its activations and deactivates them too.
 
 ## See also
 

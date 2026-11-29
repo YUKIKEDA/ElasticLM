@@ -4,13 +4,19 @@ sidebar_position: 9
 
 # Use your own TLS certificate
 
-This guide is for a customer's administrator who runs `elm-server` and must give it a TLS certificate from the organization's certificate authority (CA) instead of the certificate that the server makes for itself. Most servers do not need this. The guide starts where you have finished [Run a license server and lease a floating license in a .NET app](../tutorials/use-a-floating-license.md): `elm-server` with a server license, and that tutorial's app. [TLS](../explanation/floating-licenses.md#tls) explains how apps check the server.
+This guide is for a customer's administrator who runs `elm-server` and must give it a TLS certificate from the organization's certificate authority (CA) instead of the certificate that the server makes for itself. Most servers do not need this.
+
+The guide starts where you have finished [Run a license server and lease a floating license in a .NET app](../tutorials/use-a-floating-license.md): `elm-server` with a server license, and that tutorial's app. [TLS](../explanation/floating-licenses.md#tls) explains how apps check the server.
 
 <!-- steps:after page=docs/guide/tutorials/use-a-floating-license.md -->
 
 ## Before you start
 
-Type the commands in the folder of the tutorial, with its `tools` folder on your `PATH`. The steps below use the server's settings file `server.json`, the root public key `root.pub.pem`, and the tutorial's app in `app` with its data folder `client-data`.
+Type the commands in the folder of the tutorial, with its `tools` folder on your `PATH`. The steps below use:
+
+- The server's settings file `server.json`.
+- The root public key `root.pub.pem`.
+- The tutorial's app in `app`, with its data folder `client-data`.
 
 If the server is stopped, start it again in a second terminal, as in [Start the server](../tutorials/use-a-floating-license.md#start-the-server). For a minute after each start, it refuses new leases, and the app waits.
 
@@ -23,9 +29,29 @@ Without a `tls` setting, the server makes a self-signed certificate from its ins
 - Its operating system trusts the certificate. Then the app takes it as any HTTPS client does.
 - The operating system does not trust it, and the certificate's key is the key that the server license names. The vendor signed the server license, so a party in the middle that presents a certificate of its own is refused.
 
-So the self-signed certificate already protects the connection against a party in the middle whose certificate the app's operating system does not trust. A party with a certificate that the operating system trusts, such as a TLS inspection box of the organization, is accepted in both cases, and so is the server an app reaches first if the app does not name the server license it expects. [Security model](../explanation/security-model.md) lists what this does and does not protect against.
+```mermaid
+flowchart TD
+    C["The app connects and gets the server's certificate"] --> OS{"Does the operating system trust the certificate?"}
+    OS -- "yes" --> OK["The app accepts the server"]
+    OS -- "no" --> K{"Is the certificate's key the key that the server license names?"}
+    K -- "yes" --> OK
+    K -- "no" --> NO["The app refuses the server: ELM_SERVER_PIN_MISMATCH"]
+```
 
-Give the server your own certificate when a rule of your organization asks for a certificate from its CA, for example so that its network tools accept the server. Every machine that runs the app must then trust that CA: the app no longer compares the certificate's key with the server license, and relies on the operating system's trust. Whoever can get a certificate from that CA for the server's name can read the traffic, but cannot make leases: leases are signed with the server's installation key.
+### What the self-signed certificate protects against
+
+- It already protects the connection against a party in the middle whose certificate the app's operating system does not trust.
+- A party with a certificate that the operating system trusts, such as a TLS inspection box of the organization, is accepted in both cases.
+- So is the server an app reaches first, if the app does not name the server license it expects.
+
+[Security model](../explanation/security-model.md) lists what this does and does not protect against.
+
+### When to use your own
+
+Give the server your own certificate when a rule of your organization asks for a certificate from its CA, for example so that its network tools accept the server.
+
+- Every machine that runs the app must then trust that CA. The app no longer compares the certificate's key with the server license, and relies on the operating system's trust.
+- Whoever can get a certificate from that CA for the server's name can read the traffic. They cannot make leases: leases are signed with the server's installation key.
 
 The figure shows what the steps below set up:
 
@@ -42,16 +68,22 @@ flowchart LR
 
 ## Make a test certificate
 
-In real use, ask your CA for a certificate for the name or address that apps use to reach the server, with the purpose server authentication, and take the certificate and its private key as PEM files. To try the steps first, make a test CA and a certificate that it signs, for `127.0.0.1` and `localhost`, with this small app. It is for trying only.
+In real use, ask your CA for a certificate:
 
-Create the app in the folder `cert`. It uses .NET only, so it needs no package:
+- For the name or address that apps use to reach the server.
+- With the purpose server authentication.
+- With the certificate and its private key as PEM files.
+
+To try the steps first, make a test CA and a certificate that it signs, for `127.0.0.1` and `localhost`, with this small app. It is for trying only.
+
+1. Create the app in the folder `cert`. It uses .NET only, so it needs no package:
 
 <!-- steps:run -->
 ```shell
 dotnet new console -o cert
 ```
 
-Replace the content of `cert/Program.cs` with this code:
+2. Replace the content of `cert/Program.cs` with this code:
 
 <!-- sample: samples/MakeTestCertificate/Program.cs -->
 <!-- steps:file path=cert/Program.cs -->
@@ -136,9 +168,18 @@ static void Write(string path, string pem, bool secret)
 }
 ```
 
-The app makes a CA that may sign certificates of servers and other end entities, but no other CA, and a certificate for the IP address `127.0.0.1` and the name `localhost` with the purpose server authentication, both valid for 30 days. It writes the files with `FileMode.CreateNew`, so it never overwrites one, and on Linux and macOS it makes the private key readable by your user only. It keeps the CA's private key in memory only, so once the app ends, nobody can sign another certificate with this CA.
+The app makes:
 
-Run it with the folder `certs`:
+- A CA that may sign certificates of servers and other end entities, but no other CA.
+- A certificate for the IP address `127.0.0.1` and the name `localhost`, with the purpose server authentication.
+
+Both are valid for 30 days.
+
+- The app writes the files with `FileMode.CreateNew`, so it never overwrites one.
+- On Linux and macOS, it makes the private key readable by your user only.
+- It keeps the CA's private key in memory only. Once the app ends, nobody can sign another certificate with this CA.
+
+3. Run it with the folder `certs`:
 
 <!-- steps:run -->
 ```shell
@@ -159,11 +200,11 @@ valid for 30 days, for 127.0.0.1 and localhost; for trying only
 valid for 30 days, for 127.0.0.1 and localhost; for trying only
 ```
 
-If it prints `error:` and a message that a file already exists, `certs` holds the files of an earlier run: use them, or delete the folder and run the app again.
+If it prints `error:` and a message that a file already exists, `certs` holds the files of an earlier run. Use them, or delete the folder and run the app again.
 
 ## Give the server the certificate
 
-Add `tls` to `server.json`, with the certificate and its private key. Keep every other setting as it is; with the settings of the tutorial, the file becomes:
+Add `tls` to `server.json`, with the certificate and its private key. Keep every other setting as it is. With the settings of the tutorial, the file becomes:
 
 <!-- steps:file path=server.json -->
 ```json
@@ -182,11 +223,33 @@ Add `tls` to `server.json`, with the certificate and its private key. Keep every
 }
 ```
 
-The certificate's names must include the name or address in the apps' server URL, here `127.0.0.1`: otherwise the apps refuse the server with `ELM_SERVER_PIN_MISMATCH`, as below.
+The certificate's names must include the name or address in the apps' server URL, here `127.0.0.1`. Otherwise the apps refuse the server with `ELM_SERVER_PIN_MISMATCH`, as below.
 
-If your CA signs server certificates with an intermediate CA, put the intermediate CA's certificate in the same PEM file after the server's certificate, and the server sends it with its own; the root CA is not needed. Without it, the machines that run the app must find the intermediate CA's certificate on their own, or they refuse the server in the same way. A certificate after the server's that is not a CA certificate stops the server with exit code 1. On Windows, the server's machine may keep the intermediate, and a root that it does not trust, in its store of intermediate CAs. On Windows the server also checks at each start that it sends the intermediate; when Windows leaves it out, the server stops with exit code 1 and a message that names the certificate: start the server again. If every start stops this way, an administrator adds the intermediate CA's certificate to the computer's Intermediate Certification Authorities store. [Intermediate CA certificates](../reference/server-configuration.md#tls) explains these and the downloads of missing certificates.
+### A CA that signs with an intermediate CA
 
-A PKCS#12 file (`.pfx` or `.p12`) works too: name it in `tls.certificate` and leave out `tls.key`; it can hold the intermediate CA's certificate as well. If the file has a password, set it in the environment variable `ELM_TLS_PASSWORD` of the server's process; there is no setting for it in the file.
+If your CA signs server certificates with an intermediate CA, put the intermediate CA's certificate in the same PEM file, after the server's certificate.
+
+- The server sends it with its own. The root CA is not needed.
+- Without it, the machines that run the app must find the intermediate CA's certificate on their own, or they refuse the server in the same way.
+- A certificate after the server's that is not a CA certificate stops the server with exit code 1.
+
+On Windows:
+
+- The server's machine may keep the intermediate, and a root that it does not trust, in its store of intermediate CAs.
+- The server also checks at each start that it sends the intermediate. When Windows leaves it out, the server stops with exit code 1 and a message that names the certificate. Start the server again.
+- If every start stops this way, an administrator adds the intermediate CA's certificate to the computer's Intermediate Certification Authorities store.
+
+[Intermediate CA certificates](../reference/server-configuration.md#tls) explains these and the downloads of missing certificates.
+
+### A PKCS#12 file
+
+A PKCS#12 file (`.pfx` or `.p12`) works too:
+
+- Name it in `tls.certificate`, and leave out `tls.key`.
+- It can hold the intermediate CA's certificate as well.
+- If the file has a password, set it in the environment variable `ELM_TLS_PASSWORD` of the server's process. There is no setting for it in the file.
+
+### Restart the server
 
 The server reads its certificate only when it starts, so restart it. In the second terminal, press Ctrl+C to stop the server, then start it again:
 
@@ -195,7 +258,13 @@ The server reads its certificate only when it starts, so restart it. In the seco
 elm-server --config server.json
 ```
 
-If the server cannot use the certificate, it prints `error:` and the reason, and ends with exit code 1: for example, when a file cannot be read, when the key is not the certificate's key, or when the certificate's Extended Key Usage does not include server authentication. [Command line and exit codes](../reference/server-configuration.md#command-line-and-exit-codes) lists the reasons.
+If the server cannot use the certificate, it prints `error:` and the reason, and ends with exit code 1. For example:
+
+- A file cannot be read.
+- The key is not the certificate's key.
+- The certificate's Extended Key Usage does not include server authentication.
+
+[Command line and exit codes](../reference/server-configuration.md#command-line-and-exit-codes) lists the reasons.
 
 ## See that the app needs to trust the CA
 
@@ -213,26 +282,88 @@ It ends with exit code 1 and prints:
 ELM_SERVER_PIN_MISMATCH: The server's TLS key is not the key of its server license.
 ```
 
-Your operating system does not trust the test CA, and the certificate's key is not the key that the server license names, so the app refuses the server. The message speaks of the key because that is the check that failed. The cause is that the operating system does not accept the certificate: here because it does not trust the CA, and in general also when the server's name or address is not in the certificate, or when the certificate has expired. The server is fine, and so are the server license and the app's data folder.
+Your operating system does not trust the test CA, and the certificate's key is not the key that the server license names. So the app refuses the server.
+
+The message speaks of the key because that is the check that failed. The cause is that the operating system does not accept the certificate:
+
+- Here, because it does not trust the CA.
+- In general, also when the server's name or address is not in the certificate.
+- Or when the certificate has expired.
+
+The server is fine, and so are the server license and the app's data folder.
 
 ## Trust the CA on the machines that run the app
 
-Every machine that runs the app must trust the CA that issued the server's certificate. With your organization's CA, the machines usually trust it already, through the organization's management of its machines; ask the people who run the CA.
+Every machine that runs the app must trust the CA that issued the server's certificate. With your organization's CA, the machines usually trust it already, through the organization's management of its machines. Ask the people who run the CA.
 
-A CA that you add as trusted is trusted by every program of the user or the machine, not only by your app. To try the test CA, add it in the narrowest place, and remove it when you are done:
+A CA that you add as trusted is trusted by every program of the user or the machine, not only by your app. To try the test CA, add it in the narrowest place, and remove it when you are done.
 
-- **Windows**: add it to the trusted root CAs of your user only, not of the machine, in PowerShell: `Import-Certificate -FilePath certs\test-ca.crt -CertStoreLocation Cert:\CurrentUser\Root`. Windows asks you to confirm. To remove it, find its thumbprint with `Get-ChildItem Cert:\CurrentUser\Root | Where-Object Subject -Like '*ElasticLM test CA*'` and delete it with `Remove-Item Cert:\CurrentUser\Root\<thumbprint>`; Windows asks you to confirm this too.
-- **macOS**: add it to your login keychain, trusted for basic certificate checks and TLS only: `security add-trusted-cert -r trustRoot -p basic -p ssl -k ~/Library/Keychains/login.keychain-db certs/test-ca.crt`. These are the same trust settings that `dotnet dev-certs https --trust` gives the .NET development certificate. macOS asks for your password. To remove it, type `security remove-trusted-cert certs/test-ca.crt` and then `security delete-certificate -c "ElasticLM test CA (for trying only)" ~/Library/Keychains/login.keychain-db`.
-- **Linux**: do not add the test CA to the system's store with `update-ca-certificates`, which needs root and changes the trust of every program. Give it to the app's process only, in the environment variable `SSL_CERT_FILE`, which names a file of CAs that .NET trusts: in Bash, type `SSL_CERT_FILE=certs/test-ca.crt dotnet run --project app -- root.pub.pem client-data`. That process trusts the test CA as well as the CAs of the system's certificate folder; no other program is changed, and nothing remains to remove.
+### Windows
 
-Then run the app again. It prints `leased: pro` and `borrowed: pro for 1 hour`, as in the tutorial. With both seats borrowed, it prints `ELM_NO_SEATS` instead; [Check the server](../tutorials/use-a-floating-license.md#check-the-server) explains why.
+Add it to the trusted root CAs of your user only, not of the machine. In PowerShell:
+
+```powershell
+Import-Certificate -FilePath certs\test-ca.crt -CertStoreLocation Cert:\CurrentUser\Root
+```
+
+Windows asks you to confirm.
+
+To remove it:
+
+1. Find its thumbprint:
+
+   ```powershell
+   Get-ChildItem Cert:\CurrentUser\Root | Where-Object Subject -Like '*ElasticLM test CA*'
+   ```
+
+2. Delete it. Windows asks you to confirm this too:
+
+   ```powershell
+   Remove-Item Cert:\CurrentUser\Root\<thumbprint>
+   ```
+
+### macOS
+
+Add it to your login keychain, trusted for basic certificate checks and TLS only:
+
+```shell
+security add-trusted-cert -r trustRoot -p basic -p ssl -k ~/Library/Keychains/login.keychain-db certs/test-ca.crt
+```
+
+These are the same trust settings that `dotnet dev-certs https --trust` gives the .NET development certificate. macOS asks for your password.
+
+To remove it, type these two commands:
+
+```shell
+security remove-trusted-cert certs/test-ca.crt
+security delete-certificate -c "ElasticLM test CA (for trying only)" ~/Library/Keychains/login.keychain-db
+```
+
+### Linux
+
+Do not add the test CA to the system's store with `update-ca-certificates`, which needs root and changes the trust of every program.
+
+Give it to the app's process only, in the environment variable `SSL_CERT_FILE`, which names a file of CAs that .NET trusts. In Bash, type:
+
+```shell
+SSL_CERT_FILE=certs/test-ca.crt dotnet run --project app -- root.pub.pem client-data
+```
+
+- That process trusts the test CA as well as the CAs of the system's certificate folder.
+- No other program is changed, and nothing remains to remove.
+
+### Run the app again
+
+Then run the app again. It prints `leased: pro` and `borrowed: pro for 1 hour`, as in the tutorial.
+
+With both seats borrowed, it prints `ELM_NO_SEATS` instead. [Check the server](../tutorials/use-a-floating-license.md#check-the-server) explains why.
 
 ## Clean up the test certificate
 
 When you are done trying:
 
 1. Remove the test CA from your user's trust on Windows or macOS, as above.
-2. Delete the folder `certs`. It holds `server.key`, the private key of a certificate that your machine may have trusted: while the certificate is valid, whoever has the key could pose as `localhost` to programs that trust the test CA.
+2. Delete the folder `certs`. It holds `server.key`, the private key of a certificate that your machine may have trusted. While the certificate is valid, whoever has the key could pose as `localhost` to programs that trust the test CA.
 3. Take `tls` out of `server.json`, and restart the server. It then makes its self-signed certificate again, and the app accepts it as before. If both seats are borrowed by then, the app prints `ELM_NO_SEATS`, as above.
 
 ## See also

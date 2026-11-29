@@ -10,11 +10,15 @@ This guide is for the vendor's operator who runs `elm-service`. The service refu
 
 ## Before you start
 
-Type the commands in the folder of the tutorial, with its `tools` folder on your `PATH`. The service runs in a second terminal, as in [Start the service](../tutorials/activate-an-app-online.md#start-the-service); if it is stopped, start it there again.
+- Type the commands in the folder of the tutorial, with its `tools` folder on your `PATH`.
+- The service runs in a second terminal, as in [Start the service](../tutorials/activate-an-app-online.md#start-the-service). If it is stopped, start it there again.
 
 ## What each limit counts
 
-The service has four limits, each a number of requests per second. A caller may also send that many requests at once after a quiet second: the burst is the same number. A source is the address a request comes from: one IPv4 address, or one IPv6 /64 network.
+The service has four limits, each a number of requests per second.
+
+- A caller may also send that many requests at once after a quiet second: the burst is the same number.
+- A source is the address a request comes from: one IPv4 address, or one IPv6 /64 network.
 
 | Setting | Default | What it counts |
 | --- | --- | --- |
@@ -23,11 +27,30 @@ The service has four limits, each a number of requests per second. A caller may 
 | `rateLimit.clientPerIp` | `20` | Requests from one source to the device endpoints, which apps call: activations, trials, nonces, offline files, and leases. Counted before the request's proof is checked. |
 | `rateLimit.clientPerKey` | `2` | Device requests of one installation key, that is, of one installation of an app. |
 
-An app's activation or refresh is two device requests, the nonce and the request itself, so the default `clientPerIp` lets one source activate ten devices a second. Each `rateLimit` value is a whole number from 1 to 10000. Keep `perKey` at or below `perIp`: an API key's requests from one source count against both, so for such a key a larger `perKey` never takes effect. A nonce stays usable for 300 seconds, though, so a script that keeps one nonce sends one request for each activation or trial, twenty a second. Trials are also limited for each product in any 24 hours, by `trialDailyLimit` of the product's trial policy, which is not a `rateLimit` setting ([Offer a trial](offer-a-trial.md#set-how-many-trials-the-product-gives-in-24-hours)).
+The figure shows which limits a request counts against:
+
+```mermaid
+flowchart TD
+    R[A request] --> D{Is it to a device endpoint?}
+    D -- yes --> CI["clientPerIp: per source, before the proof is checked"]
+    CI --> CK["clientPerKey: per installation key"]
+    D -- no --> PI["perIp: per source, before the caller is authenticated"]
+    PI --> A{"Is it an administration API request with an API key or of a signed-in administrator?"}
+    A -- yes --> PK["perKey: per API key or administrator"]
+```
+
+- Each `rateLimit` value is a whole number from 1 to 10000.
+- Keep `perKey` at or below `perIp`. An API key's requests from one source count against both, so for such a key a larger `perKey` never takes effect.
+
+### Activations and trials
+
+- An app's activation or refresh is two device requests, the nonce and the request itself. So the default `clientPerIp` lets one source activate ten devices a second.
+- A nonce stays usable for 300 seconds, though. So a script that keeps one nonce sends one request for each activation or trial, twenty a second.
+- Trials are also limited for each product in any 24 hours, by `trialDailyLimit` of the product's trial policy. That is not a `rateLimit` setting ([Offer a trial](offer-a-trial.md#set-how-many-trials-the-product-gives-in-24-hours)).
 
 ## Set the limits
 
-Add `rateLimit` to `service.json`. Leave out a limit to keep its default. This example allows more requests per source, as for a service whose administrators share one address, and keeps the defaults per key:
+1. Add `rateLimit` to `service.json`. Leave out a limit to keep its default. This example allows more requests per source, as for a service whose administrators share one address, and keeps the defaults per key:
 
 <!-- steps:file path=service.json -->
 ```json
@@ -59,18 +82,22 @@ Add `rateLimit` to `service.json`. Leave out a limit to keep its default. This e
 }
 ```
 
-The service reads its settings only when it starts. Press Ctrl+C in the second terminal, and start the service there again; `ELM_SIGNING_PASSPHRASE` is still set in that terminal:
+2. The service reads its settings only when it starts. Press Ctrl+C in the second terminal, and start the service there again. `ELM_SIGNING_PASSPHRASE` is still set in that terminal:
 
 <!-- steps:background ready=http://127.0.0.1:8080/health -->
 ```shell
 elm-service --config service.json
 ```
 
-The log ends with the line `service.started`, as in the tutorial; it does not show the limits. You can also give a limit as an environment variable, such as `ELM_RATELIMIT_PERIP=100`, which takes the place of the value in the file; [elm-service configuration](../reference/service-configuration.md#how-settings-are-given) says how.
+The log ends with the line `service.started`, as in the tutorial. It does not show the limits.
+
+You can also give a limit as an environment variable, such as `ELM_RATELIMIT_PERIP=100`. It takes the place of the value in the file. [elm-service configuration](../reference/service-configuration.md#how-settings-are-given) says how.
 
 ## When a value is out of range
 
-A value outside 1 to 10000 is a setting error: the service does not start. To see it without stopping the running service, write the settings to a second file with `perIp` set to `0`:
+A value outside 1 to 10000 is a setting error: the service does not start. To see it without stopping the running service:
+
+1. Write the settings to a second file with `perIp` set to `0`:
 
 <!-- steps:file path=rate-check.json -->
 ```json
@@ -99,7 +126,7 @@ A value outside 1 to 10000 is a setting error: the service does not start. To se
 }
 ```
 
-Start a service with it in the first terminal:
+2. Start a service with it in the first terminal:
 
 <!-- steps:run exit=2 capture=bad-setting stream=stderr pattern="(rateLimit\.perIp) must be between 1 and 10000\." -->
 ```shell
@@ -112,11 +139,23 @@ The service checks its settings before it reads the signing key, so it needs no 
 rateLimit.perIp must be between 1 and 10000.
 ```
 
-A value that is not a whole number, such as `2.5` or `"20"`, also stops the service with exit code 2, with a line that starts with `The settings file 'rate-check.json' is not valid:` and names the setting as `$.rateLimit.perIp`. Delete `rate-check.json` afterwards.
+A value that is not a whole number, such as `2.5` or `"20"`, also stops the service with exit code 2. It prints a line that names the setting as `$.rateLimit.perIp` and starts with this text:
+
+```text
+The settings file 'rate-check.json' is not valid:
+```
+
+3. Delete `rate-check.json` afterwards.
 
 ## What a refused caller sees
 
-The service answers a request over one of these limits with the status 429, the error code `ELM_RATE_LIMITED`, and the header `Retry-After: 1`: the caller may try again after one second. The answer is a problem document whose `detail` names the limit:
+The service answers a request over one of these limits with:
+
+- The status 429.
+- The error code `ELM_RATE_LIMITED`.
+- The header `Retry-After: 1`: the caller may try again after one second.
+
+The answer is a problem document whose `detail` names the limit:
 
 | `detail` | Limit |
 | --- | --- |
@@ -133,7 +172,13 @@ error: the service answered 429.
 {"type":"about:blank","title":"ELM_RATE_LIMITED","status":429,"detail":"Too many requests with this API key.","code":"ELM_RATE_LIMITED"}
 ```
 
-A script that calls the administration API directly waits for the `Retry-After` time and sends the request again; one that uses `elm admin request` does not see the header, since `elm` does not print it: it sees exit code 1 and `ELM_RATE_LIMITED` on standard error, and waits at least one second. In an app, `ActivationClient` returns `ActivationResult.Failed` with the error `ELM_RATE_LIMITED` and its `RetryAfter`, and does not send the request again by itself; [Handle errors](handle-errors.md) shows an app that tells its user to try later, and prints:
+What a caller does then depends on how it calls the service:
+
+- A script that calls the administration API directly waits for the `Retry-After` time and sends the request again.
+- A script that uses `elm admin request` does not see the header, since `elm` does not print it. It sees exit code 1 and `ELM_RATE_LIMITED` on standard error, and waits at least one second.
+- In an app, `ActivationClient` returns `ActivationResult.Failed` with the error `ELM_RATE_LIMITED` and its `RetryAfter`. It does not send the request again by itself.
+
+[Handle errors](handle-errors.md) shows an app that tells its user to try later, and prints:
 
 ```text
 retry later: ELM_RATE_LIMITED
@@ -145,11 +190,20 @@ In the background refresh, the client tries again an hour later.
 
 ## Behind a proxy
 
-The service takes the source of a request from the connection, and does not read `X-Forwarded-For` or `Forwarded`: those headers can be written by any caller. Behind a reverse proxy or a load balancer, every request then comes from the proxy's address, and `perIp` and `clientPerIp` count all callers together. Raise both to what all your callers send together, and limit each caller at the proxy, if it can. A load balancer's health checks of `/health` count against `perIp` of its address too. The audit log then names the proxy's address as well.
+The service takes the source of a request from the connection. It does not read `X-Forwarded-For` or `Forwarded`: those headers can be written by any caller.
+
+Behind a reverse proxy or a load balancer, every request then comes from the proxy's address:
+
+- `perIp` and `clientPerIp` count all callers together.
+- A load balancer's health checks of `/health` count against `perIp` of its address too.
+- The audit log then names the proxy's address as well.
+
+**What to do:** Raise both `perIp` and `clientPerIp` to what all your callers send together. Limit each caller at the proxy, if it can.
 
 ## Several nodes and restarts
 
-Each `elm-service` process counts by itself, in memory: with several nodes behind a load balancer, a caller may send up to the limit to each node. Set the limits per node. The counts start again from zero when the service restarts.
+- Each `elm-service` process counts by itself, in memory. With several nodes behind a load balancer, a caller may send up to the limit to each node. Set the limits per node.
+- The counts start again from zero when the service restarts.
 
 ## See also
 

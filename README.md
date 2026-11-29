@@ -2,16 +2,27 @@ English | [日本語](README.ja.md)
 
 # ElasticLM
 
-A software licensing platform for .NET and C/C++ applications. Vendors issue signed licenses; apps verify them offline, activate them through a hosted service, or borrow floating (concurrent) seats from an on-premises license server. Every part is NativeAOT-compatible and ships as a single binary, and all cryptography comes from .NET's own libraries.
+A software licensing platform for .NET and C/C++ applications. Vendors issue signed licenses. Apps verify them offline, activate them through a hosted service, or borrow floating (concurrent) seats from an on-premises license server. Every part is NativeAOT-compatible and ships as a single binary. All cryptography comes from .NET's own libraries.
 
 > **Status:** 1.0 is not released yet. The commands and APIs below are those of the `main` branch.
 
 ## What it does
 
-- **Offline verification.** A license file carries a license token signed with ECDSA P-256 and the certificate of the key that signed it. Your app checks both against the root keys it embeds, with no network.
-- **Activation.** The hosted service `elm-service` binds a license to a device's installation key, counts devices against the license's limit, refreshes short-lived tokens, and handles offline activation by file exchange and trials.
+- **Offline verification.** A license file carries two things: a license token signed with ECDSA P-256, and the certificate of the key that signed it. Your app checks both against the root keys it embeds, with no network.
+- **Activation.** The hosted service `elm-service`:
+  - binds a license to a device's installation key;
+  - counts devices against the license's limit;
+  - refreshes short-lived tokens;
+  - handles offline activation by file exchange;
+  - handles trials.
 - **Floating licenses.** The on-premises server `elm-server`, or `elm-service`, leases seats for a short time and renews them automatically. Seats can be borrowed for use away from the network.
-- **Operation.** `elm-service` has an administration API and an admin UI, signs in administrators with OIDC, keeps an audit log, and runs on SQLite or PostgreSQL. Usage logs are signed.
+- **Operation.** `elm-service`:
+  - has an administration API and an admin UI;
+  - signs in administrators with OIDC;
+  - keeps an audit log;
+  - runs on SQLite or PostgreSQL.
+
+  Usage logs are signed.
 
 ## What you get
 
@@ -28,7 +39,9 @@ Builds are made for `win-x64`, `win-arm64`, `linux-x64`, `linux-arm64`, `linux-m
 
 ## Try it
 
-With `elm` on your path, create a root key, a signing key certified by it, and a license, then verify the license. `elm` encrypts each private key with a passphrase: it reads it from `ELM_KEY_PASSPHRASE`, or asks for it when the variable is not set.
+With `elm` on your path, create a root key, a signing key certified by it, and a license. Then verify the license.
+
+`elm` encrypts each private key with a passphrase. It reads the passphrase from `ELM_KEY_PASSPHRASE`, or asks for it when the variable is not set.
 
 <!-- steps:run -->
 ```shell
@@ -39,7 +52,7 @@ elm license issue --signing-key signing.key.pem --certificate signing.cert --pro
 elm license verify first.elmlic --trust root.pub.pem --product acme-cad --feature pro
 ```
 
-The root key only certifies signing keys: keep `root.key.pem` offline. Your app embeds `root.pub.pem` and verifies `first.elmlic` the way the last command does.
+The root key only certifies signing keys. Keep `root.key.pem` offline. Your app embeds `root.pub.pem` and verifies `first.elmlic` the way the last command does.
 
 ## Documentation
 

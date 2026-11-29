@@ -21,31 +21,65 @@ flowchart LR
 
 ## Before you start
 
-You need the .NET 10 SDK: `dotnet --list-sdks` must list a version that starts with `10.`. To check the files you download, you also need the [GitHub CLI](https://cli.github.com/), `gh`; nothing else in this tutorial uses it.
+You need:
 
-Create an empty folder for this tutorial. Open a terminal in that folder and type every command of this page there.
+- The .NET 10 SDK. `dotnet --list-sdks` must list a version that starts with `10.`.
+- The [GitHub CLI](https://cli.github.com/), `gh`, to check the files you download. Nothing else in this tutorial uses it.
 
-You download the `elm` tool and the `ElasticLM.Licensing` package from a GitHub prerelease. Open the [Releases page](https://github.com/YUKIKEDA/ElasticLM/releases) and take the newest release marked "Pre-release". The release that GitHub marks "Latest" is never a prerelease, so do not go by that mark.
+Create an empty folder for this tutorial. Open a terminal in that folder. Type every command of this page there.
 
-From the release's Assets, save these three files in the tutorial folder:
+### Download the files
 
-- The archive `elm-<version>-<RID>` for your system, where `<RID>` is one of `win-x64`, `win-arm64`, `linux-x64`, `linux-arm64`, `linux-musl-x64`, `osx-arm64`, and `osx-x64`. It is a `.zip` file for Windows and a `.tar.gz` file for the others. Take the archive whose name does not end in `-symbols`: that one holds only debug symbols.
-- `ElasticLM.Licensing.<version>.nupkg`, the package your app uses. You do not need `ElasticLM.Licensing.<version>.snupkg` beside it, which holds the package's debug symbols.
-- `SHA256SUMS`, the list of the files' hashes.
+You download the `elm` tool and the `ElasticLM.Licensing` package from a GitHub prerelease.
 
-Before you extract or use anything, check the archive and the package in the tutorial folder as described in [Checking a download](https://github.com/YUKIKEDA/ElasticLM/blob/main/SECURITY.md#checking-a-download) in `SECURITY.md`. That section also says how to run a downloaded program on macOS, and which Linux and macOS versions the programs need.
+1. Open the [Releases page](https://github.com/YUKIKEDA/ElasticLM/releases) and take the newest release marked "Pre-release". The release that GitHub marks "Latest" is never a prerelease, so do not go by that mark.
+2. From the release's Assets, save these three files in the tutorial folder:
+   - The archive `elm-<version>-<RID>` for your system.
+     - `<RID>` is one of `win-x64`, `win-arm64`, `linux-x64`, `linux-arm64`, `linux-musl-x64`, `osx-arm64`, and `osx-x64`.
+     - It is a `.zip` file for Windows and a `.tar.gz` file for the others.
+     - Take the archive whose name does not end in `-symbols`: that one holds only debug symbols.
+   - `ElasticLM.Licensing.<version>.nupkg`, the package your app uses. You do not need `ElasticLM.Licensing.<version>.snupkg` beside it, which holds the package's debug symbols.
+   - `SHA256SUMS`, the list of the files' hashes.
+3. Before you extract or use anything, check the archive and the package in the tutorial folder as described in [Checking a download](https://github.com/YUKIKEDA/ElasticLM/blob/main/SECURITY.md#checking-a-download) in `SECURITY.md`. That section also says how to run a downloaded program on macOS, and which Linux and macOS versions the programs need.
 
-Extract the archive into a folder named `tools`. In PowerShell on Windows, type `Expand-Archive elm-<version>-<RID>.zip -DestinationPath tools`; on Linux and macOS, type `mkdir -p tools` and then `tar -xzf elm-<version>-<RID>.tar.gz -C tools`. `tools` then holds `elm` (`elm.exe` on Windows), the command-line tool that creates keys and issues licenses, and `LICENSE`.
+### Put the files in place
+
+1. Extract the archive into a folder named `tools`.
+   - In PowerShell on Windows, type `Expand-Archive elm-<version>-<RID>.zip -DestinationPath tools`.
+   - On Linux and macOS:
+
+     ```shell
+     mkdir -p tools
+     tar -xzf elm-<version>-<RID>.tar.gz -C tools
+     ```
+
+   `tools` then holds two files:
+   - `elm` (`elm.exe` on Windows), the command-line tool that creates keys and issues licenses.
+   - `LICENSE`.
 
 <!-- steps:prebuilt name=elm -->
 
-Add the `tools` folder to your `PATH` in this terminal, so that the command `elm` runs it. In PowerShell on Windows, type `$env:PATH = "$PWD/tools;$env:PATH"`; in Bash or zsh, type `export PATH="$PWD/tools:$PATH"`.
+2. Add the `tools` folder to your `PATH` in this terminal, so that the command `elm` runs it.
+   - In PowerShell on Windows, type `$env:PATH = "$PWD/tools;$env:PATH"`.
+   - In Bash or zsh, type `export PATH="$PWD/tools:$PATH"`.
+3. Move the package into a folder named `packages`.
+   - In PowerShell:
 
-Move the package into a folder named `packages`. In PowerShell, type `New-Item -ItemType Directory packages | Out-Null` and then `Move-Item ElasticLM.Licensing.*.nupkg packages`; in Bash or zsh, type `mkdir -p packages` and then `mv ElasticLM.Licensing.*.nupkg packages/`.
+     ```powershell
+     New-Item -ItemType Directory packages | Out-Null
+     Move-Item ElasticLM.Licensing.*.nupkg packages
+     ```
+
+   - In Bash or zsh:
+
+     ```shell
+     mkdir -p packages
+     mv ElasticLM.Licensing.*.nupkg packages/
+     ```
 
 <!-- steps:prebuilt name=packages -->
 
-Create a file named `nuget.config` in the tutorial folder with this content. It makes your app take the packages whose names start with `ElasticLM.` from `packages` only, and every other package from nuget.org. The path `packages` is relative to the folder of `nuget.config`. The ElasticLM packages you use come from the GitHub prerelease, and a package of the same name on nuget.org would not be ElasticLM's; the mapping makes sure such a package is never used.
+4. Create a file named `nuget.config` in the tutorial folder with this content:
 
 <!-- steps:file path=nuget.config -->
 ```xml
@@ -67,11 +101,39 @@ Create a file named `nuget.config` in the tutorial folder with this content. It 
 </configuration>
 ```
 
+What the file does:
+
+- It makes your app take the packages whose names start with `ElasticLM.` from `packages` only, and every other package from nuget.org.
+- The path `packages` is relative to the folder of `nuget.config`.
+- The ElasticLM packages you use come from the GitHub prerelease. A package of the same name on nuget.org would not be ElasticLM's, and the mapping makes sure such a package is never used.
+
 ## Create the keys
 
-You need two keys: a root key, which your app trusts, and a signing key, which signs licenses. The root key certifies the signing key, so that your app accepts what the signing key signs.
+You need two keys:
 
-`elm` keeps each private key in a file encrypted with a passphrase. When it creates a key, it asks for a new passphrase, at least 12 characters long, and asks you to repeat it. When a later command uses the key, it asks for that passphrase again. Nothing is shown while you type it. Use the same passphrase for both keys in this tutorial. If the environment variable `ELM_KEY_PASSPHRASE` is set, `elm` takes the passphrase from it and does not ask, so the lines that ask for it in the outputs below do not appear. To set it in this terminal, type `$env:ELM_KEY_PASSPHRASE = '<passphrase>'` in PowerShell, or `export ELM_KEY_PASSPHRASE='<passphrase>'` in Bash or zsh. This is for scripts and terminals where nobody can type; in real use, do not keep a passphrase in a script. See [Passphrases](../reference/elm-cli.md#passphrases) in the `elm` reference.
+- A root key, which your app trusts.
+- A signing key, which signs licenses.
+
+The root key certifies the signing key, so that your app accepts what the signing key signs.
+
+### Passphrases
+
+`elm` keeps each private key in a file encrypted with a passphrase:
+
+- When it creates a key, it asks for a new passphrase, at least 12 characters long, and asks you to repeat it.
+- When a later command uses the key, it asks for that passphrase again.
+- Nothing is shown while you type it.
+
+Use the same passphrase for both keys in this tutorial.
+
+If the environment variable `ELM_KEY_PASSPHRASE` is set, `elm` takes the passphrase from it and does not ask. The lines that ask for it in the outputs below then do not appear. To set it in this terminal:
+
+- In PowerShell, type `$env:ELM_KEY_PASSPHRASE = '<passphrase>'`.
+- In Bash or zsh, type `export ELM_KEY_PASSPHRASE='<passphrase>'`.
+
+This is for scripts and terminals where nobody can type. In real use, do not keep a passphrase in a script. See [Passphrases](../reference/elm-cli.md#passphrases) in the `elm` reference.
+
+### The keys
 
 In the outputs below, the key IDs, the token ID, and the dates are fake. On your machine they are different every time.
 
@@ -129,7 +191,7 @@ uses: license
 valid: 2026-01-15 09:30:00Z to 2027-01-15 09:30:00Z
 ```
 
-`signing.cert` is the key certificate. It is valid for one year: during that time the signing key may sign new licenses. The dates do not limit how long the licenses it signed stay valid, so a license may expire much later; [Key certificates](../explanation/trust-chain.md#key-certificates) explains this under "Validity and the issue time".
+`signing.cert` is the key certificate. It is valid for one year: during that time the signing key may sign new licenses. The dates do not limit how long the licenses it signed stay valid, so a license may expire much later. [Key certificates](../explanation/trust-chain.md#key-certificates) explains this under "Validity and the issue time".
 
 ## Issue a license
 
@@ -149,7 +211,12 @@ license ID: first-license
 token ID: FAKEjti000000000000001
 ```
 
-`first.elmlic` is the license file. It holds the signed license and the signing key's certificate. The token ID is a random ID that `elm` gives each license it signs. With `--trust`, `elm` verifies the new license against the root public key and writes the file only if it passes, so a command that ends without an error made a license that verifies. The license is not bound to a device, so it is valid on any machine.
+About the license:
+
+- `first.elmlic` is the license file. It holds the signed license and the signing key's certificate.
+- The token ID is a random ID that `elm` gives each license it signs.
+- With `--trust`, `elm` verifies the new license against the root public key, and writes the file only if it passes. So a command that ends without an error made a license that verifies.
+- The license is not bound to a device, so it is valid on any machine.
 
 Verify the license with `elm`, as your app will:
 
@@ -169,7 +236,10 @@ features: pro
 
 ## Create the app
 
-Create a console app in the folder `app`, and add the `ElasticLM.Licensing` package to it from `packages`. `--prerelease` lets `dotnet add` take a prerelease version, the only kind in `packages`, and `--source packages` makes it look for the version in `packages` only:
+Create a console app in the folder `app`, and add the `ElasticLM.Licensing` package to it from `packages`:
+
+- `--prerelease` lets `dotnet add` take a prerelease version, the only kind in `packages`.
+- `--source packages` makes it look for the version in `packages` only.
 
 <!-- steps:run -->
 ```shell
@@ -177,7 +247,10 @@ dotnet new console -o app
 dotnet add app package ElasticLM.Licensing --prerelease --source packages
 ```
 
-`dotnet add` also keeps a copy of the package in NuGet's global packages folder; `dotnet nuget locals global-packages --list` shows where it is, also when the environment variable `NUGET_PACKAGES` moves it. That folder holds the packages of every project on this machine: once you have tried ElasticLM, delete only its folder `elasticlm.licensing` there.
+`dotnet add` also keeps a copy of the package in NuGet's global packages folder:
+
+- `dotnet nuget locals global-packages --list` shows where it is, also when the environment variable `NUGET_PACKAGES` moves it.
+- That folder holds the packages of every project on this machine. Once you have tried ElasticLM, delete only its folder `elasticlm.licensing` there.
 
 Replace the content of `app/Program.cs` with this code:
 
@@ -227,9 +300,22 @@ catch (Exception e) when (e is ArgumentException or IOException or UnauthorizedA
 }
 ```
 
-The app reads the root public key into a trust store, the set of root keys it trusts. The list of revoked key IDs is empty, because no key has been revoked. It then verifies the license file: the signatures, the certificate, the expiry, the product `acme-cad`, and the feature `pro`. `FeatureVersion: null` skips the check of the feature's version, and `Installation: null` says that the app uses only licenses that are not bound to a device. It prints `valid` with the license's ID, or `invalid` with the error code and the reason.
+### What the app does
 
-This app reads the root public key from a file to keep the tutorial short; a real app embeds the text of `root.pub.pem` in its code, for example as a string constant. The app also passes `StatelessClockGuard`, which does not notice a clock set back; [Clock rollback detection and its limits](../explanation/license-files-and-verification.md#clock-rollback-detection-and-its-limits) explains the guards that do.
+1. The app reads the root public key into a trust store, the set of root keys it trusts. The list of revoked key IDs is empty, because no key has been revoked.
+2. It then verifies the license file. It checks:
+   - The signatures.
+   - The certificate.
+   - The expiry.
+   - The product `acme-cad`.
+   - The feature `pro`.
+
+   `FeatureVersion: null` skips the check of the feature's version. `Installation: null` says that the app uses only licenses that are not bound to a device.
+3. It prints `valid` with the license's ID, or `invalid` with the error code and the reason.
+
+This app reads the root public key from a file to keep the tutorial short. A real app embeds the text of `root.pub.pem` in its code, for example as a string constant.
+
+The app also passes `StatelessClockGuard`, which does not notice a clock set back. [Clock rollback detection and its limits](../explanation/license-files-and-verification.md#clock-rollback-detection-and-its-limits) explains the guards that do.
 
 ## Run the app
 
@@ -247,6 +333,8 @@ The app prints:
 valid: license first-license, product acme-cad, feature pro
 ```
 
+### If the app prints invalid
+
 If it prints `invalid:` instead, the code after it says what failed:
 
 | Code | Likely cause in this tutorial | What to do |
@@ -256,13 +344,34 @@ If it prints `invalid:` instead, the code after it says what failed:
 | `ELM_FEATURE_NOT_LICENSED` | The license was issued without `--feature pro`. | Issue the license again with `--feature pro` and `--force`. |
 | `ELM_MALFORMED` | The second argument is not a license file, such as `signing.cert`. | Pass `first.elmlic`. |
 
-If the app prints a line that starts with `error: A root key is not a P-256 public key in PEM.`, the first argument is not a public key file: check the order of the two arguments. An `error:` line about a file that cannot be found names the path it tried. [Error codes](../reference/error-codes.md) lists every code, and [What can go wrong and what to do](../explanation/license-files-and-verification.md#what-can-go-wrong-and-what-to-do) says what each check needs.
+### If the app prints an error line
+
+If the app prints a line that starts with this text, the first argument is not a public key file:
+
+```text
+error: A root key is not a P-256 public key in PEM.
+```
+
+Check the order of the two arguments.
+
+An `error:` line about a file that cannot be found names the path it tried.
+
+To learn more:
+
+- [Error codes](../reference/error-codes.md) lists every code.
+- [What can go wrong and what to do](../explanation/license-files-and-verification.md#what-can-go-wrong-and-what-to-do) says what each check needs.
 
 ## What you made
 
-You created a root key and a signing key, certified the signing key, issued a license, and verified it offline in a .NET app. Keep `root.key.pem` offline in a real product: it only certifies signing keys, and anyone who holds it can make licenses that your app accepts. [Keep the root key safe](../how-to/keep-the-root-key-safe.md) says how.
+You created a root key and a signing key, certified the signing key, issued a license, and verified it offline in a .NET app.
 
-In [Run a license server and lease a floating license in a .NET app](use-a-floating-license.md), you lend seats of a feature from a license server to an app. In [Run the hosted activation service and activate a .NET app online](activate-an-app-online.md), you run the service that activates devices, and an app starts a trial and then activates with a license key. In [Issue a license and verify it in a C app](verify-a-license-in-c.md), you make the same check in a C program with `libelasticlm`.
+Keep `root.key.pem` offline in a real product. It only certifies signing keys, and anyone who holds it can make licenses that your app accepts. [Keep the root key safe](../how-to/keep-the-root-key-safe.md) says how.
+
+The other tutorials go on from here:
+
+- In [Run a license server and lease a floating license in a .NET app](use-a-floating-license.md), you lend seats of a feature from a license server to an app.
+- In [Run the hosted activation service and activate a .NET app online](activate-an-app-online.md), you run the service that activates devices, and an app starts a trial and then activates with a license key.
+- In [Issue a license and verify it in a C app](verify-a-license-in-c.md), you make the same check in a C program with `libelasticlm`.
 
 To learn more:
 

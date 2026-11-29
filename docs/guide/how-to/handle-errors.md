@@ -4,32 +4,67 @@ sidebar_position: 13
 
 # Handle errors
 
-This guide is for a developer who builds ElasticLM's activation into an app and decides what the app does when an activation, a check, or a refresh fails: try again later, ask the user, or tell the vendor. The guide starts where `elm-service` is running at `http://127.0.0.1:8080` with a product; [Run the hosted activation service and activate a .NET app online](../tutorials/activate-an-app-online.md) sets this up. [Error codes](../reference/error-codes.md) lists every code.
+This guide is for a developer who builds ElasticLM's activation into an app and decides what the app does when an activation, a check, or a refresh fails: try again later, ask the user, or tell the vendor.
+
+The guide starts where `elm-service` is running at `http://127.0.0.1:8080` with a product. [Run the hosted activation service and activate a .NET app online](../tutorials/activate-an-app-online.md) sets this up. [Error codes](../reference/error-codes.md) lists every code.
 
 <!-- steps:after page=docs/guide/tutorials/activate-an-app-online.md -->
 
 ## Before you start
 
-Type the commands in the folder of the tutorial, with its `tools` folder on your `PATH`. The steps below use the root public key `root.pub.pem`, the folder `packages` with the two ElasticLM packages, and the file `nuget.config` in the tutorial folder. If the service is stopped, start it again in a second terminal, as in [Start the service](../tutorials/activate-an-app-online.md#start-the-service).
+Type the commands in the folder of the tutorial, with its `tools` folder on your `PATH`.
 
-The examples use the values of the tutorial: the product `acme-cad`, its feature `pro`, and the service at `http://127.0.0.1:8080`. Replace them with your own.
+The steps below use these files in the tutorial folder:
+
+- the root public key `root.pub.pem`
+- the folder `packages` with the two ElasticLM packages
+- the file `nuget.config`
+
+If the service is stopped, start it again in a second terminal, as in [Start the service](../tutorials/activate-an-app-online.md#start-the-service).
+
+The examples use the values of the tutorial. Replace them with your own:
+
+- the product `acme-cad`
+- its feature `pro`
+- the service at `http://127.0.0.1:8080`
 
 ## How a failure reaches the app
 
 The ElasticLM API reports a failure as a result, not as an exception:
 
-- `ActivationClient.TryCreate` returns `false` with a `LicenseError` in its `out` argument when the client cannot start, for example with `ELM_INSTALLATION_KEY_UNREADABLE` when the installation key in the data folder cannot be read: on Windows, that is also what a data folder copied from another machine or user gives.
-- `ActivationClient.ActivateAsync`, `StartTrialAsync`, and `RefreshAsync` return `ActivationResult`: `Activated` with the license, or `Failed` with a `LicenseError` and an optional `RetryAfter`.
-- `ActivationClient.Check` returns `LicenseVerificationResult`: `Valid` with the license and `InGracePeriod`, or `Invalid` with a `LicenseError`.
-- A `LicenseError` has a `Code` (an `ErrorCode`), its `WireName` such as `ELM_LICENSE_NOT_FOUND`, and a `Message`, an English sentence for logs and support, not for the app's logic.
+- `ActivationClient.TryCreate` returns `false` with a `LicenseError` in its `out` argument when the client cannot start.
+  - For example, it gives `ELM_INSTALLATION_KEY_UNREADABLE` when the installation key in the data folder cannot be read.
+  - On Windows, that is also what a data folder copied from another machine or user gives.
+- `ActivationClient.ActivateAsync`, `StartTrialAsync`, and `RefreshAsync` return `ActivationResult`:
+  - `Activated` with the license,
+  - or `Failed` with a `LicenseError` and an optional `RetryAfter`.
+- `ActivationClient.Check` returns `LicenseVerificationResult`:
+  - `Valid` with the license and `InGracePeriod`,
+  - or `Invalid` with a `LicenseError`.
+- A `LicenseError` has:
+  - a `Code` (an `ErrorCode`);
+  - its `WireName`, such as `ELM_LICENSE_NOT_FOUND`;
+  - a `Message`: an English sentence for logs and support, not for the app's logic.
 
-An exception means a mistake in the call itself, such as an argument out of range (`ArgumentException`) or a disposed client (`ObjectDisposedException`); [How failures are reported](../reference/dotnet-api.md#how-failures-are-reported) lists them. The app decides by the operation and the `Code`, never by the `Message`: the message of `ELM_NETWORK_ERROR`, for example, holds the system's own words, which differ between Windows, Linux, and macOS.
+An exception means a mistake in the call itself, such as an argument out of range (`ArgumentException`) or a disposed client (`ObjectDisposedException`). [How failures are reported](../reference/dotnet-api.md#how-failures-are-reported) lists them.
 
-The client already retries on its own in two places, so the app does not need to: it sends a request once more after `ELM_NONCE_REQUIRED`, and while it runs with a service URL, it refreshes a kept activation again an hour after a failure. [What the client retries on its own](../reference/error-codes.md#what-the-client-retries-on-its-own) lists the details.
+The app decides by the operation and the `Code`, never by the `Message`. The message of `ELM_NETWORK_ERROR`, for example, holds the system's own words, which differ between Windows, Linux, and macOS.
+
+The client already retries on its own in two places, so the app does not need to:
+
+- It sends a request once more after `ELM_NONCE_REQUIRED`.
+- While it runs with a service URL, it refreshes a kept activation again an hour after a failure.
+
+[What the client retries on its own](../reference/error-codes.md#what-the-client-retries-on-its-own) lists the details.
 
 ## Decide by the operation and the code
 
-The same code can call for different things in different operations: `ELM_LICENSE_NOT_FOUND` from an activation means that the key is wrong, and from `Check` that nothing is activated yet. Decide by both:
+The same code can call for different things in different operations. `ELM_LICENSE_NOT_FOUND`, for example, means:
+
+- from an activation, that the key is wrong;
+- from `Check`, that nothing is activated yet.
+
+Decide by both:
 
 | Operation | Code | What the app does |
 | --- | --- | --- |
@@ -50,10 +85,38 @@ The same code can call for different things in different operations: `ELM_LICENS
 | Refresh | [`ELM_LICENSE_SUSPENDED`](../reference/error-codes.md), [`ELM_LICENSE_REVOKED`](../reference/error-codes.md), [`ELM_EXPIRED`](../reference/error-codes.md) | The kept file works until it ends; ask the user to contact the vendor. |
 | Refresh | [`ELM_ACTIVATION_NOT_FOUND`](../reference/error-codes.md) | The vendor removed the activation, and the client removed the kept file: ask the user to activate again. |
 | Refresh | [`ELM_INVALID_STATE`](../reference/error-codes.md) | No activation is kept: ask the user to activate. The message names the other cases. |
-| Any | [`ELM_INTERNAL_ERROR`](../reference/error-codes.md) | There are three cases, and the message says which. The client cannot write its data folder: check the folder's permissions and the free disk space. The service failed: tell the vendor. The answer to a failed request named no error code that the client accepts from a server, and the message ends with "without a known error code" (it says "server" for the service too): check that the URL reaches the server or service itself and not a proxy or another program, and that the client library is not older than it. If both hold, tell the vendor, with the message. |
-| Any | Any other code, such as [`ELM_CLONE_DETECTED`](../reference/error-codes.md) or [`ELM_PROOF_INVALID`](../reference/error-codes.md) | Tell the vendor, with the code and the message. The message of `ELM_PROOF_INVALID` does not say which check failed. For `elm-server`, ask the server's administrator for the line `A request proof was refused` in its [operational log](../reference/logs.md#operational-log); for `elm-service`, the vendor finds that line in the service's operational log. |
+| Any | [`ELM_INTERNAL_ERROR`](../reference/error-codes.md) | There are three cases, and the message says which. See [The three cases of `ELM_INTERNAL_ERROR`](#the-three-cases-of-elm_internal_error) below. |
+| Any | Any other code, such as [`ELM_CLONE_DETECTED`](../reference/error-codes.md) or [`ELM_PROOF_INVALID`](../reference/error-codes.md) | Tell the vendor, with the code and the message. For `ELM_PROOF_INVALID`, see [When a request proof is refused](#when-a-request-proof-is-refused) below. |
 
-`ELM_INVALID_STATE` also comes back when the app calls a method that needs a service URL on a client without one, such as `RefreshAsync`, which is a mistake in the app's code, and after 16 requests in a row got no answer, which needs the vendor's administrator; the message says which. [Error codes](../reference/error-codes.md) lists every case of each code.
+[Error codes](../reference/error-codes.md) lists every case of each code.
+
+### Two more cases of `ELM_INVALID_STATE`
+
+`ELM_INVALID_STATE` also comes back in two cases that the table does not list. The message says which:
+
+- **The app calls a method that needs a service URL on a client without one**, such as `RefreshAsync`. This is a mistake in the app's code.
+- **16 requests in a row got no answer.** This needs the vendor's administrator.
+
+### The three cases of `ELM_INTERNAL_ERROR`
+
+The message says which case it is:
+
+| Case | What to do |
+| --- | --- |
+| The client cannot write its data folder. | Check the folder's permissions and the free disk space. |
+| The service failed. | Tell the vendor. |
+| The answer to a failed request named no error code that the client accepts from a server. The message ends with "without a known error code" (it says "server" for the service too). | Check that the URL reaches the server or service itself, and not a proxy or another program. Check that the client library is not older than it. If both hold, tell the vendor, with the message. |
+
+### When a request proof is refused
+
+The message of `ELM_PROOF_INVALID` does not say which check failed. The operational log of the server or the service has this line for it:
+
+```text
+A request proof was refused
+```
+
+- For `elm-server`, ask the server's administrator for that line in its [operational log](../reference/logs.md#operational-log).
+- For `elm-service`, the vendor finds that line in the service's operational log.
 
 ## Create the app
 
@@ -65,7 +128,10 @@ dotnet new console -o resilient
 dotnet add resilient package ElasticLM.Client --prerelease --source packages
 ```
 
-`dotnet add` also keeps a copy of the packages in NuGet's global packages folder; `dotnet nuget locals global-packages --list` shows where it is, also when the environment variable `NUGET_PACKAGES` moves it. That folder holds the packages of every project on this machine: once you have tried ElasticLM, delete only its folders `elasticlm.licensing` and `elasticlm.client` there.
+`dotnet add` also keeps a copy of the packages in NuGet's global packages folder:
+
+- `dotnet nuget locals global-packages --list` shows where it is, also when the environment variable `NUGET_PACKAGES` moves it.
+- That folder holds the packages of every project on this machine. Once you have tried ElasticLM, delete only its folders `elasticlm.licensing` and `elasticlm.client` there.
 
 Replace the content of `resilient/Program.cs` with this code:
 
@@ -265,7 +331,13 @@ static void PrintExpiry(VerifiedLicense license)
 }
 ```
 
-Each command prints the decision on one line that is the same on every system, such as `retry later: ELM_NETWORK_ERROR`, then the `RetryAfter` when there is one, and the reason. `check` gives the client no service URL, to show that it reaches no service; a real app gives the URL also when it only checks, so that the client refreshes in the background. [Run without a network](run-without-a-network.md) uses `check`.
+Each command prints, in this order:
+
+1. The decision, on one line that is the same on every system, such as `retry later: ELM_NETWORK_ERROR`.
+2. The `RetryAfter`, when there is one.
+3. The reason.
+
+`check` gives the client no service URL, to show that it reaches no service. A real app gives the URL also when it only checks, so that the client refreshes in the background. [Run without a network](run-without-a-network.md) uses `check`.
 
 ## See the decisions
 
@@ -303,15 +375,36 @@ reason: The service cannot be reached: Connection refused (127.0.0.1:8081)
 retry later: ELM_NETWORK_ERROR
 ```
 
-Neither attempt kept an activation in `errors-data`; the client made its installation key there. [Run without a network](run-without-a-network.md) activates with a real key and shows what the app keeps when a refresh fails.
+Neither attempt kept an activation in `errors-data`. The client made its installation key there.
+
+[Run without a network](run-without-a-network.md) activates with a real key and shows what the app keeps when a refresh fails.
 
 ## Leases from a license server
 
-`LicenseClient`, the client of a floating license, reports failures the same way: `AcquireLeaseAsync` and `BorrowLeaseAsync` return `LeaseResult`, `Acquired` or `Failed` with a `LicenseError` and a `RetryAfter`. The client does not wait by itself: after `ELM_SERVER_RECOVERING`, which a server sends for one lease time after it starts (10 minutes by default), wait `RetryAfter` and ask again, as the app of [Run a license server and lease a floating license in a .NET app](../tutorials/use-a-floating-license.md) does. `ELM_NO_SEATS` means that every seat is in use: tell the user, or try again later. `ELM_FEATURE_EXPIRED` and `ELM_FEATURE_VERSION_NOT_LICENSED` mean that the license does not cover the feature now, or not this version of it, and `ELM_EXPIRED` that the license has ended (or, when its message names the feature, that the feature expires in that very second): asking again does not help, so tell the user that the license needs renewing. A lease that the client already holds is renewed on its own; its state and `LastError` say when that fails. [Floating licenses](../explanation/floating-licenses.md) explains the lease's states.
+`LicenseClient`, the client of a floating license, reports failures the same way. `AcquireLeaseAsync` and `BorrowLeaseAsync` return `LeaseResult`:
+
+- `Acquired`,
+- or `Failed` with a `LicenseError` and a `RetryAfter`.
+
+The client does not wait by itself. Decide by the code:
+
+| Code | What it means | What the app does |
+| --- | --- | --- |
+| `ELM_SERVER_RECOVERING` | A server sends it for one lease time after it starts (10 minutes by default). | Wait `RetryAfter` and ask again, as the app of [Run a license server and lease a floating license in a .NET app](../tutorials/use-a-floating-license.md) does. |
+| `ELM_NO_SEATS` | Every seat is in use. | Tell the user, or try again later. |
+| `ELM_FEATURE_EXPIRED`, `ELM_FEATURE_VERSION_NOT_LICENSED` | The license does not cover the feature now, or not this version of it. | Asking again does not help. Tell the user that the license needs renewing. |
+| `ELM_EXPIRED` | The license has ended. When its message names the feature, the feature expires in that very second. | Asking again does not help. Tell the user that the license needs renewing. |
+
+A lease that the client already holds is renewed on its own. Its state and `LastError` say when that fails. [Floating licenses](../explanation/floating-licenses.md) explains the lease's states.
 
 ## In C
 
-`libelasticlm` returns the code as an `int32_t`, `ELM_OK` (0) when it worked, with the same numbers as the .NET `ErrorCode` and the macros of `elasticlm.h`, such as `ELM_NETWORK_ERROR`. `elm_last_error_message` returns the message of the calling thread's last failure, and the functions that can be refused with a wait return it in `retry_after_seconds`. Decide by the code, as above; there is no function that turns a code into its name. [C API](../reference/c-api.md#errors) lists the functions.
+- `libelasticlm` returns the code as an `int32_t`, `ELM_OK` (0) when it worked.
+- The codes have the same numbers as the .NET `ErrorCode` and as the macros of `elasticlm.h`, such as `ELM_NETWORK_ERROR`.
+- `elm_last_error_message` returns the message of the calling thread's last failure.
+- The functions that can be refused with a wait return the wait in `retry_after_seconds`.
+
+Decide by the code, as above. There is no function that turns a code into its name. [C API](../reference/c-api.md#errors) lists the functions.
 
 ## See also
 
