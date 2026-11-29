@@ -47,7 +47,7 @@ sidebar_position: 9
 
 - `ArgumentException`: 空の引数や正しくない引数。製品 ID や URL など。
 - `ArgumentOutOfRangeException`: 1 より少ないシート数、1 秒より短い借用の期間、範囲外の時刻のずれ。
-- `ArgumentNullException`: `null` の引数、またはオプションの `Trust` や `TimeProvider` が `null`。
+- `ArgumentNullException`: `null` の引数、またはオプションの `ServerUrl`、`Trust`、`TimeProvider` が `null`。
 - `ObjectDisposedException`: クライアントを破棄したあとの呼び出し。
 
 各メンバーの XML ドキュメントに、そのメンバーが投げる例外を書いている。
@@ -62,8 +62,8 @@ sidebar_position: 9
 | `ErrorCode` | 列挙型 | ElasticLM のすべてのエラーコードと、その番号（`Ok` は 0、`Malformed` は 2）。番号と名前は、一度公開したら変えない。 |
 | `ErrorCodes` | 静的クラス | `ErrorCode` と通信で使う名前を相互に変換する。`ToWireName` と `TryParseWireName`。 |
 | `FileClockGuard` | クラス | 最後に確認した時刻をファイルに保存する時刻巻き戻し対策。[後述](#fileclockguard)。 |
-| `HttpTargetUri` | 静的クラス | `Normalize` は、プルーフが署名するリクエストの URI の形を返す。スキームとホストは小文字にし、既定のポートを省き、パーセントエンコードは大文字にし、クエリとフラグメントを除く。 |
-| `IClockGuard` | インターフェース | 時刻巻き戻し対策。`Observe` は、現在時刻を最後に確認した時刻と比べ、確認に通ればその時刻を記録する。`AcceptServerTime` は、オンラインでのトークンの更新のあとにサービスの時刻を受け取る（既定では何もしない）。 |
+| `HttpTargetUri` | 静的クラス | `Normalize` は、[プルーフ（所有証明）](../explanation/devices-and-proofs.md#プルーフ)が署名するリクエストの URI の形を返す。スキームとホストは小文字にし、既定のポートを省き、パーセントエンコードは大文字にし、クエリとフラグメントを除く。 |
+| `IClockGuard` | インターフェース | 時刻巻き戻し対策。`Observe` は、現在時刻を最後に確認した時刻と比べ、確認に通ればその時刻を記録する。`AcceptServerTime` は、オンラインでのアクティベーション、トライアル、トークンの更新のあとにサービスの時刻を受け取る（既定では何もしない）。 |
 | `InstallationIdentity` | クラス | デバイスに紐付いたライセンスのための、このインストール。インストール鍵の[サムプリント](../explanation/devices-and-proofs.md#インストール鍵)と、現在のマシンフィンガープリントを持つ。[後述](#installationidentity)。 |
 | `KeyIds` | 静的クラス | `Of` は P-256 の鍵の鍵 ID を返す。鍵の JWK サムプリント（RFC 7638）を base64url にしたものだ。 |
 | `LeaseExpectation` | レコード | リースが対象としていなければならないもの。`ProductId` と `InstallationKeyThumbprint`。 |
@@ -146,7 +146,7 @@ sidebar_position: 9
 
 `Create` が投げる例外:
 
-- `ArgumentException`: ルート鍵が 1 つもない、鍵が 1 つの PEM ブロックに入った P-256 公開鍵でない、同じ鍵を 2 回渡した、失効させた鍵 ID が空、のどれか。
+- `ArgumentException`: ルート鍵が 1 つもない、鍵が 1 つの PEM ブロックに入った P-256 公開鍵でない、同じ鍵を 2 回渡した、ルート鍵が `null`、失効させた鍵 ID が空、のどれか。
 - `ArgumentNullException`: 失効させた鍵 ID が `null`。
 
 | プロパティ | 型 | 説明 |
@@ -271,7 +271,7 @@ LicenseVerificationResult result = verifier.Verify(File.ReadAllBytes(args[1]), r
 - 状態がない、書き換えられている、または読めないときは、トークンの発行時刻と、時刻巻き戻し対策がメモリに持つ時刻を代わりに使う。
 - ファイルに書き込めないときは、時刻をメモリにだけ持ち、60 秒後にもう一度書き込もうとする。
 - Linux と macOS では、状態のファイルを読めるのは、それを書いたユーザーだけだ（モード `0600`）。
-- 書き込みには、同じフォルダーに作る一時ファイル `<file>.<16 hexadecimal digits>.tmp` を使う。そのため、アプリを動かすユーザーがそのフォルダーにファイルを作れなければ、時刻はメモリにだけ持つ。
+- 書き込みには、同じフォルダーに作る一時ファイル `<file>.<16 uppercase hex digits>.tmp`（`.tmp` の直前は 16 進数の大文字 16 文字）を使う。そのため、アプリを動かすユーザーがそのフォルダーにファイルを作れなければ、時刻はメモリにだけ持つ。
 - 書き込む前には毎回、前の書き込みで残った一時ファイルのうち、いまほかの書き込みが開いていないものを、1 回に 1,000 個まで消す。
 
 守られない場合が 2 つある。
@@ -332,7 +332,7 @@ LicenseVerificationResult result = verifier.Verify(File.ReadAllBytes(args[1]), r
 
 `ActivationState` の値:
 
-- `None`: 何も保存していない。
+- `None`: アクティベーションを保存していない。
 - `Active`: アクティベーションを保存していて、このクライアントが始まってから、または最後にライセンスファイルを保存してから、トークンの更新に失敗も拒否もされておらず、サービスがクローンを報告していない。アクティベーション解除（成功した `DeactivateAsync` か、`CreateDeactivationProofAsync`）で終わり、状態は `None` に戻る。
 - `RefreshFailing`: トークンの更新に失敗している。保存したファイルを期限まで使う。
 - `Refused`: サービスがライセンスを拒否した。失効、一時停止、または期限切れ。
@@ -344,13 +344,14 @@ LicenseVerificationResult result = verifier.Verify(File.ReadAllBytes(args[1]), r
 
 - `TryCreate` は、アクティベーションを保存していれば `Active`、していなければ `None` から始める。このときイベントは発生しない。
 - `ActivateAsync`、`StartTrialAsync`、`ImportResponseAsync` で新しいライセンスファイルを保存すると、前の状態にかかわらず `Active` になる。保存したトライアルをアクティベーションで置き換えるときも、こうなる。
-- トークンの更新のリクエストは、前の状態にかかわらず、その結果で状態を決める。自動のトークンの更新でも `RefreshAsync` でも同じで、下の図に示す。`ServiceUrl` がない、アクティベーションを保存していない、別のプロセスが 10 秒経ってもアクティベーションのロックを持っている、のどれかで `RefreshAsync` が何も送らずに `ELM_INVALID_STATE` を返したときは、状態は変わらない。
+- トークンの更新のリクエストは、前の状態にかかわらず、その結果で状態を決める。自動のトークンの更新でも `RefreshAsync` でも同じで、下の図に示す。結果ごとの状態は次のとおり。
   - ライセンスファイルを保存した: `Active`。
   - `ELM_LICENSE_REVOKED`、`ELM_LICENSE_SUSPENDED`、`ELM_EXPIRED`: `Refused`。
   - `ELM_CLONE_DETECTED`: `CloneDetected`。自動のトークンの更新は止まる。
   - `ELM_ACTIVATION_NOT_FOUND`: 管理者がアクティベーションを消した。保存したファイルを消し、自動のトークンの更新は止まり、状態は `None` になる。
   - `ELM_PROOF_INVALID`: `RefreshFailing`。自動のトークンの更新は止まる。
-  - それ以外の失敗: `RefreshFailing`。
+  - それ以外の失敗: `RefreshFailing`。16 個のリクエストにレスポンスがなかったときに、`RefreshAsync` がリクエストを送らずに返す `ELM_INVALID_STATE` も、これに当たる。
+- `RefreshAsync` がほかの理由でリクエストを送らずに `ELM_INVALID_STATE` を返したときは、状態は変わらない。その理由は、`ServiceUrl` がない、アクティベーションを保存していない、別のプロセスが 10 秒経ってもアクティベーションのロックを持っている、のどれかだ。
 - アクティベーションを保存しているときに、アクティベーション解除やアクティベーションにサービスが `ELM_CLONE_DETECTED` を返したときも、`CloneDetected` になる。
 - `DeactivateAsync` が成功したときと、`CreateDeactivationProofAsync` を呼んだときは、`None` になる。
 
@@ -463,7 +464,8 @@ flowchart TD
   - トライアルを含めて何かのアクティベーションを保存しているとき、またはアクティベーション解除のプルーフを保存しているときは、リクエストを送らずに `ELM_INVALID_STATE` を返す。
   - レスポンスのライセンスファイルが別のリクエストに応えたものなら、`ELM_REQUEST_MISMATCH` で失敗する。
 - `RefreshAsync`:
-  - `ServiceUrl` がない、アクティベーションを保存していない、このデバイスの別のプロセスが 10 秒経ってもアクティベーションのロックを持っている、または 16 個のリクエストにレスポンスがなかった（待っているオフラインのリクエストは 1 つと数える）ときは、リクエストを送らずに `ELM_INVALID_STATE` を返す。
+  - `ServiceUrl` がない、アクティベーションを保存していない、またはこのデバイスの別のプロセスが 10 秒経ってもアクティベーションのロックを持っているときは、リクエストを送らずに `ELM_INVALID_STATE` を返す。状態は変わらない。
+  - 16 個のリクエストにレスポンスがなかった（待っているオフラインのリクエストは 1 つと数える）ときも、リクエストを送らずに `ELM_INVALID_STATE` を返す。状態は `RefreshFailing` になる。
   - レスポンスのライセンスファイルが、別のアクティベーションのものか、保持している値より大きいシーケンス番号を持たないか、別のリクエストに応えたものなら、`ELM_REQUEST_MISMATCH` で失敗する。保存したアクティベーションは残り、状態は `RefreshFailing` になる。
 - `DeactivateAsync`:
   - インストール鍵は残る。
@@ -483,7 +485,7 @@ flowchart TD
   - アクティベーションがなければ `ELM_INVALID_STATE` を返す。
 - `Check`:
   - 呼び出すたびにファイルを読み、サービスには接続しない。
-  - 何も保存していなければ `ELM_LICENSE_NOT_FOUND`、保存したファイルが壊れていれば `ELM_MALFORMED` で失敗する。
+  - アクティベーションを保存していなければ `ELM_LICENSE_NOT_FOUND`、保存したファイルが壊れていれば `ELM_MALFORMED` で失敗する。
   - `State` は見ない。`Refused` と `CloneDetected` でも、保存したファイルが検証に通るあいだは `Valid` を返す。
 
 | プロパティまたはイベント | 型 | 説明 |
@@ -548,11 +550,12 @@ flowchart TD
 | `BorrowLeaseAsync` | `string featureId`、`TimeSpan period`、`string? version = null`、`int count = 1`、`CancellationToken cancellationToken = default` | `Task<LeaseResult>` | 1 秒以上の期間でリースを借用する。続きは表の下に書く。 |
 | `GetBorrowedLeases` | なし | `IReadOnlyList<Lease>` | このクライアントのサーバーの URL とモードについて保存した借用（最大 1,000 ファイル）を読み、借用したときと同じようにそれぞれを検証する。続きは表の下に書く。 |
 | `ReleaseLeaseAsync` | `Lease lease`、`CancellationToken cancellationToken = default` | `Task<LicenseError?>` | リースを返却し、その更新を止める。別のクライアントのリースなら `ArgumentException` を投げる。続きは表の下に書く。 |
-| `ResetServerPin` | `Uri serverUrl` | `bool` | 意図して別のマシンに移したサーバーのピンを消す。次のリクエストでは、最初に接続したときと同じようにサーバーを確かめる。前のサーバーライセンスのファイルに戻ったサーバーから、またリースを受けるためにも使う（[新しいファイルでは取り上げられないもの](../how-to/renew-a-server-license.md#新しいファイルでは取り上げられないもの)を参照）。ピンがなかったとき、ファイルを消せないとき、そしてライセンスキーのあるクライアントでは常に、`false` を返す。 |
+| `ResetServerPin` | `Uri serverUrl` | `bool` | サーバーのピンを消す。次のリクエストでは、最初に接続したときと同じようにサーバーを確かめる。続きは表の下に書く。 |
 | `DisposeAsync` | なし | `ValueTask` | リースの更新のタイマーを止め、借用でないリースを返却し、鍵と接続を解放する。借用は返却しない。続きは表の下に書く。 |
 
 メソッドの補足:
 
+- `TryCreate` は、オプション、`ServerUrl`、`Trust`、`TimeProvider` のどれかが `null` なら `ArgumentNullException` を投げる。
 - `TryCreate` は、次のどれかなら `ArgumentException` を投げる。
   - 製品 ID が正しくない。
   - サーバーの URL が https の絶対 URL でない（ライセンスキーがあれば、ループバックアドレスへの http も許す）。
@@ -569,7 +572,8 @@ flowchart TD
   - レスポンスのリースがこのリクエストに対するものでなければ、`ELM_REQUEST_MISMATCH` で失敗する。クライアントはそのレスポンスのリースを保持も返却もしない。
   - オンプレミスのサーバーからの場合、`version` が、サーバーライセンスでその機能に決められたバージョンの範囲（`ver`）の外にあれば、サーバーがリースを貸し出していても `ELM_FEATURE_VERSION_NOT_LICENSED` で失敗する。クライアントはそのリースの返却をサーバーに頼む。
 - `AcquireLeaseAsync` か `BorrowLeaseAsync` のレスポンスが届かなかったか、受け取らなかったときは、クライアントは、呼び出しが戻る前に、サーバーがこのリクエストに発行したリースがあればその返却を頼む（[レスポンスが届かなかったとき](../explanation/floating-licenses.md#レスポンスが届かなかったとき)を参照）。
-  - 接続を受け付けたまま応えないサーバーでは、そのために呼び出しが 60 秒ほどかかることがある。
+  - 接続を受け付けたまま応えないサーバーでは、呼び出しはレスポンスを 30 秒待ち、さらに返却を最大 30 秒待つ。
+  - リクエストの前には、以前の呼び出しから残っている返却も送るので、さらに最大 30 秒かかることがある。そのため、呼び出しには少なくとも 30 秒かかり、2 つの返却も 30 秒ずつ待てば 90 秒ほどかかる。
   - デバイスから出なかったリクエストには返却を送らないので、接続を拒否された呼び出しはすぐに戻る。
 - `GetBorrowedLeases`:
   - リクエストは送らないので、リクエストとの比較はしない。
@@ -585,6 +589,10 @@ flowchart TD
   - このクライアントはリース ID をメモリに保持し、そのファイルを `GetBorrowedLeases` の結果に入れない。
   - そのあと、`GetBorrowedLeases` を呼ぶたびと、`BorrowLeaseAsync` が借用を保存する前に毎回、削除が通るまでやり直す。
   - サーバーはそのシートをすでに引き取っているが、同じインストール鍵のフォルダーを使うほかのクライアントと、再起動したあとのこのクライアントは、そのファイルを、期限が切れるまで有効な借用として `GetBorrowedLeases` で返す。
+- `ResetServerPin`:
+  - 意図して別のマシンに移したサーバーのためのものだ。
+  - 前のサーバーライセンスのファイルに戻ったサーバーから、またリースを受けるためにも使う（[新しいファイルでは取り上げられないもの](../how-to/renew-a-server-license.md#新しいファイルでは取り上げられないもの)を参照）。
+  - ピンがなかったとき、ファイルを消せないとき、そしてライセンスキーのあるクライアントでは常に、`false` を返す。
 - `DisposeAsync`:
   - リースの更新のタイマーを止める。
   - レスポンスが届かなかったか受け取らなかった取得と借用について、まだ送れていない返却を送る。

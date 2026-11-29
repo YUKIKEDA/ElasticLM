@@ -44,13 +44,19 @@ The "HTTP status" column:
 
 - `ELM_NONCE_REQUIRED`: the client sends the request once more with the new nonce from the answer. The app sees the code only when the second request gets it too.
 - A lease renewal runs in the background. When it fails, what the client does depends on the code:
-  - `ELM_UNKNOWN_LEASE` from `elm-server`: the client reclaims its leases once, then renews the lease again. When that renewal gets `ELM_UNKNOWN_LEASE` again, the client does not reclaim again in that renewal: it tries again as for any other code.
+  - `ELM_UNKNOWN_LEASE` from `elm-server`: the client reclaims its leases once, then renews the lease again.
+  - `ELM_UNKNOWN_LEASE` from `elm-server` in the renewal after that reclaim: the client does not reclaim again. It tries again as for any other code.
   - `ELM_UNKNOWN_LEASE` from `elm-service`: the lease is lost.
   - `ELM_CLONE_DETECTED`: the lease is lost.
   - Any other code: the client tries again after 15 seconds, then 30, then every 60 seconds until the lease expires.
 
   [Floating licenses](../explanation/floating-licenses.md#renewal-and-retries) explains the states.
-- A refresh of a kept activation also runs in the background. When it fails, the client tries again an hour later, or after the `Retry-After` time when that is longer (at most a day). It does not try again after `ELM_PROOF_INVALID` or a detected clone. [Activation](../explanation/activation.md#refresh) explains refresh.
+- A refresh of a kept activation also runs in the background. When it fails, what the client does depends on the code:
+  - `ELM_PROOF_INVALID` or `ELM_CLONE_DETECTED`: the client does not try again.
+  - `ELM_ACTIVATION_NOT_FOUND`: the client removes the kept activation and does not try again.
+  - Any other code: the client tries again an hour later, or after the `Retry-After` time when that is longer, but at most a day later.
+
+  [Activation](../explanation/activation.md#refresh) explains refresh.
 
 The figure shows what the client does when a lease renewal fails:
 
@@ -82,7 +88,7 @@ When the server sent `Retry-After` (with `ELM_SERVER_RECOVERING` or `ELM_RATE_LI
 | --- | --- | --- | --- | --- | --- |
 | `ELM_OK` | 0 | 2xx | All | Success. | Nothing. |
 | `ELM_INVALID_ARGUMENT` | 1 | 400 | `elm-server`, `elm-service`, `libelasticlm` | An argument is invalid. [Details](#elm_invalid_argument) | Fix the call; the message points to the wrong argument or value, by its C name or by what is wrong with it. |
-| `ELM_MALFORMED` | 2 | 400; 409 for an `elm-server` license reload | `ElasticLM.Licensing`, `ElasticLM.Client`, `libelasticlm`, `elm-server`, `elm-service`, `elm` | The input has the wrong format or size. [Details](#elm_malformed) | Check that the file or body is the one expected and complete. |
+| `ELM_MALFORMED` | 2 | 400; 409 for an `elm-server` license reload | `ElasticLM.Licensing`, `ElasticLM.Client`, `libelasticlm`, `elm-server`, `elm-service`, `elm` | The input has the wrong format or size. `elm-server` also gives it per lease in a reclaim answer. [Details](#elm_malformed) | Check that the file or body is the one expected and complete. |
 | `ELM_UNTRUSTED_KEY` | 3 | 409 for an `elm-server` license reload | `ElasticLM.Licensing`, `ElasticLM.Client`, `libelasticlm`, `elm-server`, `elm` | No certificate in the license or lease certifies its signing key with a root key in the trust store. | Check that the app trusts the issuer's root key and that the file comes from that issuer. |
 | `ELM_BAD_SIGNATURE` | 4 | 409 for an `elm-server` license reload | `ElasticLM.Licensing`, `ElasticLM.Client`, `libelasticlm`, `elm-server`, `elm` | A signature does not verify, or a license token or a lease token is not signed with ES256. `elm-server` gives it per lease in a reclaim answer. | Treat the file as edited or damaged; get a new one from the issuer. |
 | `ELM_CERTIFICATE_EXPIRED` | 5 | 409 for an `elm-server` license reload | `ElasticLM.Licensing`, `ElasticLM.Client`, `libelasticlm`, `elm-server`, `elm` | The token was issued outside the validity period of its key certificate. | Ask the issuer for a file signed under a valid certificate. |
@@ -90,7 +96,7 @@ When the server sent `Retry-After` (with `ELM_SERVER_RECOVERING` or `ELM_RATE_LI
 | `ELM_WRONG_PRODUCT` | 7 | 400; 409 for an `elm-server` license reload | `ElasticLM.Licensing`, `ElasticLM.Client`, `libelasticlm`, `elm-server`, `elm-service`, `elm` | The license or lease is for another product. In `elm-service`, the license key is not for the product in the request. `elm-server` also gives it per lease in a reclaim answer. | Use the license or key of this product. |
 | `ELM_WRONG_INSTALLATION` | 8 | 409 for an `elm-server` license reload | `ElasticLM.Licensing`, `ElasticLM.Client`, `libelasticlm`, `elm-server`, `elm` | The license or lease is bound to another installation key. `elm-server` also gives it per lease in a reclaim answer. | Activate this installation, or use its own license. When `elm-server` refuses its server license, see [Details](#elm_wrong_installation). |
 | `ELM_FINGERPRINT_MISMATCH` | 9 | 409 for an `elm-server` license reload | `ElasticLM.Licensing`, `ElasticLM.Client`, `libelasticlm`, `elm-server`, `elm` | The machine fingerprints do not match the license. | Run on the licensed machine, or have the license reissued for this one. |
-| `ELM_EXPIRED` | 10 | 403; 409 for an `elm-server` license reload | `ElasticLM.Licensing`, `ElasticLM.Client`, `libelasticlm`, `elm-server`, `elm-service`, `elm` | The license or lease is past its expiry and grace period. [Details](#elm_expired) | Renew or extend the license. |
+| `ELM_EXPIRED` | 10 | 403; 409 for an `elm-server` license reload | `ElasticLM.Licensing`, `ElasticLM.Client`, `libelasticlm`, `elm-server`, `elm-service`, `elm` | The license or lease is past its expiry and grace period. `elm-server` also gives it per lease in a reclaim answer. [Details](#elm_expired) | Renew or extend the license. |
 | `ELM_FEATURE_NOT_LICENSED` | 11 | 403 | `ElasticLM.Licensing`, `ElasticLM.Client`, `libelasticlm`, `elm-server`, `elm-service`, `elm` | The feature is not in the license. | Ask for a license with the feature. |
 | `ELM_FEATURE_VERSION_NOT_LICENSED` | 12 | 403 | `ElasticLM.Licensing`, `ElasticLM.Client`, `libelasticlm`, `elm-server`, `elm-service`, `elm` | The feature version is outside the licensed range. [Details](#elm_feature_version_not_licensed) | Ask for a license that covers this version. |
 | `ELM_FEATURE_EXPIRED` | 13 | 403 | `ElasticLM.Licensing`, `ElasticLM.Client`, `libelasticlm`, `elm-server`, `elm-service`, `elm` | The feature is past its own expiry. | Renew the feature. |
@@ -98,7 +104,7 @@ When the server sent `Retry-After` (with `ELM_SERVER_RECOVERING` or `ELM_RATE_LI
 | `ELM_INSTALLATION_KEY_UNREADABLE` | 15 | — | `ElasticLM.Client`, `libelasticlm` | The installation key cannot be read or created, or, in the machine scope, its folder is not safe. [Details](#elm_installation_key_unreadable) | Check the permissions of the key folder for the chosen scope. |
 | `ELM_WRONG_KIND` | 16 | 409 for an `elm-server` license reload | `ElasticLM.Licensing`, `ElasticLM.Client`, `libelasticlm`, `elm-server`, `elm` | The license has another kind than the one required, such as a trial used as a server license. | Use a license of the required kind. |
 | `ELM_KEY_REVOKED` | 17 | 409 for an `elm-server` license reload | `ElasticLM.Licensing`, `ElasticLM.Client`, `libelasticlm`, `elm-server`, `elm` | The license or lease was signed by a key revoked in the trust store. | Get a file signed with a current key. |
-| `ELM_LEASE_OUT_OF_BOUNDS` | 18 | — | `ElasticLM.Licensing`, `ElasticLM.Client`, `libelasticlm`, `elm-server` | The lease is outside its server license: another server license, a feature or seat count it does not have, too long, or past its end or the feature's own end. `elm-server` gives it per lease in a reclaim answer. | Fetch the server license again; if it repeats, tell the server's administrator. When the server went back to an earlier server license file, see [What a new file cannot take back](../how-to/renew-a-server-license.md#what-a-new-file-cannot-take-back). |
+| `ELM_LEASE_OUT_OF_BOUNDS` | 18 | — | `ElasticLM.Licensing`, `ElasticLM.Client`, `libelasticlm`, `elm-server` | The lease is outside its server license. `elm-server` gives it per lease in a reclaim answer. [Details](#elm_lease_out_of_bounds) | Fetch the server license again; if it repeats, tell the server's administrator. |
 | `ELM_INVALID_STATE` | 19 | — | `ElasticLM.Client`, `libelasticlm`, `elm` | The call is not allowed now. [Details](#elm_invalid_state) | Follow the message: deactivate first, wait, or call from outside the callback. |
 | `ELM_PROOF_INVALID` | 20 | 401; 400 for an offline request file | `elm-server`, `elm-service` | The request proof is not valid, or an offline request file's signature does not verify. [Details](#elm_proof_invalid) | Send the request again from the same installation; for an offline file, make a new one. |
 | `ELM_NONCE_REQUIRED` | 21 | 401 | `elm-server`, `elm-service` | The proof's nonce is empty, unknown to the server, or expired. A proof without the `nonce` claim gets `ELM_PROOF_INVALID` instead. The answer carries a new nonce in `ELM-Nonce`. | Nothing: the client sends the request again with the new nonce. |
@@ -187,9 +193,20 @@ What to do:
 
 - Check the permissions of the key folder for the chosen scope.
 - For an unsafe folder, correct its owner or permissions, or run as the user that owns it.
-- When the message names a folder above or a network location, use a folder elsewhere: the app's `directory`, or `dataDirectory` for `elm-server`.
+- When the message names a folder above it (its parent folder or one further up) or a network location, use a folder elsewhere: the app's `directory`, or `dataDirectory` for `elm-server`.
 
 See [where the key is stored](../explanation/devices-and-proofs.md#where-the-key-is-stored).
+
+### `ELM_LEASE_OUT_OF_BOUNDS`
+
+The lease is outside its server license in one of these ways:
+
+- It was issued under another server license than the one the client uses now. Only the client checks this: a reclaim on `elm-server` does not refuse a lease for it.
+- It has a feature or a seat count that the server license does not have.
+- It is too long.
+- It is past the end of the server license or the feature's own end.
+
+When the server went back to an earlier server license file, see [What a new file cannot take back](../how-to/renew-a-server-license.md#what-a-new-file-cannot-take-back).
 
 ### `ELM_INVALID_STATE`
 
@@ -261,14 +278,14 @@ What to do:
 | `ELM_ACTIVATION_LIMIT` | 33 | 409 | `elm-service` | The license has reached its activation limit. | Deactivate another device, or ask for more activations. |
 | `ELM_DEACTIVATION_LIMIT` | 34 | 409 | `elm-service` | The license has reached its deactivation limit. | Ask the vendor; an administrator can deactivate for you. |
 | `ELM_TRIAL_USED` | 35 | 409 | `elm-service` | A fingerprint of this installation already had a trial of the product. | Buy a license; an administrator can delete the trial record. |
-| `ELM_CLONE_DETECTED` | 36 | 409 | `ElasticLM.Client`, `libelasticlm`, `elm-server`, `elm-service` | A copy of the installation was detected; with the `deny` strategy, the activation or lease is stopped. | Have an administrator deactivate the activation, then activate again. A stopped lease ends at its expiry. |
+| `ELM_CLONE_DETECTED` | 36 | 409 | `ElasticLM.Client`, `libelasticlm`, `elm-server`, `elm-service` | A copy of the installation was detected; with the `deny` strategy, the activation or lease is stopped. `elm-server` also gives it per lease in a reclaim answer. | Have an administrator deactivate the activation, then activate again. A stopped lease ends at its expiry. |
 | `ELM_REQUEST_EXPIRED` | 37 | 400 | `elm-service` | The offline request file has expired. | Make a new request file. |
 | `ELM_REQUEST_MISMATCH` | 38 | — | `ElasticLM.Client`, `libelasticlm` | An answer is not the answer to the request the client made or is waiting for. [Details](#elm_request_mismatch) | Depends on the answer. |
-| `ELM_TRIAL_NOT_OFFERED` | 39 | 404 | `elm-service` | The product does not offer a trial: no product has the code, or the product names no trial policy. | Check the product ID that the app passes. If it is right, ask the vendor; the product needs a trial policy. |
-| `ELM_NO_SEATS` | 40 | 409 | `elm-server`, `elm-service` | No seat of the feature is free, or the license now allows fewer seats than are held. | Wait for a seat, or ask for more seats. |
-| `ELM_UNKNOWN_LEASE` | 41 | 404 | `elm-server`, `elm-service` | The server does not know the lease. | From `elm-server`, nothing: the client reclaims its leases after a server restart. From `elm-service`, the lease is lost; acquire a new one. For an administrator, check the lease ID. |
-| `ELM_BORROW_NOT_ALLOWED` | 42 | 403 | `elm-server`, `elm-service` | Borrowing is not allowed, or the period exceeds the limit. In a reclaim answer, `elm-server` also gives it for the token of a borrow: after a restart, borrows come back from the server's borrow record, not by reclaim. | Borrow for a shorter period, or ask for borrowing to be allowed. |
-| `ELM_SERVER_RECOVERING` | 43 | 503 | `elm-server` | The server is reclaiming leases after a restart. The answer has `Retry-After`. | For an acquire or a borrow, wait for the `Retry-After` time and try again; show the time to the user. A lease renewal is retried by the client. |
+| `ELM_TRIAL_NOT_OFFERED` | 39 | 404 | `elm-service` | The product does not offer a trial: no product has the product ID that the app passes (the product's `code`), or the product names no trial policy. | Check the product ID that the app passes. If it is right, ask the vendor; the product needs a trial policy. |
+| `ELM_NO_SEATS` | 40 | 409 | `elm-server`, `elm-service` | No seat of the feature is free, or the license now allows fewer seats than are held. `elm-server` also gives it per lease in a reclaim answer. | Wait for a seat, or ask for more seats. |
+| `ELM_UNKNOWN_LEASE` | 41 | 404 | `elm-server`, `elm-service` | The server does not know the lease. | Depends on who gets it. [Details](#elm_unknown_lease) |
+| `ELM_BORROW_NOT_ALLOWED` | 42 | 403 | `elm-server`, `elm-service` | Borrowing is not allowed, or the period exceeds the limit. `elm-server` also gives it per lease in a reclaim answer. [Details](#elm_borrow_not_allowed) | Borrow for a shorter period, or ask for borrowing to be allowed. |
+| `ELM_SERVER_RECOVERING` | 43 | 503 | `elm-server` | The server is reclaiming leases after a restart. The answer has `Retry-After`. | Depends on the request. [Details](#elm_server_recovering) |
 | `ELM_RETURN_NOT_ALLOWED` | 44 | 409 | `elm-server`, `elm-service` | The early return of a borrow is not allowed now. [Details](#elm_return_not_allowed) | Let the borrow end at its expiry. |
 
 ### `ELM_LICENSE_NOT_FOUND`
@@ -290,8 +307,15 @@ The answer that does not match, and what to do:
 | Answer | What to do |
 | --- | --- |
 | An offline answer that does not match the request the client is waiting for. | Import the answer to the latest request, or make a new request. |
-| The license file in the service's answer to an activation, a refresh, or a trial, when it is not the answer to the client's request. | For an activation or a trial, send it again: the client names the refused request in `retry`, so a file the service issued for it is not taken for a clone. The client retries a refresh by itself. |
-| The lease in a server's answer, when it is not the answer to the client's request (the cases are below). | For a lease, acquire or borrow again: the client has already asked the server to release what it issued for the refused request (see [When an answer is lost](../explanation/floating-licenses.md#when-an-answer-is-lost)). The client retries a renewal by itself. |
+| The license file in the service's answer to an activation or a trial, when it is not the answer to the client's request. | Send the request again. |
+| The license file in the service's answer to a refresh, when it is not the answer to the client's request. | Nothing: the client retries a refresh by itself. |
+| The lease in a server's answer to an acquire or a borrow, when it is not the answer to the client's request (the cases are below). | Acquire or borrow again. |
+| The lease in a server's answer to a renewal, when it is not the answer to the client's request (the cases are below). | Nothing: the client retries a renewal by itself. |
+
+Notes on sending again:
+
+- An activation or a trial sent again names the refused request in `retry`, so a file the service issued for it is not taken for a clone.
+- For a lease that the client refused, the client has already asked the server to release what it issued for the refused request (see [When an answer is lost](../explanation/floating-licenses.md#when-an-answer-is-lost)).
 
 A lease in a server's answer is not the answer to the client's request in these cases:
 
@@ -300,6 +324,30 @@ A lease in a server's answer is not the answer to the client's request in these 
 - A borrow longer than the period asked for.
 - A renewal whose `seq` is not greater than the one held.
 - A token that names another request.
+
+### `ELM_UNKNOWN_LEASE`
+
+What to do depends on who gets the code:
+
+| Case | What to do |
+| --- | --- |
+| A client gets it from `elm-server` | Nothing: the client reclaims its leases after a server restart. |
+| A client gets it from `elm-service` | The lease is lost; acquire a new one. |
+| An administrator gets it | Check the lease ID. |
+
+### `ELM_BORROW_NOT_ALLOWED`
+
+In a reclaim answer, `elm-server` gives the code for the token of a borrow.
+
+After a restart, borrows come back from the server's borrow record, not by reclaim.
+
+### `ELM_SERVER_RECOVERING`
+
+What to do:
+
+- For an acquire or a borrow, wait for the `Retry-After` time and try again.
+- Show the time to the user.
+- Nothing for a lease renewal: the client retries it.
 
 ### `ELM_RETURN_NOT_ALLOWED`
 
@@ -342,7 +390,7 @@ The code means one of these:
 
 The code can also mean:
 
-- For a trial: the product has given all its trials of the last 24 hours. Then `Retry-After` is longer than a few seconds, up to a day.
+- For a trial: the product has given all its trials of the last 24 hours. Then `Retry-After` is from 1 second to 1 day.
 - For `POST /v1/admin/audit/verify` of `elm-service`: another check of the audit log runs on the same node.
 
 ### `ELM_CONFLICT`
@@ -389,6 +437,7 @@ In the audit log of `elm-service` and in an `admin.action` line of `elm-server`,
 Besides an internal error, the code has these meanings:
 
 - `elm-server` refuses a license reload with it when its borrow record cannot record the new license.
+- `elm-server` refuses a license reload with it when the server is stopping.
 - `ElasticLM.Client` and `libelasticlm` also return it when a server's answer to a failed request:
   - is a redirect,
   - has a body that is not JSON,
@@ -409,7 +458,7 @@ What to do:
 - Read the message.
 - When `elm-server` or `elm-service` returned it, read that program's operational log, described in [Logs](logs.md), for the cause.
 - Report it if it repeats.
-- When the message ends with "without a known error code", the client chose the code, not the server: see the `ELM_INTERNAL_ERROR` row of [Handle errors](../how-to/handle-errors.md).
+- When the message ends with "without a known error code", the client chose the code, not the server: see [The three cases of `ELM_INTERNAL_ERROR`](../how-to/handle-errors.md#the-three-cases-of-elm_internal_error).
 - A lease lost in a reclaim has this message, whatever its code:
 
   ```text

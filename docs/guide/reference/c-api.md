@@ -6,7 +6,12 @@ sidebar_position: 10
 
 This page lists every function, type, and constant of `libelasticlm`, the C library of ElasticLM, for developers of C and C++ apps. The library offers the same license verification, activation, and leases as the .NET packages behind a C ABI; read the [Overview](../explanation/overview.md) first for what each of them does.
 
-Each function's prototype is on this page. The comments in `elasticlm.h` are the full reference for every argument, and the copy in the archive (see [Getting and linking the library](#getting-and-linking-the-library)) is the one that matches your library. The header of the `main` branch is at <https://github.com/YUKIKEDA/ElasticLM/blob/main/include/elasticlm.h>.
+Each function's prototype is on this page. The comments in `elasticlm.h` are the full reference for every argument.
+
+Where to find the header:
+
+- The copy of `elasticlm.h` in the archive (see [Getting and linking the library](#getting-and-linking-the-library)) is the one that matches your library.
+- The header of the `main` branch is at <https://github.com/YUKIKEDA/ElasticLM/blob/main/include/elasticlm.h>.
 
 To build a first program with the library, step by step, follow [Issue a license and verify it in a C app](../tutorials/verify-a-license-in-c.md).
 
@@ -19,7 +24,11 @@ A release publishes one archive per platform on the [GitHub Releases page](https
 
 `<RID>` is one of `win-x64`, `win-arm64`, `linux-x64`, `linux-arm64`, `linux-musl-x64`, `osx-arm64`, and `osx-x64`.
 
-The files are at the top of each archive, not inside a folder; the table below lists them. The archive whose name ends in `-symbols` holds only the debug symbols. [SECURITY.md](https://github.com/YUKIKEDA/ElasticLM/blob/main/SECURITY.md) says how to check a downloaded archive.
+About the archives:
+
+- The files are at the top of each archive, not inside a folder. The table below lists them.
+- The archive whose name ends in `-symbols` holds only the debug symbols.
+- [SECURITY.md](https://github.com/YUKIKEDA/ElasticLM/blob/main/SECURITY.md) says how to check a downloaded archive.
 
 The library:
 
@@ -44,13 +53,15 @@ The table uses these terms:
 | | Windows | Linux | macOS |
 | --- | --- | --- | --- |
 | Files in the archive | `elasticlm.dll`, the import library `elasticlm.lib`, `elasticlm.h`, `LICENSE` | `libelasticlm.so`, `elasticlm.h`, `LICENSE` | `libelasticlm.dylib`, `elasticlm.h`, `LICENSE` |
-| Linking at build time | Link against `elasticlm.lib`. `ELM_API` is `__declspec(dllimport)` on Windows, so a call to a function of the header needs the import library at link time. | `-L <folder> -lelasticlm` | `-L <folder> -lelasticlm` |
+| Linking at build time | Link against `elasticlm.lib` (see the note below the table). | `-L <folder> -lelasticlm` | `-L <folder> -lelasticlm` |
 | Architecture of the app | The archive's: x64 for `win-x64`, ARM64 for `win-arm64`. See [Architecture of the app](#architecture-of-the-app). | The archive's. See [Architecture of the app](#architecture-of-the-app). | `-arch x86_64` for `osx-x64`, `-arch arm64` for `osx-arm64`. |
 | Name of the library recorded in the app | `elasticlm.dll`, from the import library. | The name given to the linker: `libelasticlm.so` for `-lelasticlm`. See [Name of the library on Linux](#name-of-the-library-on-linux). | The install name, `@rpath/libelasticlm.dylib`. |
 | Where the app finds the library at run time | Windows' DLL search order, which starts with the app's own folder. | `LD_LIBRARY_PATH`, then the run-time search path, then the system's library folders. See [Run-time search path](#run-time-search-path). | The run-time search path. See [Run-time search path](#run-time-search-path). |
 | Writing `$ORIGIN` | — | See [Run-time search path](#run-time-search-path). | — |
 | Needs at run time | Only DLLs that are part of Windows. | glibc 2.28 or later, or musl, and OpenSSL. See [Run-time needs on Linux](#run-time-needs-on-linux). | macOS 12.0 or later, and only libraries and frameworks that are part of macOS. |
 | Code signature | No Authenticode signature. | — | No Developer ID signature, and not notarized. See [Code signature on macOS](#code-signature-on-macos). |
+
+On Windows `ELM_API` is `__declspec(dllimport)`, so a call to a function of the header needs the import library at link time.
 
 ### Architecture of the app
 
@@ -161,7 +172,6 @@ Two inputs are not strings: the license file of `elm_verifier_verify` and the se
 
 - You free what the library returns by calling its matching `_free` or `_destroy` function, never `free`.
   - The [Handle types](#handle-types) table names the function for each handle.
-  - `elm_string_free` frees an offline file's text.
   - These functions ignore `NULL`.
   - `elm_activation_destroy` and `elm_client_destroy` also free the handle after they stop its work.
 - Freeing a handle twice, or using it after it is freed, is undefined behavior. A handle of another type is refused where the library can tell.
@@ -192,15 +202,15 @@ Each table lists the functions in the order of the header, and the block under i
 | Function | Returns | What it does |
 | --- | --- | --- |
 | `elm_installation_open` | Error number | Opens this installation's key for a product, or creates it when `create` is `1` and there is none, and reads the machine fingerprints. See the notes below. |
-| `elm_installation_thumbprint` | `const char*`; `NULL` for `NULL` | The [thumbprint](../explanation/devices-and-proofs.md#the-installation-key) of the installation key. |
 | `elm_verifier_create` | Error number | Makes a verifier from the vendor's root keys, the revoked key IDs, and a clock guard. The installation may be freed right after the call. |
 | `elm_verifier_verify` | Error number | Verifies a license file against an `elm_requirement` and gives a new `elm_license`. A file larger than 65,536 bytes is `ELM_MALFORMED`. The library keeps nothing of the file. |
+| `elm_installation_thumbprint` | `const char*`; `NULL` for `NULL` | The [thumbprint](../explanation/devices-and-proofs.md#the-installation-key) of the installation key. |
 
 ```c
 int32_t elm_installation_open(const elm_installation_options* options, elm_installation** out);
-const char* elm_installation_thumbprint(const elm_installation* installation);
 int32_t elm_verifier_create(const elm_verifier_options* options, elm_verifier** out);
 int32_t elm_verifier_verify(elm_verifier* verifier, const uint8_t* file, size_t len, const elm_requirement* requirement, elm_license** out);
+const char* elm_installation_thumbprint(const elm_installation* installation);
 ```
 
 Notes on `elm_installation_open`:

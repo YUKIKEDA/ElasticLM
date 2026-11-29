@@ -47,7 +47,7 @@ Exceptions are only for mistakes in the call:
 
 - `ArgumentException`: an empty or invalid argument, such as a product ID or a URL.
 - `ArgumentOutOfRangeException`: a seat count below 1, a borrow period below one second, a clock skew out of range.
-- `ArgumentNullException`: a `null` argument, or a `null` `Trust` or `TimeProvider` in the options.
+- `ArgumentNullException`: a `null` argument, or a `null` `ServerUrl`, `Trust`, or `TimeProvider` in the options.
 - `ObjectDisposedException`: a call after a client is disposed.
 
 The XML documentation of each member names the exceptions it throws.
@@ -62,8 +62,8 @@ The verification library. It has no dependency outside the .NET base class libra
 | `ErrorCode` | Enum | Every ElasticLM error code, with its number (`Ok` is 0, `Malformed` is 2). Numbers and names never change once published. |
 | `ErrorCodes` | Static class | Converts between `ErrorCode` and the wire name: `ToWireName` and `TryParseWireName`. |
 | `FileClockGuard` | Class | A clock guard that keeps the last time seen in a file. See [below](#fileclockguard). |
-| `HttpTargetUri` | Static class | `Normalize` returns the form of a request URI that a proof signs: scheme and host in lowercase, no default port, uppercase percent-encodings, no query or fragment. |
-| `IClockGuard` | Interface | A clock guard. `Observe` checks the current time against the last time seen and records it when the check passes; `AcceptServerTime` takes the service's time after an online refresh (by default it does nothing). |
+| `HttpTargetUri` | Static class | `Normalize` returns the form of a request URI that a [proof](../explanation/devices-and-proofs.md#proofs) signs: scheme and host in lowercase, no default port, uppercase percent-encodings, no query or fragment. |
+| `IClockGuard` | Interface | A clock guard. `Observe` checks the current time against the last time seen and records it when the check passes; `AcceptServerTime` takes the service's time after an online activation, trial, or refresh (by default it does nothing). |
 | `InstallationIdentity` | Class | This installation, for a license bound to a device: the installation key's [thumbprint](../explanation/devices-and-proofs.md#the-installation-key) and the current machine fingerprints. See [below](#installationidentity). |
 | `KeyIds` | Static class | `Of` returns the key ID of a P-256 key: its JWK thumbprint (RFC 7638), base64url. |
 | `LeaseExpectation` | Record | What a lease must be for: `ProductId` and `InstallationKeyThumbprint`. |
@@ -146,7 +146,7 @@ What a trust store does with a revoked key ID:
 
 `Create` throws:
 
-- `ArgumentException` when no root key is given, a key is not a P-256 public key in one PEM block, a key is given twice, or a revoked key ID is empty.
+- `ArgumentException` when no root key is given, a key is not a P-256 public key in one PEM block, a key is given twice, a root key is `null`, or a revoked key ID is empty.
 - `ArgumentNullException` when a revoked key ID is `null`.
 
 | Property | Type | What it is |
@@ -271,7 +271,7 @@ How the guard reads and writes its state:
 - A state that is missing, edited, or unreadable falls back to the token's issue time and the time the guard keeps in memory.
 - When the file cannot be written, the guard keeps the time in memory only and tries to write it again after 60 seconds.
 - On Linux and macOS only the user who writes the state can read the file (mode `0600`).
-- The guard writes through a temporary file that it creates in the same folder, `<file>.<16 hexadecimal digits>.tmp`. So the app's user must be able to create files there; otherwise the guard keeps the time in memory only.
+- The guard writes through a temporary file that it creates in the same folder, `<file>.<16 uppercase hex digits>.tmp`. So the app's user must be able to create files there; otherwise the guard keeps the time in memory only.
 - Before each write it deletes the temporary files that an earlier write left and that no write in progress still holds open, at most 1,000 at a time.
 
 Two gaps are not protected:
@@ -344,13 +344,14 @@ What sets the state. Each change to another state raises `ActivationClient.State
 
 - `TryCreate` starts at `Active` when an activation is kept, and at `None` otherwise. This raises no event.
 - `ActivateAsync`, `StartTrialAsync`, or `ImportResponseAsync` whose new license file is kept sets `Active`, whatever the state before. This is how an activation replaces a kept trial.
-- A refresh request sets the state from its result, whatever the state before. This holds for the automatic refresh and for `RefreshAsync`, and the figure below shows it. A `RefreshAsync` that answers `ELM_INVALID_STATE` before it sends anything, because there is no `ServiceUrl`, no activation is kept, or another process still holds the activation lock after 10 seconds, leaves the state as it is:
+- A refresh request sets the state from its result, whatever the state before. This holds for the automatic refresh and for `RefreshAsync`, and the figure below shows it. The state each result sets:
   - A license file is kept: `Active`.
   - `ELM_LICENSE_REVOKED`, `ELM_LICENSE_SUSPENDED`, or `ELM_EXPIRED`: `Refused`.
   - `ELM_CLONE_DETECTED`: `CloneDetected`, and the automatic refresh stops.
   - `ELM_ACTIVATION_NOT_FOUND`: an administrator removed the activation. The kept file is removed, the automatic refresh stops, and the state is `None`.
   - `ELM_PROOF_INVALID`: `RefreshFailing`, and the automatic refresh stops.
-  - Any other failure: `RefreshFailing`.
+  - Any other failure: `RefreshFailing`. This includes the `ELM_INVALID_STATE` that `RefreshAsync` answers without a request when 16 requests got no answer.
+- A `RefreshAsync` that answers `ELM_INVALID_STATE` without a request for another reason leaves the state as it is. The reasons are: there is no `ServiceUrl`, no activation is kept, or another process still holds the activation lock after 10 seconds.
 - A deactivation or an activation that the service answers with `ELM_CLONE_DETECTED` while an activation is kept also sets `CloneDetected`.
 - `DeactivateAsync` that succeeds, and `CreateDeactivationProofAsync`, set `None`.
 
@@ -463,7 +464,8 @@ More on the methods:
   - With any activation kept, a trial included, or a deactivation proof kept, it answers `ELM_INVALID_STATE` without a request.
   - An answer whose license file answers another request fails with `ELM_REQUEST_MISMATCH`.
 - `RefreshAsync`:
-  - It answers `ELM_INVALID_STATE` without a request when there is no `ServiceUrl`, no activation is kept, another process of this device still holds the activation lock after 10 seconds, or 16 requests got no answer (a waiting offline request counts as one).
+  - It answers `ELM_INVALID_STATE` without a request when there is no `ServiceUrl`, no activation is kept, or another process of this device still holds the activation lock after 10 seconds. The state does not change.
+  - It also answers `ELM_INVALID_STATE` without a request when 16 requests got no answer (a waiting offline request counts as one). The state becomes `RefreshFailing`.
   - An answer fails with `ELM_REQUEST_MISMATCH` when its license file is of another activation, has no later sequence number than the kept one, or answers another request. The kept activation stays, and the state becomes `RefreshFailing`.
 - `DeactivateAsync`:
   - The installation key stays.
@@ -483,7 +485,7 @@ More on the methods:
   - It answers `ELM_INVALID_STATE` without an activation.
 - `Check`:
   - It reads the file at each call and does not contact the service.
-  - It fails with `ELM_LICENSE_NOT_FOUND` when none is kept and `ELM_MALFORMED` when the kept file is damaged.
+  - It fails with `ELM_LICENSE_NOT_FOUND` when no activation is kept and `ELM_MALFORMED` when the kept file is damaged.
   - It does not look at `State`: in `Refused` and `CloneDetected` it returns `Valid` while the kept file verifies.
 
 | Property or event | Type | What it is |
@@ -548,11 +550,12 @@ The methods may be called from several threads; requests to the server are made 
 | `BorrowLeaseAsync` | `string featureId`, `TimeSpan period`, `string? version = null`, `int count = 1`, `CancellationToken cancellationToken = default` | `Task<LeaseResult>` | Borrows a lease for a period of at least one second. More is below the table. |
 | `GetBorrowedLeases` | none | `IReadOnlyList<Lease>` | Reads the borrows saved for this client's server URL and mode (at most 1,000 files) and verifies each one as when it was borrowed. More is below the table. |
 | `ReleaseLeaseAsync` | `Lease lease`, `CancellationToken cancellationToken = default` | `Task<LicenseError?>` | Returns a lease and stops renewing it. Throws `ArgumentException` for a lease of another client. More is below the table. |
-| `ResetServerPin` | `Uri serverUrl` | `bool` | Deletes the pin of a server that was moved to another machine on purpose; the next request checks the server as on the first connection. It also lets the client lease again from a server that went back to an earlier server license file (see [What a new file cannot take back](../how-to/renew-a-server-license.md#what-a-new-file-cannot-take-back)). Returns `false` when there was no pin or the file cannot be deleted, and always for a client with a license key. |
+| `ResetServerPin` | `Uri serverUrl` | `bool` | Deletes the pin of a server, so that the next request checks the server as on the first connection. More is below the table. |
 | `DisposeAsync` | none | `ValueTask` | Stops the renewal timers, returns the leases that are not borrows, and releases the key and the connections. Borrows are not returned. More is below the table. |
 
 More on the methods:
 
+- `TryCreate` throws `ArgumentNullException` when the options, `ServerUrl`, `Trust`, or `TimeProvider` is `null`.
 - `TryCreate` throws `ArgumentException` for:
   - an invalid product ID,
   - a server URL that is not absolute https (with a license key, http on a loopback address is also allowed),
@@ -569,7 +572,8 @@ More on the methods:
   - with `ELM_REQUEST_MISMATCH` when the lease in the answer is not the answer to this request. The client neither keeps nor returns the lease in that answer.
   - from an on-premises server, with `ELM_FEATURE_VERSION_NOT_LICENSED` when `version` is outside the version range (`ver`) that the server license gives the feature, even if the server lent the lease. The client then asks the server to release that lease.
 - When the answer to `AcquireLeaseAsync` or `BorrowLeaseAsync` does not come or is not taken, the client asks the server to release the lease, if any, that it issued for this request, before the call returns (see [When an answer is lost](../explanation/floating-licenses.md#when-an-answer-is-lost)):
-  - To a server that takes the connection and does not answer, the call can so take about 60 seconds.
+  - To a server that takes the connection and does not answer, the call waits 30 seconds for the answer and up to 30 more for the release.
+  - Before the request, the call also sends a release still owed from an earlier call, which can add up to 30 seconds. So the call takes at least 30 seconds, and about 90 when both releases also wait their full 30 seconds.
   - A request that never left the device sends no release, so a call whose connection is refused returns at once.
 - `GetBorrowedLeases`:
   - It sends no request and so does not compare the lease with one.
@@ -585,6 +589,10 @@ More on the methods:
   - This client keeps the lease ID in memory and leaves the file out of `GetBorrowedLeases`.
   - It tries the delete again at each later `GetBorrowedLeases` and before `BorrowLeaseAsync` saves a borrow, until it passes.
   - Other clients that use the same installation key folder, and this client after a restart, return that file from `GetBorrowedLeases` as a valid borrow until it expires, although the server has already taken its seats back.
+- `ResetServerPin`:
+  - It is for a server that was moved to another machine on purpose.
+  - It also lets the client lease again from a server that went back to an earlier server license file (see [What a new file cannot take back](../how-to/renew-a-server-license.md#what-a-new-file-cannot-take-back)).
+  - It returns `false` when there was no pin or the file cannot be deleted, and always for a client with a license key.
 - `DisposeAsync`:
   - It stops the renewal timers.
   - It sends the releases still owed for acquisitions and borrows whose answer did not come or was not taken.
