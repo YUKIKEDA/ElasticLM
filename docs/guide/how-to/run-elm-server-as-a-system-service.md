@@ -64,7 +64,9 @@ The rules:
 - **Keep secrets out of the service definition.**
   - Set no `ELM_` variable there.
   - Type the license key when `elm server activate` asks for it.
-  - If you use your own TLS certificate ([Use your own TLS certificate](use-your-own-tls-certificate.md)), give it as a PEM certificate and key file (`tls.certificate` and `tls.key`), and let only the service's account read the key file. A PKCS#12 file with a password needs `ELM_TLS_PASSWORD`, so use PEM files here.
+  - If you use your own TLS certificate ([Use your own TLS certificate](use-your-own-tls-certificate.md)):
+    - Give it as a PEM certificate and key file (`tls.certificate` and `tls.key`). A PKCS#12 file with a password needs `ELM_TLS_PASSWORD`, so use PEM files here.
+    - Let only the service's account read the key file.
 - **Let the clients reach the port.** The server listens on port 7070 of every IPv4 address. If a firewall runs on the machine, allow incoming TCP connections to that port.
 
 ### The order of the steps
@@ -221,9 +223,10 @@ To ask the server itself, run `sudo -u elm-server /opt/elm-server/elm server sta
 The lines after `TimeoutStopSec` narrow what someone who runs code inside the server's process, for example through a flaw in the server, can do ([systemd.exec(5)](https://www.freedesktop.org/software/systemd/man/latest/systemd.exec.html) describes each). They apply only to the process that systemd starts from this unit. They do not apply to other processes of the same user, such as one started with `sudo -u elm-server`.
 
 - `NoNewPrivileges=yes`, an empty `CapabilityBoundingSet=`, and `RestrictSUIDSGID=yes`: the process holds no Linux capability, gains no privilege, not even by running a set-user-ID program, and cannot make a set-user-ID or set-group-ID file.
-- `ProtectSystem=strict` with `ReadWritePaths=/var/lib/elm-server`: the file system is read-only to the process, except:
-  - The data folder, where the server keeps everything it writes, unless you move the data folder, the license, or the usage log (below).
-  - Its own `/tmp` (next item).
+- `ProtectSystem=strict` with `ReadWritePaths=/var/lib/elm-server`: the file system is read-only to the process. These stay writable:
+  - The data folder, which `ReadWritePaths=` names. The server keeps everything it writes there, unless you move the data folder, the license, or the usage log (below).
+  - Its own `/tmp` and `/var/tmp`, which `PrivateTmp=` gives it (next item).
+  - `/dev`, `/proc`, and `/sys`, which systemd.exec(5) leaves out of `ProtectSystem=strict`.
 - `ProtectHome=yes`, `PrivateTmp=yes`, and `PrivateDevices=yes`:
   - It sees no home folder.
   - It gets a `/tmp` and `/var/tmp` of its own, which no other process shares and which do not outlast the run.
@@ -647,7 +650,10 @@ After you change a setting, run `sudo systemctl restart systemd-journald`.
 A rotation that moves the file away does not work here:
 
 - The server keeps writing to the file it has open, wherever it is moved, until it starts again.
-- After a start, it refuses new leases while it reclaims the leases of running apps. That lasts the server license's lease time (10 minutes with the default policy): longer when leases of the run before can still be valid, and shorter when every seat is reclaimed ([Floating licenses](../explanation/floating-licenses.md)).
+- After a start, it refuses new leases while it reclaims the leases of running apps ([Floating licenses](../explanation/floating-licenses.md)). How long that lasts:
+  - Normally the server license's lease time (10 minutes with the default policy).
+  - Longer when leases of the run before can still be valid later.
+  - Shorter when every seat is reclaimed.
 
 Cutting the file works because launchd opens the log file for appending: after the cut, the server's next line goes to the start of the file.
 

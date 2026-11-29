@@ -17,8 +17,8 @@ namespace ElasticLM.Client;
 /// returns them. With <see cref="LicenseClientOptions.LicenseKey"/> it leases from <c>elm-service</c> instead: TLS is
 /// checked with the OS's trust, leases with the service's certificates, and a lease the
 /// service does not know is lost, not reclaimed. It has the lifetime rules of the C ABI: <see cref="DisposeAsync"/> stops the
-/// timers and returns the leases it holds that are not borrows. For an acquisition whose answer does not come or is not
-/// taken, it asks the server to release the lease issued for that request.
+/// timers and returns the leases it holds that are not borrows. For an acquisition or a borrow whose answer does not come or
+/// is not taken, it asks the server to release the lease issued for that request.
 /// </summary>
 /// <remarks>
 /// The methods may be called from several threads; requests to the server are made one at a time. <see cref="LeaseStateChanged"/>
@@ -615,8 +615,8 @@ public sealed class LicenseClient : IAsyncDisposable
     // design §17.6.
 
     /// <summary>
-    /// Stops the renewal timers, sends the releases still owed for acquisitions whose answer the client did not take, returns
-    /// the leases the client holds that are not borrows, and releases the key and the connections. It gives up returning
+    /// Stops the renewal timers, sends the releases still owed for acquisitions and borrows whose answer the client did not
+    /// take, returns the leases the client holds that are not borrows, and releases the key and the connections. It gives up returning
     /// after 5 seconds and ignores failures; the server drops a lease not returned at its expiry, and
     /// a borrow stays valid and on the disk. No new event starts once it has begun; an event already being raised may still
     /// run around the time it returns.

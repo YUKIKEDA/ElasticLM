@@ -13,7 +13,7 @@ sidebar_position: 5
 
 どちらの場合も、元に戻すにはアプリの更新が要る。
 
-次のファイルがある状態から始める。これらは[ライセンスを発行して .NET のアプリで確かめる](../tutorials/verify-a-license-offline.md)で作ったファイルだ。
+次のファイルがある状態から始める。これらは[ライセンスを発行して .NET のアプリで確かめる](../tutorials/verify-a-license-offline.md)で作ったファイルだ。[ライセンスを発行して C のアプリで確かめる](../tutorials/verify-a-license-in-c.md)でも同じファイルを作る。
 
 - ルート鍵 `root.key.pem`。
 - その公開鍵 `root.pub.pem`。
@@ -23,7 +23,12 @@ sidebar_position: 5
 
 ## 始める前に
 
-コマンドは、チュートリアルのフォルダーで、その `tools` フォルダーを `PATH` に足した状態で打つ。ファイル名は自分のものに置き換える。
+チュートリアルのフォルダーでターミナルを開き、チュートリアルと同じように、そこで `tools` フォルダーを `PATH` に足す。
+
+- Windows の PowerShell では、`$env:PATH = "$PWD/tools;$env:PATH"` と打つ。
+- Bash や zsh では、`export PATH="$PWD/tools:$PATH"` と打つ。
+
+このページのコマンドは、そのターミナルで打つ。ファイル名は自分のものに置き換える。
 
 下の出力にある鍵 ID と日時は架空の値だ。手元のマシンでは違う値になる。
 
@@ -112,7 +117,7 @@ flowchart TD
 ```
 
 1. ターミナルから `ELM_KEY_PASSPHRASE` を消す。こうすると `elm` がパスフレーズを尋ねるので、パスフレーズをまだ覚えていることも確かめられる。
-   - PowerShell では `Remove-Item Env:ELM_KEY_PASSPHRASE` と打つ。
+   - PowerShell では `Remove-Item Env:ELM_KEY_PASSPHRASE -ErrorAction SilentlyContinue` と打つ。`-ErrorAction SilentlyContinue` を付けないと、変数がないときに PowerShell はエラーを表示する。
    - Bash か zsh では `unset ELM_KEY_PASSPHRASE` と打つ。
 2. コピーで署名鍵の公開鍵を証明する。下のコマンドでは、次のようにする。
    - `--root` には、`root.key.pem` の代わりにコピーのパスを渡す。
@@ -148,7 +153,7 @@ uses: license
    `elm` は、ルート鍵とほかの秘密鍵を区別できない。署名鍵のファイルを渡すと、その鍵で証明し、`root key ID:` にはその鍵の ID が出る。ID が違うときは、そのファイルはルート鍵ではない。
 4. 比べた結果にかかわらず、`check.cert` を削除する。署名鍵にはすでに自分の鍵証明書があるので、このファイルはどこにも使わない。
 5. もう一方のコピーで、手順 2〜4 を繰り返す。
-6. 2 つのコピーがこの確認に通ったら、鍵を作ったマシンのように、ネットワークにつながるすべてのマシンから `root.key.pem` を削除する。それ以降、鍵はオフラインのマシンかリムーバブルメディアにだけある。
+6. 2 つのコピーがこの確認に通ったら、ネットワークにつながるマシンに `root.key.pem` のコピーがあれば、すべて削除する。それ以降、鍵はオフラインのマシンかリムーバブルメディアにだけある。
 
 ### 確認に失敗したとき
 

@@ -41,10 +41,12 @@ sequenceDiagram
 次のものが要る。
 
 - .NET 10 SDK。`dotnet --list-sdks` の一覧に、`10.` で始まるバージョンがなければならない。
-- マシンのポート 7070 が空いていること。サーバーはこのポートで待ち受ける。空いていれば、次のコマンドは何も表示しない。
-  - PowerShell: `Get-NetTCPConnection -LocalPort 7070 -ErrorAction SilentlyContinue`
-  - Linux と macOS: `lsof -i :7070`
+- マシンのポート 7070 が空いていること。サーバーはこのポートで待ち受ける。ポートが空いていれば、次のようになる。
+  - Windows の PowerShell では、`Get-NetTCPConnection -LocalPort 7070 -ErrorAction SilentlyContinue` は何も表示しない。
+  - Linux では、`ss -ltn 'sport = :7070'` は見出しの行だけを表示する。
+  - macOS では、`lsof -i :7070` は何も表示しない。
 - ダウンロードしたファイルを確かめるための [GitHub CLI](https://cli.github.com/)（`gh`）。このチュートリアルで `gh` を使うのは、この確認のときだけだ。
+  - GitHub にサインインしていないと `gh` が表示したときは、先に `gh auth login` を実行する。
 - Windows では、Windows 10 バージョン 1803 か Windows Server 2019、またはそれ以降。`elm-server` に要る。
 
 ### チュートリアルのフォルダーを作る
@@ -77,7 +79,24 @@ sequenceDiagram
      - アプリは `ElasticLM.Client` を使い、`ElasticLM.Client` は `ElasticLM.Licensing` に依存するので、両方が要る。
      - 同じ名前の `.snupkg` ファイルは、パッケージのデバッグシンボルなので要らない。
    - ファイルのハッシュの一覧 `SHA256SUMS`。
-3. 展開したり使ったりする前に、チュートリアルのフォルダーにあるアーカイブとパッケージを、`SECURITY.md` の [Checking a download](https://github.com/YUKIKEDA/ElasticLM/blob/main/SECURITY.md#checking-a-download) のとおりに確かめる。この節には、ダウンロードしたプログラムを macOS で動かす方法と、プログラムに必要な Linux と macOS のバージョンも書いてある。
+3. 展開したり使ったりする前に、チュートリアルのフォルダーにあるアーカイブとパッケージを、`SECURITY.md` の [Checking a download](https://github.com/YUKIKEDA/ElasticLM/blob/main/SECURITY.md#checking-a-download) のとおりに確かめる。この節には、プログラムに必要な Linux と macOS のバージョンも書いてある。
+4. macOS では、続けて、この節のとおりに 2 つのアーカイブから quarantine 属性を外す。
+
+   ```shell
+   xattr -d com.apple.quarantine elm-<version>-<RID>.tar.gz
+   xattr -d com.apple.quarantine elm-server-<version>-<RID>.tar.gz
+   ```
+
+   これが要る理由は次のとおりだ。
+   - Web ブラウザーは、ダウンロードしたファイルにこの属性を付ける。
+   - そのようなアーカイブから `tar` が展開したファイルにも、すべて同じ属性が付く。
+   - 属性が付いていて公証（notarization）を受けていないファイルを、Gatekeeper は開かない。
+
+   `gh release download` と `curl` は属性を付けない。その場合、`xattr` は次の文で終わる行を表示し、外すものはない。
+
+   ```text
+   No such xattr: com.apple.quarantine
+   ```
 
 ### ファイルを置く
 
@@ -256,7 +275,7 @@ valid: 2026-01-15 09:30:00Z to 2027-01-15 09:30:00Z
 }
 ```
 
-- `product` は、サーバーがシートを貸し出す製品 `acme-cad` だ。
+- `product` は、サーバーがシートをリースする製品 `acme-cad` だ。
 - `listen` は、アプリがサーバーに接続する場所だ。ポート 7070 で、自分のマシンからだけ接続できる。
 - `license` は、下で発行するサーバーライセンスのファイルだ。
 - `dataDirectory` は、サーバーが自分の鍵と記録を置くフォルダーだ。
@@ -538,7 +557,7 @@ static int Refused(LicenseError error)
 
 - サーバーがこのアプリのコピーを見分けるための、クライアント自身のインストール鍵。
 - 最初に確かめたあとのサーバーの鍵の記録。
-- 借用。
+- 借用したリース。
 
 そのあとアプリは 3 つのリクエストを送る。どれも `WithRetryAsync` を通す。`WithRetryAsync` は、サーバーの起動から 1 分が過ぎるまでのあいだ、待ってから尋ね直す。
 
@@ -582,7 +601,7 @@ borrowed: pro for 1 hour
 そのあいだ、サーバーのターミナルにはリクエストが表示される。
 
 - Web ホストは、リクエストごとに、`Executing endpoint 'HTTP: POST /v1/leases'` のように、リクエストが届いたエンドポイントを示す `info:` のエントリーを 2 つ出す。
-- サーバーは、リースを貸し出したり返してもらったりするたびに、エントリーを 1 つ出す。
+- サーバーは、リースを認めたり返してもらったりするたびに、エントリーを 1 つ出す。
 
 その中に次の行がある。ここではほかの行を省き、ID は架空の値にしている。
 
@@ -594,9 +613,9 @@ borrowed: pro for 1 hour
 
 3 つの行は、次のことを示す。
 
-1. サーバーがリースを貸し出した。
+1. サーバーがリースを認めた。
 2. アプリがそれを返却した。
-3. サーバーが借用を貸し出した。ログでは借用も `lease.acquired` と呼ぶ。
+3. サーバーが借用を認めた。ログでは借用も `lease.acquired` と呼ぶ。
 
 行の最後の鍵は、アプリのインストール鍵だ。サーバーがまだリースを再登録している最中に拒否したリクエスト、つまりアプリを待たせたリクエストには、`lease.acquired` のエントリーはない。
 
@@ -608,7 +627,7 @@ borrowed: pro for 1 hour
 | --- | --- | --- |
 | `ELM_NETWORK_ERROR` | サーバーが動いていないか、別のアドレスで待ち受けている。 | [サーバーを起動する](#サーバーを起動する)のとおりに 2 つ目のターミナルでサーバーを起動し、`server.json` の `listen` が `https://127.0.0.1:7070` であることを確かめる。 |
 | `ELM_NO_SEATS` | 1 時間以内にアプリを 2 回以上動かしたので、両方のシートが借用されている。 | 借用した 1 時間後に借用の期限が切れるまで待つか、[最初からやり直す](#最初からやり直す)のとおりにやり直す。 |
-| `ELM_SERVER_PIN_MISMATCH` | 前に動かしたあとで `server-data` を消したので、サーバーのインストール鍵が新しくなったが、`client-data` には古いサーバーの鍵が残っている。 | [サーバーを確かめる](#サーバーを確かめる)の中の[最初からやり直す](#最初からやり直す)のとおりにやり直す。 |
+| `ELM_SERVER_PIN_MISMATCH` | 前に動かしたあとで `server-data` を消したので、サーバーのインストール鍵が新しくなったが、`client-data` には古いサーバーの鍵が残っている。 | [最初からやり直す](#最初からやり直す)のとおりにやり直す。 |
 | `ELM_UNTRUSTED_KEY` | 1 つ目の引数が、`signing.pub.pem` のような、`root.pub.pem` 以外の公開鍵になっている。 | `root.pub.pem` を渡す。 |
 
 アプリは、次のどれかの行を表示することもある。

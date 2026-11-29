@@ -41,10 +41,12 @@ sequenceDiagram
 You need:
 
 - The .NET 10 SDK. `dotnet --list-sdks` must list a version that starts with `10.`.
-- The port 7070 free on your machine: the server listens on it. When the port is free, these commands print nothing:
-  - In PowerShell: `Get-NetTCPConnection -LocalPort 7070 -ErrorAction SilentlyContinue`
-  - On Linux and macOS: `lsof -i :7070`
+- The port 7070 free on your machine: the server listens on it. When the port is free:
+  - On Windows, in PowerShell, `Get-NetTCPConnection -LocalPort 7070 -ErrorAction SilentlyContinue` prints nothing.
+  - On Linux, `ss -ltn 'sport = :7070'` prints only its header line.
+  - On macOS, `lsof -i :7070` prints nothing.
 - The [GitHub CLI](https://cli.github.com/), `gh`, to check the files you download. Nothing else in this tutorial uses it.
+  - If `gh` says that you are not signed in to GitHub, run `gh auth login` first.
 - On Windows, Windows 10 version 1803 or Windows Server 2019, or later: `elm-server` needs it.
 
 ### Create the tutorial folder
@@ -77,7 +79,24 @@ You download the `elm` tool, `elm-server`, and the `ElasticLM.Licensing` and `El
      - Your app uses `ElasticLM.Client`, which depends on `ElasticLM.Licensing`, so you need both.
      - You do not need the `.snupkg` files of the same names, which hold the packages' debug symbols.
    - `SHA256SUMS`, the list of the files' hashes.
-3. Before you extract or use anything, check the archives and the packages in the tutorial folder as described in [Checking a download](https://github.com/YUKIKEDA/ElasticLM/blob/main/SECURITY.md#checking-a-download) in `SECURITY.md`. That section also says how to run a downloaded program on macOS, and which Linux and macOS versions the programs need.
+3. Before you extract or use anything, check the archives and the packages in the tutorial folder as described in [Checking a download](https://github.com/YUKIKEDA/ElasticLM/blob/main/SECURITY.md#checking-a-download) in `SECURITY.md`. That section also says which Linux and macOS versions the programs need.
+4. On macOS, then remove the quarantine attribute from the two archives, as that section says:
+
+   ```shell
+   xattr -d com.apple.quarantine elm-<version>-<RID>.tar.gz
+   xattr -d com.apple.quarantine elm-server-<version>-<RID>.tar.gz
+   ```
+
+   Why this is needed:
+   - A web browser puts that attribute on each file it downloads.
+   - `tar` gives it to every file it extracts from such an archive.
+   - Gatekeeper does not open a file that carries it and is not notarized.
+
+   `gh release download` and `curl` do not put it. In that case, `xattr` prints a line that ends with this text, and there is nothing to remove:
+
+   ```text
+   No such xattr: com.apple.quarantine
+   ```
 
 ### Put the files in place
 
@@ -538,7 +557,7 @@ The client keeps its files in the data folder of the second argument:
 
 - Its own installation key, which identifies this copy of the app to the server.
 - A record of the server's key after the first check.
-- The borrows.
+- The leases it borrowed.
 
 The app then makes three requests. Each goes through `WithRetryAsync`, which waits and asks again while the server is still in the minute after its start:
 
@@ -608,7 +627,7 @@ If the app prints an error code instead, the code says what failed:
 | --- | --- | --- |
 | `ELM_NETWORK_ERROR` | The server is not running, or it listens on another address. | Start the server in the second terminal as in [Start the server](#start-the-server), and check that `listen` in `server.json` is `https://127.0.0.1:7070`. |
 | `ELM_NO_SEATS` | Both seats are borrowed, because you ran the app more than once within an hour. | Wait until the borrows expire, an hour after they were made, or start again as described in [Start again from the beginning](#start-again-from-the-beginning). |
-| `ELM_SERVER_PIN_MISMATCH` | `server-data` was deleted after an earlier run, so the server has a new installation key, while `client-data` still holds the key of the old one. | Start again as described in [Start again from the beginning](#start-again-from-the-beginning), under [Check the server](#check-the-server). |
+| `ELM_SERVER_PIN_MISMATCH` | `server-data` was deleted after an earlier run, so the server has a new installation key, while `client-data` still holds the key of the old one. | Start again as described in [Start again from the beginning](#start-again-from-the-beginning). |
 | `ELM_UNTRUSTED_KEY` | The first argument is a public key other than `root.pub.pem`, such as `signing.pub.pem`. | Pass `root.pub.pem`. |
 
 The app may also print one of these lines:

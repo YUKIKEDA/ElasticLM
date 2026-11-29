@@ -32,7 +32,7 @@ The app takes a normal lease before it borrows, so one of the two seats must be 
 
 - **If you ran the app twice in the last hour:** both seats are borrowed, and the app prints `ELM_NO_SEATS`. Then do one of these:
   - Wait until the borrows expire, an hour after they were made.
-  - Start the tutorial again from the beginning.
+  - Start the tutorial again, as in [Start again from the beginning](../tutorials/use-a-floating-license.md#start-again-from-the-beginning).
 
 The examples use the values of the tutorial:
 
@@ -121,7 +121,10 @@ dotnet run --project app -- root.pub.pem client-data
 
 What the app does:
 
-1. The server has just started, so the app first waits for about a minute, as in the tutorial.
+1. The server has just started, so the app first waits, as in the tutorial:
+   - Before it waits, it prints a line such as `waiting 48 s: the server is reclaiming leases after its start`.
+   - It waits for what is left of the minute after the server's start, so for about a minute at most.
+   - When that minute is already over, it neither waits nor prints the line.
 2. It takes and returns a normal lease.
 3. The borrow is refused.
 
@@ -146,6 +149,12 @@ elm server status --data server-data
 ```
 
 The one borrow is the tutorial's, which the server kept across the restart. The refused borrow took no seat.
+
+This line holds within an hour of the tutorial's borrow. After that hour, the tutorial's borrow has expired, and the line reads:
+
+```text
+  pro: 0 of 2 seats in use (2 with overage, 0 borrowed)
+```
 
 ## Keep seats for normal leases
 

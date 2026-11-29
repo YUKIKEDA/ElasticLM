@@ -126,18 +126,24 @@ It is the `signing key` that the service's line `service.started` names, and the
 
 ### Create and certify the new key
 
-Create a new signing key and certify it, as in [Create the new signing key](rotate-the-signing-key.md#create-the-new-signing-key). That page has the steps. In short:
+Create a new signing key and certify it, as in [Create the new signing key](rotate-the-signing-key.md#create-the-new-signing-key). That page has the steps.
 
-- Remove `ELM_KEY_PASSPHRASE` from the terminal first, so that `elm` asks.
-- Give the new key a new passphrase, which differs from the root key's and from the leaked key's.
-- Create the key on the machine that runs the service.
-- Run `elm key certify` on the offline machine that holds the root key:
-  - carry the new public key there;
-  - carry back only the certificate.
+On the machine that runs the service:
+
+1. Remove `ELM_KEY_PASSPHRASE` from the terminal, so that `elm` asks for the new passphrase:
+   - In PowerShell, type `Remove-Item Env:ELM_KEY_PASSPHRASE -ErrorAction SilentlyContinue`.
+   - In Bash or zsh, type `unset ELM_KEY_PASSPHRASE`.
+2. Create the key with `elm key signing create`. Give it a new passphrase, which differs from the root key's and from the leaked key's.
+3. Carry the new public key `signing-2.pub.pem` to the offline machine that holds the root key.
+
+On the offline machine that holds the root key:
+
+1. Run `elm key certify`.
+2. Carry back only the certificate `signing-2.cert`.
 
 Never bring the root key to the machine that runs the service.
 
-Add `log` to `--use` when your settings set `usageLog.directory`:
+The block below has both commands; type each on its machine. Add `log` to `--use` when your settings set `usageLog.directory`:
 
 <!-- steps:run -->
 ```shell

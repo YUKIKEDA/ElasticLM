@@ -19,8 +19,8 @@ public interface IClockGuard
     // design §11.4 step 4.
 
     /// <summary>
-    /// Takes the service's time as the last time seen, after a successful online refresh, so a device
-    /// whose clock was set forward and back recovers. The time is the <c>iat</c> of a token checked without this guard. A
+    /// Takes the service's time as the last time seen, after the license file of an online activation, trial, or refresh
+    /// is kept, so a device whose clock was set forward and back recovers. The time is the <c>iat</c> of a token checked without this guard. A
     /// guard without state does nothing.
     /// </summary>
     /// <param name="serverTime">The service's time.</param>

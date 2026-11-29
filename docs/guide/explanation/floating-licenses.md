@@ -7,7 +7,7 @@ sidebar_position: 6
 This page is for three readers:
 
 - vendors who sell concurrent seats;
-- app developers who embed `ElasticLM.Client` or `libelasticlm` to borrow seats (see [.NET API](../reference/dotnet-api.md#licenseclient) and [C API](../reference/c-api.md#client-and-leases));
+- app developers who embed `ElasticLM.Client` or `libelasticlm` to lease seats (see [.NET API](../reference/dotnet-api.md#licenseclient) and [C API](../reference/c-api.md#client-and-leases));
 - the customer's administrators who run `elm-server`.
 
 It explains how a seat is lent, kept, returned, and recovered, on an on-premises license server and on the hosted activation service. You can read it first. It needs three terms:
@@ -121,9 +121,14 @@ On both servers, the answer to a request near a feature's expiry or the license'
 
 | When the request comes | The answer |
 | --- | --- |
-| In the very second that the feature expires | `403` and `ELM_EXPIRED`. A new lease would last less than a second, and so would the renewal of a lease whose license was changed to an earlier feature expiry. |
+| In the very second that the feature expires | `403` and `ELM_EXPIRED` |
 | After that second | `ELM_FEATURE_EXPIRED` |
 | Once the license itself has ended (on `elm-server`, its expiry plus its grace period) | `ELM_EXPIRED` |
+
+In the very second that the feature expires:
+
+- A new lease would last less than a second, so the server refuses it.
+- The same holds for the renewal of a lease whose license was changed to an earlier feature expiry.
 
 ## How seats are counted
 
@@ -219,10 +224,16 @@ What the client does when a renewal fails depends on why:
 
 | The renewal fails with | What happens |
 | --- | --- |
-| Any reason other than `ELM_CLONE_DETECTED` or `ELM_UNKNOWN_LEASE`: a network failure, a `5xx` answer, a server pin mismatch, an answer the client refuses, or another error code | The lease moves to `Retrying`. The client tries again after 15 seconds, then 30, then every 60 seconds. If the lease expires first, it becomes `Lost`. |
+| Any other reason (note 1) | The lease moves to `Retrying` (note 2). |
 | `ELM_CLONE_DETECTED` | Not retried. |
 | `ELM_UNKNOWN_LEASE`, on premises | A restarted server says this, and the client reclaims (below). |
-| `ELM_UNKNOWN_LEASE`, on the hosted service | The lease is `Lost` at once. The hosted service never forgets a lease. |
+| `ELM_UNKNOWN_LEASE`, on the hosted service | The lease is `Lost` at once (note 3). |
+
+Notes:
+
+1. Any reason other than `ELM_CLONE_DETECTED` or `ELM_UNKNOWN_LEASE`: a network failure, a `5xx` answer, a server pin mismatch, an answer the client refuses, or another error code.
+2. The client tries again after 15 seconds, then 30, then every 60 seconds. If the lease expires first, it becomes `Lost`.
+3. The hosted service never forgets a lease.
 
 `ELM_UNKNOWN_LEASE` means the server does not know the lease.
 
@@ -383,8 +394,21 @@ The client also compares each answer with the request it sent. A relay on the ne
 
 | The request | The lease in the answer must |
 | --- | --- |
-| An acquisition or a borrow | Be a borrow exactly when a borrow was asked for. Be for the feature and the number of seats asked for. For a borrow, be no longer than the period asked for. Have as `areq` the proof ID of this request. |
-| A renewal | Not be a borrow. Have the feature, the seats, and the ID of the lease held, and a higher `seq`. Have as `areq` the proof ID of this renewal, or of an earlier renewal of this lease in the client's `retry` list. |
+| An acquisition or a borrow | Match the request (note 1). |
+| A renewal | Match the lease held (note 2). |
+
+Notes:
+
+1. For an acquisition or a borrow, the lease in the answer must:
+   - be a borrow exactly when a borrow was asked for;
+   - be for the feature and the number of seats asked for;
+   - for a borrow, be no longer than the period asked for;
+   - have as `areq` the proof ID of this request.
+2. For a renewal, the lease in the answer must:
+   - not be a borrow;
+   - have the feature, the seats, and the ID of the lease held;
+   - have a higher `seq`;
+   - have as `areq` the proof ID of this renewal, or of an earlier renewal of this lease in the client's `retry` list.
 
 Otherwise the result is `ELM_REQUEST_MISMATCH`:
 
@@ -663,15 +687,15 @@ A reclaim after the window (from a machine that was asleep) is accepted if free 
 
 ### Why there is no standby server
 
-Because clients renew at one third of the lease time, a lease has at least two thirds of its time left when the server stops: about 6 minutes 40 seconds for the default 10 minutes.
+Because clients renew at one third of the lease time, a lease has from two thirds to all of its time left when the server stops: from about 6 minutes 40 seconds to 10 minutes for the default 10 minutes.
 
-`elm-server` aims to listen within 1 second of starting; in measurements it took about 0.1 seconds.
+`elm-server` aims to listen within 1 second of starting. On GitHub Actions' Linux runner (`ubuntu-latest`) it took from about 0.1 to 0.35 seconds.
 
 With the OS's service manager restarting it, a crash or an upgrade does not stop the apps. Only a machine down longer than the time left on their leases does.
 
 A longer `leaseDuration` lengthens both sides: apps survive a longer outage, and new users wait longer after a restart.
 
-A high-availability pair of servers is not part of 1.0.
+ElasticLM has no high-availability pair of servers.
 
 ## Borrowing
 
@@ -807,7 +831,11 @@ For the exact `elm server` commands and their options, see the [elm command refe
   - This leaves no reliable trace, since they can also rewrite the usage log, and the vendor cannot see it.
   - The leases end only after the vendor stops renewing the server license and its expiry plus grace period pass.
   - A short `tokenLifetime` in the server policy limits how long leases outlive the end of renewals. It does not reveal the extra leases ([the security model](security-model.md#on-the-customers-license-server)).
-- **A copied server machine** is found only at the next renewal of its server license from `elm-service`, up to 30 days later by default. A copy of a server whose license was issued by hand is never found.
+- **A copied server machine** is found only when both copies have renewed the server license from `elm-service` since the copy was made.
+  - With online renewal, that is at the first renewal after the copy was made: by default from soon after the copy up to about 10 days later.
+  - With renewal by files, it is when the administrator brings the service a renewal request that the second copy made after the copy.
+  - A copy of a server whose license was issued by hand is never found.
+  - The [security model](security-model.md#on-the-customers-license-server) gives the details.
 - **A TLS-inspecting proxy that the OS trusts** can fake an error such as `ELM_CLONE_DETECTED` and make the app lose a lease, but cannot fake a lease. See [the security model](security-model.md).
 - **The first connection is trusted** when the app does not set `ExpectedServerLicenseId`.
   - Take an attacker who holds another real server license for the same product together with that server's installation key, for example another customer of the same vendor. If they reach the client before its first connection to the real server, they would be pinned instead.

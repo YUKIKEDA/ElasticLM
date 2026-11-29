@@ -23,7 +23,9 @@ flowchart TD
     T --> Q["サービスがこれまでのデータを返すか確かめる: elm admin request GET /v1/admin/products/…"]
     Q --> C{"新しいバージョンを使い続けるか"}
     C -- "続ける" --> K["新しいバージョンのままでよいとわかるまで before-upgrade.db を取っておく"]
-    C -- "戻す" --> G["サービスを止め、マイグレーションが適用されていれば before-upgrade.db を復元し、古い実行ファイルを戻して起動する"]
+    C -- "戻す" --> M{"新しいバージョンがマイグレーションを適用したか"}
+    M -- "していない" --> G["サービスを止め、古い実行ファイルを戻して起動する"]
+    M -- "した" --> R["監査ログを保存し、サービスを止め、古い実行ファイルを戻し、before-upgrade.db を復元して起動する"]
 ```
 
 <!-- steps:after page=docs/guide/tutorials/activate-an-app-online.md -->
@@ -37,7 +39,7 @@ flowchart TD
 - **サービスが止まっている:** [サービスを起動する](../tutorials/activate-an-app-online.md#サービスを起動する)のとおりに、2 つ目のターミナルでもう一度起動する。
 - **`ELM_API_KEY` が設定されていない**（ターミナルを閉じたときなど）:
   1. `elm-service setup --config service.json` で新しい API キーを作る。
-  2. [サービスを準備する](../tutorials/activate-an-app-online.md#サービスを準備する)のとおりに、`ELM_API_KEY` に読み込む。
+  2. [最初の API キー](../tutorials/activate-an-app-online.md#最初の-api-キー)のとおりに、`ELM_API_KEY` に読み込む。
 
   `elm-service setup` は、サービスが動いているときも含め、実行するたびに新しいキーを作る。前に作ったキーも有効なままだ。
 
@@ -58,6 +60,8 @@ flowchart TD
 
 ## データベースをバックアップする
 
+`elm-service backup` はファイルを上書きしない。前のアップグレードの `before-upgrade.db` が残っていたら、それを作ったバージョンを名前に入れるなどして、先に名前を変えておく。そうしないと、`backup` は終了コード 1 と `The backup file 'before-upgrade.db' exists.` で終わる。
+
 サービスがまだ古いバージョンで動いているうちに、データベースをコピーする。
 
 <!-- steps:run capture=schema-version pattern="schema version ([0-9]+)" -->
@@ -68,7 +72,7 @@ elm-service backup --config service.json --out before-upgrade.db
 `elm-service backup` は、次のように、バックアップのファイルとそのスキーマのバージョンを表示する。
 
 ```text
-backup: before-upgrade.db, schema version 10
+backup: before-upgrade.db, schema version 13
 ```
 
 新しいバージョンのままでよいと確かめられるまで、このファイルを取っておく。古いバージョンに戻す手段はこれしかない。
@@ -104,7 +108,7 @@ elm-service --config service.json
 
   ```text
   info: elm-service[3]
-        Schema versions applied: 11
+        Schema versions applied: 14
   ```
 
 - **新しいマイグレーションがない:** ログにこの行は出ない。
@@ -125,14 +129,17 @@ elm admin request GET /v1/admin/products/<product-id> --url http://127.0.0.1:808
 
 ### 複数のノードで動かすとき
 
-SQLite で動かせるのは 1 つのノードだけだ。PostgreSQL で複数のノードを動かすときは、サービスをまた使い始める前に、すべてのノードを新しいバージョンに移す。新しいバージョンがマイグレーションしたデータベースでは、古いバージョンのノードは起動しない。
+SQLite で動かせるのは 1 つのノードだけだ。PostgreSQL で複数のノードを動かすときは、次のようにする。
+
+- データベースは、PostgreSQL の `pg_dump` でバックアップする。`elm-service backup` がコピーできるのは SQLite だけで、PostgreSQL では終了コード 2 と `Use pg_dump to back up a PostgreSQL database.` で終わる。
+- サービスをまた使い始める前に、すべてのノードを新しいバージョンに移す。新しいバージョンがマイグレーションしたデータベースでは、古いバージョンのノードは起動しない。
 
 ## 古いバージョンに戻す
 
 マイグレーションを元に戻す手段はない。新しいバージョンが、古いバージョンの知らないマイグレーションをデータベースに適用すると、古いバージョンはそのデータベースでは起動しない。終了コード 1 で終わり、次のような行を表示する。
 
 ```text
-The database has schema version 11, which this elm-service does not know; it is older than the database.
+The database has schema version 14, which this elm-service does not know; it is older than the database.
 ```
 
 マイグレーションのないアップグレードなら、データベースは古いバージョンが知っている形のままだ。古いバージョンは、これまでどおりそのデータベースで起動する。
@@ -145,12 +152,15 @@ The database has schema version 11, which this elm-service does not know; it is 
 2. 古いバージョンの実行ファイルを `tools` に戻す。
 3. 起動する。
 
-マイグレーションのあとで戻すには、次のようにする。
+マイグレーションのあとで戻すには、[バックアップを復元する](back-up-and-restore-the-service.md#バックアップを復元する)の手順を、`backup.db` を `before-upgrade.db` に読み替えて進める。
 
-1. サービスを止める。
-2. [バックアップを復元する](back-up-and-restore-the-service.md#バックアップを復元する)のとおりに、`before-upgrade.db` を復元する。
+1. 新しいバージョンがまだ動いているうちに、復元の手順 1 のとおりに、その監査ログを保存する。
+2. サービスを止める。
 3. 古いバージョンの実行ファイルを `tools` に戻す。
-4. 起動する。
+4. 復元の手順 3 と 4 のとおりに、`before-upgrade.db` を `service.db` の代わりに置く。
+5. 復元の手順 5 から 7 のとおりに、古いバージョンを起動して確かめ、保存した監査ログにある操作をもう一度する。
+
+古い実行ファイルは、起動の前に戻しておく。復元の手順で起動するのは `tools` にある `elm-service` なので、それがまだ新しいバージョンなら、復元したファイルにまたマイグレーションを適用してしまう。
 
 そうすると、バックアップを取ったあとのことはすべてなくなる。何がなくなるかは[復元で取り消されるもの](back-up-and-restore-the-service.md#復元で取り消されるもの)に挙げている。
 

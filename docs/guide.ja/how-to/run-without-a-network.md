@@ -6,7 +6,7 @@ sidebar_position: 14
 
 このガイドは、`elm-service` でオンラインでアクティベーションし、ネットワークやサービスが使えないときも動き続けなければならないアプリの開発者に向けている。
 
-アプリは、アクティベーションのライセンスファイルをデータフォルダーに保存する。起動のたびにネットワークなしでそれを確かめ、ときどきオンラインでトークンを更新する。トークンの更新は[アクティベーション](../explanation/activation.md)で説明している。
+アプリは、アクティベーションのライセンスファイルをデータフォルダーに保存する。起動のたびにネットワークなしでそれを確かめ、ときどきオンラインでトークンの更新をする。その仕組みは[トークンの更新](../explanation/activation.md#トークンの更新)の節で説明している。
 
 このガイドは、次の状態から始める。
 
@@ -20,7 +20,12 @@ sidebar_position: 14
 
 ## 始める前に
 
-コマンドは、チュートリアルのフォルダーで、その `tools` フォルダーを `PATH` に足した状態で打つ。下の手順では、チュートリアルのフォルダーにある次のものを使う。
+コマンドは、チュートリアルのフォルダーで、その `tools` フォルダーを `PATH` に足した状態で打つ。新しいターミナルでは、もう一度足す。
+
+- Windows の PowerShell では、`$env:PATH = "$PWD/tools;$env:PATH"` と打つ。
+- Bash や zsh では、`export PATH="$PWD/tools:$PATH"` と打つ。
+
+下の手順では、チュートリアルのフォルダーにある次のものを使う。
 
 - ルート公開鍵 `root.pub.pem`。
 - 2 つの ElasticLM のパッケージが入ったフォルダー `packages`。
@@ -31,7 +36,7 @@ sidebar_position: 14
 - サービスが止まっていたら、[サービスを起動する](../tutorials/activate-an-app-online.md#サービスを起動する)のとおりに、2 つ目のターミナルでもう一度起動する。
 - ターミナルを閉じたなどの理由で `ELM_API_KEY` が設定されていなければ、次のようにする。
   1. `elm-service setup --config service.json` で新しい API キーを作る。
-  2. [サービスを準備する](../tutorials/activate-an-app-online.md#サービスを準備する)のとおりに、それを `ELM_API_KEY` に読み込む。
+  2. [最初の API キー](../tutorials/activate-an-app-online.md#最初の-api-キー)のとおりに、それを `ELM_API_KEY` に読み込む。
 
 例では、チュートリアルの値を使う。製品 `acme-cad`、その機能 `pro`、`http://127.0.0.1:8080` のサービスだ。自分の値に置き換える。
 
@@ -416,8 +421,8 @@ valid: pro
 ```mermaid
 stateDiagram-v2
     state "Check: Valid" as V
-    state "Check: Valid。ここからクライアントがトークンの更新を試みる" as D
-    state "Check: Valid、InGracePeriod が true" as G
+    state "Check: Valid（ここからクライアントがトークンの更新を試みる）" as D
+    state "Check: Valid（InGracePeriod が true）" as G
     state "Check: ELM_EXPIRED" as E
     [*] --> V: アクティベーション
     V --> D: 10 日目、トークンの更新を始める期間に入る
@@ -449,6 +454,7 @@ stateDiagram-v2
 
 | 状態 | なるとき |
 | --- | --- |
+| `None` | アクティベーションを保存していないとき。アクティベーション解除のあとや、トークンの更新が `ELM_ACTIVATION_NOT_FOUND` を受け取ったあとなど。 |
 | `RefreshFailing` | 失敗したあと。 |
 | `Active` | トークンの更新が成功したとき（失敗のあとに戻る）。 |
 | `Refused` | ライセンスが失効、一時停止、期限切れになったとき。 |

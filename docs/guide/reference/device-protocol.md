@@ -41,7 +41,10 @@ The client takes `cnf.jkt` from the server license that `GET /v1/server/license`
 1. Record the certificate, so that its key can be compared once the server license has verified.
 2. Fetch and verify the server license.
 3. Only then, when the OS did not validate the certificate, compare its key with `cnf.jkt`.
-4. Check the pin. When the app set `ExpectedServerLicenseId` (C: `expected_server_license_id`), the server license's ID must equal it. Otherwise its ID and `cnf.jkt` must equal the pin saved at the first connection to that URL, when there is one. The client then keeps this license's ID and `cnf.jkt` as the pin (see [The server license](../explanation/floating-licenses.md#the-server-license-how-the-client-trusts-an-on-premises-server)).
+4. Check the pin:
+   - When the app set `ExpectedServerLicenseId` (C: `expected_server_license_id`), the server license's ID must equal it.
+   - Otherwise, when a pin was saved at the first connection to that URL, the server license's ID and `cnf.jkt` must equal that pin.
+   - The client then keeps this license's ID and `cnf.jkt` as the pin (see [The server license](../explanation/floating-licenses.md#the-server-license-how-the-client-trusts-an-on-premises-server)).
 
 On a mismatch in step 3 or 4 they discard the answer and report `ELM_SERVER_PIN_MISMATCH`.
 
@@ -58,7 +61,13 @@ flowchart TD
     P -->|no| X
 ```
 
-On later connections, a certificate that the OS validates is accepted. Any other certificate is accepted only when its key is the key of the server license the client verified; another key gets `ELM_SERVER_PIN_MISMATCH`. The next request then checks the server again as on a first connection.
+On later connections:
+
+- A certificate that the OS validates is accepted.
+- Any other certificate is accepted only when its key is the key of the server license the client verified.
+- A certificate with another key gets `ELM_SERVER_PIN_MISMATCH`. The next request then checks the server again as on a first connection.
+
+Other TLS peers:
 
 - A proxy that intercepts TLS is accepted only when the OS trusts its certificate.
 - `elm-service` is checked with the OS's trust only.
@@ -79,7 +88,7 @@ Notes on `ELM-Nonce`:
 - `elm-service` sends it in every answer of its device routes, errors included, except:
   - the answers of `POST /v1/offline`;
   - the `429` of the per-source rate limit.
-- `elm-server` sends it in every answer of `GET /v1/nonce` and of its four lease routes, errors included, except:
+- `elm-server` sends it in every answer of `GET /v1/nonce` and of its five lease routes, errors included, except:
   - the `403` of its IP rules;
   - the `429` of its rate limit.
 
@@ -139,8 +148,10 @@ The server finds the key for the signature by `kid`, in this order:
 
 How `jwk` and the bound key are used:
 
-- `jwk` missing where the server does not know the key yet, such as on a first activation or after a restart: `401` with `ELM_PROOF_INVALID`. A proof without `jwk` passes on a route of the first two rows of the table above (where the key is the proof's `jwk`) only while the server still remembers the key, so send `jwk` on those routes every time.
-- `jwk` present where the server knows the key: the known key checks the signature, and `jwk` is not used. It must still be an object with only the string members `kty`, `crv`, `x`, and `y`; otherwise the proof gets `ELM_PROOF_INVALID`.
+- `jwk` missing where the server does not know the key yet, such as on a first activation or after a restart: `401` with `ELM_PROOF_INVALID`.
+- On a route of the first two rows of the table above (where the key is the proof's `jwk`), a proof without `jwk` passes only while the server still remembers the key. So send `jwk` on those routes every time.
+- `jwk` present where the server knows the key: the known key checks the signature, and `jwk` is not used.
+- A `jwk` that is not used must still be an object with only the string members `kty`, `crv`, `x`, and `y`; otherwise the proof gets `ELM_PROOF_INVALID`.
 - A proof signed by another key than the one the activation or lease is bound to gets `401` with `ELM_PROOF_INVALID`.
 - `elm-server` does not keep the key of a borrow that it restored from its borrow record after a restart, so the return of a borrow must carry `jwk`.
 
@@ -268,8 +279,13 @@ The license token of an activation and every lease token carry a sequence number
 | `seq` sent | Result |
 | --- | --- |
 | The same | A new token with the next `seq`. |
-| One less, and `retry` holds the `jti` of the request that got the last token | The answer to that request was lost, or the client refused it: the last token again, and nothing changes. A lease token sent again names the earlier request in `areq`, not the retry. |
+| One less, and `retry` holds the `jti` of the request that got the last token | A retry: the last token again, and nothing changes (see the notes below). |
 | Anything else, a negative `seq` on `elm-server` included | A clone: another copy of the installation went ahead. What follows depends on `cloneStrategy` (see the notes below). |
+
+Notes on a retry:
+
+- The client sends it when the answer to the request that got the last token was lost, or when the client refused that answer.
+- A lease token sent again names the earlier request in `areq`, not the retry.
 
 Notes on a clone. `cloneStrategy` is the policy's (see [Policy settings](../explanation/activation.md#policy-settings)), or the server license's on `elm-server`:
 
@@ -474,7 +490,7 @@ A client keeps the file of an answer to an activation, a refresh, or a trial onl
 
 - The token's `act` equals `activationId`.
 - For a refresh, `act` is the activation it holds, and `seq` is greater than the one it holds.
-- `areq` is this request's `jti` or one in the request's `retry`. For an activation or a trial, only an earlier request for the same license key, or for a trial.
+- `areq` is this request's `jti` or one in the request's `retry`. For an activation or a trial, the client accepts only those entries of `retry` that are its earlier requests for the same license key (for a trial, its earlier trial requests).
 - An online answer can also answer an offline request file whose answer the client has not imported yet: `areq` may be that file's `nonce`. For an activation or a trial, only when the file is for the same license key.
 
 Otherwise the client:
@@ -598,7 +614,7 @@ The product has reached its limit of N trials in 24 hours.
 
 - `Retry-After` is the seconds until one place frees, from 1 to 86,400. A place frees:
   - when the oldest of those trials is 24 hours old;
-  - or, when the limit was lowered below their number, when enough of those trials are.
+  - or, when the limit was lowered below their number, when so many of the oldest trials are 24 hours old that fewer trials than the limit remain.
 - Only that place frees, and the next request takes it.
 - Nothing is written.
 

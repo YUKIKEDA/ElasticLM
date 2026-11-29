@@ -2,9 +2,9 @@
 
 # ElasticLM
 
-.NET と C / C++ のアプリ向けのライセンス認証基盤。ベンダーは署名つきのライセンスを発行する。アプリはそれをオフラインで確かめるか、SaaS 型のサービスでアクティベーションするか、オンプレミスのライセンスサーバーから、フローティングライセンス（同時に使う数を制限するライセンス）のシートを借りる。すべての部品が NativeAOT に対応して単一バイナリで配られる。暗号はすべて .NET 自身のライブラリを使う。
+.NET と C / C++ のアプリ向けのライセンス認証基盤。ベンダーは署名つきのライセンスを発行する。アプリはそれをオフラインで確かめるか、SaaS 型のサービスでアクティベーションするか、オンプレミスのライセンスサーバーから、フローティングライセンス（同時に使う数を制限するライセンス）のシートのリースを受ける。すべての部品が NativeAOT に対応し、実行ファイルはどれも単一バイナリで配られる。暗号はすべて .NET 自身のライブラリを使う。
 
-> **状態:** 1.0 はまだ公開していない。下のコマンドと API は `main` ブランチのものである。
+> **状況:** 試験公開のあいだ、ElasticLM は [Releases のページ](https://github.com/YUKIKEDA/ElasticLM/releases)で GitHub のプレリリースとして配布する。
 
 ## できること
 
@@ -37,6 +37,8 @@
 
 ## 試す
 
+`elm` は、[Releases のページ](https://github.com/YUKIKEDA/ElasticLM/releases)で「Pre-release」のラベルが付いたいちばん新しいリリースから入手する。自分のシステム向けのアーカイブ `elm-<version>-<RID>` を使う。使う前に、[Checking a download](SECURITY.md#checking-a-download) の手順でアーカイブを確かめる。各手順は、チュートリアル[ライセンスを発行して .NET のアプリで確かめる](docs/guide.ja/tutorials/verify-a-license-offline.md)に書いてある。
+
 `elm` にパスを通し、ルート鍵と、ルート鍵で証明した署名鍵と、ライセンスを作る。そのあと、ライセンスを確かめる。
 
 `elm` は、それぞれの秘密鍵をパスフレーズで暗号化する。パスフレーズは `ELM_KEY_PASSPHRASE` から読み、この変数がなければ尋ねる。
@@ -53,7 +55,9 @@ elm license verify first.elmlic --trust root.pub.pem --product acme-cad --featur
 
 ## 文書
 
-ユーザー向けの文書は [`docs/guide/`](docs/guide/README.md) にあり、日本語版は [`docs/guide.ja/`](docs/guide.ja/README.md) にある。ElasticLM の仕組み、部品が互いをどう信頼するか、何から守るかを説明する。1.0 からはサイトとしても公開する。
+ユーザー向けの文書は [`docs/guide/`](docs/guide/README.md) にあり、日本語版は [`docs/guide.ja/`](docs/guide.ja/README.md) にある。ElasticLM の仕組み、部品が互いをどう信頼するか、何から守るかを説明する。
+
+各プレリリースには、そのプレリリースを説明する文書も `elasticlm-docs-<version>.zip` として入っている。
 
 脆弱性の報告は [`SECURITY.md`](SECURITY.md) の手順で受け付ける。
 

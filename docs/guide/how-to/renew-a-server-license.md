@@ -216,8 +216,10 @@ When the new license grants fewer seats or drops a feature, the server does not 
 
 | Change | What the server does with the renewals of leases |
 | --- | --- |
-| Fewer seats | While more seats of a feature are held than the new count, it refuses every renewal of that feature with `ELM_NO_SEATS`, until enough leases have expired. Borrows count as held, so this can last until they expire. |
+| Fewer seats | While more seats of a feature are held than the new count, it refuses every renewal of that feature with `ELM_NO_SEATS` (note 1). |
 | A dropped feature | It refuses the renewals of the feature with `ELM_FEATURE_NOT_LICENSED`, so those leases end within one lease time. |
+
+Note 1: the refusals go on until enough leases have expired. Borrows count as held, so this can last until they expire.
 
 Borrows stay valid until they expire. The server refuses an early return of a borrow made before such a change with `ELM_RETURN_NOT_ALLOWED`. [Early return](../explanation/floating-licenses.md#early-return) explains which changes count.
 

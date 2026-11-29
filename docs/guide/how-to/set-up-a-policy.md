@@ -31,7 +31,7 @@ Check two things first:
 - If the service is stopped, start it again in a second terminal, as in [Start the service](../tutorials/activate-an-app-online.md#start-the-service).
 - If `ELM_API_KEY` is not set, for example because you closed the terminal:
   1. Make a new API key with `elm-service setup --config service.json`.
-  2. Read it into `ELM_API_KEY` as in [Set up the service](../tutorials/activate-an-app-online.md#set-up-the-service).
+  2. Read it into `ELM_API_KEY` as in [The first API key](../tutorials/activate-an-app-online.md#the-first-api-key).
 
   `elm-service setup` makes a new key each time it runs, also while the service runs. The keys it made before stay valid.
 
@@ -59,9 +59,15 @@ Decide these settings for what you sell:
 | How long an app keeps working after its license file expires, for example while it has no network | `gracePeriod` | 7 days |
 | How long one license file is valid, and when the app refreshes it | `tokenLifetime`, `refreshWindow` | 30 days, 20 days before the end |
 | How many times devices may deactivate a license, in total | `deactivationLimit` | No limit |
-| Whether each device is activated (node-locked) or the service lends seats to the devices that run the app at the moment (cloud-floating) | `floating` | `none`: node-locked |
+| Whether each device is activated, or the service leases seats to the devices that run the app at the moment | `floating` | `none` |
 
 Times are in seconds.
+
+The values of `floating`:
+
+- `none`: each device is activated (node-locked).
+- `cloud`: the service leases seats (cloud-floating), as in [Create a cloud-floating policy](#create-a-cloud-floating-policy).
+- `onPremises`: the service accepts it and treats it as `none`. A server license for `elm-server` comes from `licenseKind` `server`, as in [Activate a server license with elm-service](activate-a-server-license-with-elm-service.md).
 
 - [Policy settings](../explanation/activation.md#policy-settings) lists all the settings.
 - [`POST /v1/admin/policies`](../reference/administration-api.md#post-v1adminpolicies) gives the ranges of the settings.

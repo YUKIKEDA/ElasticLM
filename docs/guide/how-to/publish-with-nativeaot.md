@@ -78,7 +78,9 @@ The first publish:
 1. Downloads the NativeAOT compiler packages for your system.
 2. Compiles the app and the parts of .NET it uses into native code.
 
-On a fast network that took about 15 seconds. It ends with a line such as `app -> …/publish/`.
+How long it takes depends on your network and your machine. Later publishes use the packages that the first one downloaded.
+
+The publish ends with a line such as `app -> …/publish/`.
 
 ### Publish for another processor
 

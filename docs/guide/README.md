@@ -2,9 +2,14 @@
 
 ElasticLM lets the vendor of a .NET or C/C++ application issue licenses, check them on their customers' machines, and count concurrent use. This documentation is for the people who issue the licenses, the developers who build the checks into an app, and the administrators who run a license server. It assumes you know your own platform.
 
-> **Status:** During the trial, ElasticLM is distributed as GitHub prereleases on the [Releases page](https://github.com/YUKIKEDA/ElasticLM/releases). If no prerelease is there yet, you can build the programs and packages that the tutorials download by following [Build from source](https://github.com/YUKIKEDA/ElasticLM/blob/main/CONTRIBUTING.md#build-from-source) in `CONTRIBUTING.md`. These pages describe the `main` branch.
+> **Status:** During the trial, ElasticLM is distributed as GitHub prereleases on the [Releases page](https://github.com/YUKIKEDA/ElasticLM/releases).
 >
-> The tutorials, the how-to guides, and the reference are still being written. [Pages that are ready](#pages-that-are-ready) lists what you can read now.
+> Each prerelease includes this documentation as `elasticlm-docs-<version>.zip`, with the pages that describe that prerelease. Extract it, then open one of these files:
+>
+> - `index.html` for the English pages.
+> - `ja/index.html` for the Japanese pages.
+>
+> [All pages](#all-pages) lists every page.
 
 ## How the documentation is organized
 
@@ -72,7 +77,7 @@ Your app embeds the root public keys and checks licenses, activations, or leases
    - [Activate a device without a network](how-to/activate-a-device-without-a-network.md): offline activation and refresh.
    - [Deactivate a device](how-to/deactivate-a-device.md): deactivation.
 8. [Revoke a signing key](how-to/revoke-a-signing-key.md): a how-to guide for what your app's trust store must list when the vendor revokes a signing key.
-9. [License files and verification](explanation/license-files-and-verification.md)
+9. [License files and verification](explanation/license-files-and-verification.md): what a license file carries and what your app checks.
 10. [Devices and proofs](explanation/devices-and-proofs.md): the installation key that identifies a device.
 11. Whichever your product uses:
     - [Activation](explanation/activation.md)
@@ -134,16 +139,16 @@ To look up an exact name, use one of these pages:
 - [.NET API](reference/dotnet-api.md)
 - [C API](reference/c-api.md)
 
-## Pages that are ready
+## All pages
 
-The tutorials are still being written. These are ready:
+Tutorials:
 
 - [Issue a license and verify it in a .NET app](tutorials/verify-a-license-offline.md)
 - [Run the hosted activation service and activate a .NET app online](tutorials/activate-an-app-online.md)
 - [Run a license server and lease a floating license in a .NET app](tutorials/use-a-floating-license.md)
 - [Issue a license and verify it in a C app](tutorials/verify-a-license-in-c.md)
 
-The how-to guides are still being written. These are ready:
+How-to guides:
 
 - [Set up a policy](how-to/set-up-a-policy.md)
 - [Offer a trial](how-to/offer-a-trial.md)
@@ -169,23 +174,33 @@ The how-to guides are still being written. These are ready:
 - [Activate a server license with elm-service](how-to/activate-a-server-license-with-elm-service.md)
 - [Run elm-server as a system service](how-to/run-elm-server-as-a-system-service.md)
 
-The reference is partly written. It covers:
+Reference:
 
-- the `elm` commands;
-- the configuration of `elm-server` and `elm-service`;
-- the administration API;
-- the device protocol;
-- the token and file formats;
-- the error codes;
-- the logs;
-- the .NET API;
-- the C API.
+- [elm command reference](reference/elm-cli.md)
+- [elm-server configuration](reference/server-configuration.md)
+- [elm-service configuration](reference/service-configuration.md)
+- [Administration API](reference/administration-api.md)
+- [Device protocol](reference/device-protocol.md)
+- [Token and file formats](reference/formats.md)
+- [Error codes](reference/error-codes.md)
+- [Logs](reference/logs.md)
+- [.NET API](reference/dotnet-api.md)
+- [C API](reference/c-api.md)
 
-The explanation pages in [Where to start](#where-to-start) explain how ElasticLM works.
+Explanation:
+
+- [Overview](explanation/overview.md)
+- [Trust chain](explanation/trust-chain.md)
+- [License files and verification](explanation/license-files-and-verification.md)
+- [Activation](explanation/activation.md)
+- [Floating licenses](explanation/floating-licenses.md)
+- [Devices and proofs](explanation/devices-and-proofs.md)
+- [Security model](explanation/security-model.md)
+- [Design choices](explanation/design-choices.md)
 
 ## Elsewhere
 
 - Reporting a vulnerability, and checking the files you download: [SECURITY.md](https://github.com/YUKIKEDA/ElasticLM/blob/main/SECURITY.md).
 - The `elm-service` container image:
-  - Building and checking it: [docs/container.md](https://github.com/YUKIKEDA/ElasticLM/blob/main/docs/container.md). The image is published from the first release that is not a prerelease.
+  - Building and checking it: [docs/container.md](https://github.com/YUKIKEDA/ElasticLM/blob/main/docs/container.md). A prerelease pushes no image.
   - Running it: [Run the service in a container](how-to/run-the-service-in-a-container.md).

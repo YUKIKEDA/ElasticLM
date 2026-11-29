@@ -6,7 +6,12 @@ sidebar_position: 10
 
 このページには、ElasticLM の C ライブラリ `libelasticlm` のすべての関数、型、定数を載せる。読者は C と C++ のアプリの開発者だ。このライブラリは、.NET のパッケージと同じライセンスの検証、アクティベーション、リースを C の ABI で提供する。それぞれが何をするかは[概要](../explanation/overview.md)にあるので、先に読んでおく。
 
-各関数のプロトタイプはこのページにある。すべての引数の完全なリファレンスは `elasticlm.h` のコメントだ。使っているライブラリに合うのは、アーカイブに入っているヘッダーだ（[ライブラリの入手とリンク](#ライブラリの入手とリンク)を参照）。`main` ブランチのヘッダーは <https://github.com/YUKIKEDA/ElasticLM/blob/main/include/elasticlm.h> にある。
+各関数のプロトタイプはこのページにある。すべての引数の完全なリファレンスは `elasticlm.h` のコメントだ。
+
+ヘッダーのある場所:
+
+- 使っているライブラリに合うのは、アーカイブに入っている `elasticlm.h` だ（[ライブラリの入手とリンク](#ライブラリの入手とリンク)を参照）。
+- `main` ブランチのヘッダーは <https://github.com/YUKIKEDA/ElasticLM/blob/main/include/elasticlm.h> にある。
 
 ライブラリを使う最初のプログラムを手順に沿って作るには、[ライセンスを発行して C のアプリで確かめる](../tutorials/verify-a-license-in-c.md)に従う。
 
@@ -19,7 +24,11 @@ sidebar_position: 10
 
 `<RID>` は `win-x64`、`win-arm64`、`linux-x64`、`linux-arm64`、`linux-musl-x64`、`osx-arm64`、`osx-x64` のどれかだ。
 
-ファイルはフォルダーに入っておらず、各アーカイブの最上位にある。その一覧は下の表にある。名前が `-symbols` で終わるアーカイブには、デバッグシンボルだけが入っている。ダウンロードしたアーカイブの確かめ方は [SECURITY.md](https://github.com/YUKIKEDA/ElasticLM/blob/main/SECURITY.md) に書いてある。
+アーカイブについて:
+
+- ファイルはフォルダーに入っておらず、各アーカイブの最上位にある。その一覧は下の表にある。
+- 名前が `-symbols` で終わるアーカイブには、デバッグシンボルだけが入っている。
+- ダウンロードしたアーカイブの確かめ方は [SECURITY.md](https://github.com/YUKIKEDA/ElasticLM/blob/main/SECURITY.md) に書いてある。
 
 ライブラリについて:
 
@@ -44,13 +53,15 @@ sidebar_position: 10
 | | Windows | Linux | macOS |
 | --- | --- | --- | --- |
 | アーカイブのファイル | `elasticlm.dll`、インポートライブラリ `elasticlm.lib`、`elasticlm.h`、`LICENSE` | `libelasticlm.so`、`elasticlm.h`、`LICENSE` | `libelasticlm.dylib`、`elasticlm.h`、`LICENSE` |
-| ビルド時のリンク | `elasticlm.lib` にリンクする。Windows では `ELM_API` が `__declspec(dllimport)` なので、ヘッダーの関数を呼ぶには、リンク時にインポートライブラリが要る。 | `-L <folder> -lelasticlm` | `-L <folder> -lelasticlm` |
+| ビルド時のリンク | `elasticlm.lib` にリンクする（表の下の注を参照）。 | `-L <folder> -lelasticlm` | `-L <folder> -lelasticlm` |
 | アプリのアーキテクチャー | アーカイブのもの。`win-x64` は x64、`win-arm64` は ARM64。[アプリのアーキテクチャー](#アプリのアーキテクチャー)を参照。 | アーカイブのもの。[アプリのアーキテクチャー](#アプリのアーキテクチャー)を参照。 | `osx-x64` は `-arch x86_64`、`osx-arm64` は `-arch arm64`。 |
 | アプリに記録されるライブラリの名前 | インポートライブラリから取った `elasticlm.dll`。 | リンカーに渡した名前。`-lelasticlm` なら `libelasticlm.so`。[Linux でアプリに記録される名前](#linux-でアプリに記録される名前)を参照。 | install name の `@rpath/libelasticlm.dylib`。 |
 | 実行時にライブラリを探す場所 | Windows の DLL の検索順序。この順序はアプリ自身のフォルダーから始まる。 | `LD_LIBRARY_PATH`、実行時の検索パス、システムのライブラリのフォルダーの順。[実行時の検索パス](#実行時の検索パス)を参照。 | 実行時の検索パス。[実行時の検索パス](#実行時の検索パス)を参照。 |
 | `$ORIGIN` の書き方 | — | [実行時の検索パス](#実行時の検索パス)を参照。 | — |
 | 実行時に必要なもの | Windows に含まれる DLL だけ。 | glibc 2.28 以降か musl と、OpenSSL。[Linux で実行時に必要なもの](#linux-で実行時に必要なもの)を参照。 | macOS 12.0 以降と、macOS に含まれるライブラリとフレームワークだけ。 |
 | コード署名 | Authenticode の署名はない。 | — | Developer ID の署名はなく、公証も受けていない。[macOS のコード署名](#macos-のコード署名)を参照。 |
+
+Windows では `ELM_API` が `__declspec(dllimport)` なので、ヘッダーの関数を呼ぶには、リンク時にインポートライブラリが要る。
 
 ### アプリのアーキテクチャー
 
@@ -161,7 +172,6 @@ sidebar_position: 10
 
 - ライブラリが返したものは、`free` ではなく、対応する `_free` または `_destroy` の関数で解放する。
   - ハンドルごとの関数は[ハンドルの型](#ハンドルの型)の表にある。
-  - オフラインのファイルのテキストは `elm_string_free` で解放する。
   - これらの関数は `NULL` を無視する。
   - `elm_activation_destroy` と `elm_client_destroy` は、ハンドルの処理を止めてからハンドルを解放する。
 - ハンドルを 2 回解放したときや、解放したあとに使ったときの動作は未定義だ。別の型のハンドルは、ライブラリが見分けられる場合は拒否する。
@@ -192,15 +202,15 @@ sidebar_position: 10
 | 関数 | 戻り値 | すること |
 | --- | --- | --- |
 | `elm_installation_open` | エラー番号 | 製品についてのこのインストールの鍵を開くか、`create` が `1` で鍵がなければ作り、マシンフィンガープリントを読む。下の補足を参照。 |
-| `elm_installation_thumbprint` | `const char*`。`NULL` には `NULL` | インストール鍵の[サムプリント](../explanation/devices-and-proofs.md#インストール鍵)。 |
 | `elm_verifier_create` | エラー番号 | ベンダーのルート鍵、失効した鍵 ID、時刻巻き戻し対策から検証器を作る。インストールは、呼び出しの直後に解放してよい。 |
 | `elm_verifier_verify` | エラー番号 | `elm_requirement` に照らしてライセンスファイルを検証し、新しい `elm_license` を返す。65,536 バイトより大きいファイルは `ELM_MALFORMED` になる。ライブラリはファイルの中身を何も保持しない。 |
+| `elm_installation_thumbprint` | `const char*`。`NULL` には `NULL` | インストール鍵の[サムプリント](../explanation/devices-and-proofs.md#インストール鍵)。 |
 
 ```c
 int32_t elm_installation_open(const elm_installation_options* options, elm_installation** out);
-const char* elm_installation_thumbprint(const elm_installation* installation);
 int32_t elm_verifier_create(const elm_verifier_options* options, elm_verifier** out);
 int32_t elm_verifier_verify(elm_verifier* verifier, const uint8_t* file, size_t len, const elm_requirement* requirement, elm_license** out);
+const char* elm_installation_thumbprint(const elm_installation* installation);
 ```
 
 `elm_installation_open` の補足:
@@ -353,7 +363,7 @@ int32_t elm_lease_last_error(const elm_lease* lease);
 `elm_client_acquire_lease` の補足:
 
 - レスポンスのリースがこのリクエストに対するものでなければ `ELM_REQUEST_MISMATCH` を返す。そのレスポンスのリースは保持も返却もしない。
-- オンプレミスのサーバーからの場合、`feature_version` が、サーバーライセンスでその機能に決められたバージョンの範囲（`ver`）の外にあれば、サーバーがリースを貸し出していても `ELM_FEATURE_VERSION_NOT_LICENSED` を返す。クライアントは、そのリースの返却をサーバーに頼む。
+- オンプレミスのサーバーからの場合、`feature_version` が、サーバーライセンスでその機能に決められたバージョンの範囲（`ver`）の外にあれば、サーバーがリースを認めていても `ELM_FEATURE_VERSION_NOT_LICENSED` を返す。クライアントは、そのリースの返却をサーバーに頼む。
 - レスポンスが届かなかったか、受け取らなかったときは、関数が戻る前に、サーバーがこのリクエストに発行したリースがあればその返却を頼む（[レスポンスが届かなかったとき](../explanation/floating-licenses.md#レスポンスが届かなかったとき)を参照）。
   - 接続を受け付けたまま応えないサーバーでは、そのために 60 秒ほどかかることがある。
   - デバイスから出なかったリクエストには返却を送らないので、接続を拒否された呼び出しはすぐに戻る。

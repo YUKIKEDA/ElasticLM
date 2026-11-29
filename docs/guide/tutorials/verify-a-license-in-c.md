@@ -35,6 +35,8 @@ You need a C compiler:
 
 To check the files you download, you also need the [GitHub CLI](https://cli.github.com/), `gh`. Nothing else in this tutorial uses it.
 
+If `gh` says that you are not signed in to GitHub, run `gh auth login` first.
+
 ### Create the tutorial folder
 
 Create an empty folder for this tutorial.
@@ -85,7 +87,7 @@ You download the `elm` tool and the library from a GitHub prerelease.
    - `tar` gives it to every file it extracts from such an archive.
    - Gatekeeper does not open a file that carries it and is not notarized.
 
-   `gh release download` and `curl` do not put it. In that case, `xattr` prints this line, and there is nothing to remove:
+   `gh release download` and `curl` do not put it. In that case, `xattr` prints a line that ends with this text, and there is nothing to remove:
 
    ```text
    No such xattr: com.apple.quarantine
@@ -346,10 +348,14 @@ int main(int argc, char** argv)
 }
 ```
 
-The program makes a verifier from the root public key, the one key it trusts:
+The program makes an `elm_verifier` from the root public key, the one key it trusts:
 
 - `struct_size` tells the library which version of each structure the program was built with.
-- The fields left at zero take their defaults: no revoked key IDs, and no clock guard. So the program does not notice a clock set back. [Clock rollback detection and its limits](../explanation/license-files-and-verification.md#clock-rollback-detection-and-its-limits) explains the guards that do.
+- The fields left at zero take their defaults:
+  - No revoked key IDs.
+  - No clock guard, so the program does not notice a clock set back. [Clock rollback detection and its limits](../explanation/license-files-and-verification.md#clock-rollback-detection-and-its-limits) explains the guards that do.
+  - A clock skew of 300 seconds allowed between this machine and the issuer (`clock_skew_seconds`).
+  - A requirement for a standard license also accepts a trial license (`reject_trial_as_standard`).
 
 It then verifies the license file:
 
@@ -456,7 +462,8 @@ The program may also print an `error:` line:
 
 If the program does not start at all:
 
-- **What you see:** on Windows, PowerShell prints nothing, and `$LASTEXITCODE` is `-1073741515` (`0xC0000135`, a DLL that is not found).
+- **What you see:** on Windows, the program prints nothing, and `$LASTEXITCODE` is `-1073741515` (`0xC0000135`, a DLL that is not found).
+  - Windows may also show a dialog that names the DLL it did not find.
 - **Cause:** the program did not find the library.
 - **What to do:** check that `elasticlm.dll`, `libelasticlm.so`, or `libelasticlm.dylib` is in `app`, beside the program.
 
@@ -464,7 +471,7 @@ If the program does not start at all:
 
 You created a root key and a signing key, certified the signing key, issued a license, and verified it offline in a C program linked with `libelasticlm`.
 
-Keep `root.key.pem` offline in a real product. It only certifies signing keys, and anyone who holds it can make licenses that your app accepts.
+Keep `root.key.pem` offline in a real product. It only certifies signing keys, and anyone who holds the key file and its passphrase can make licenses that your app accepts. [Keep the root key safe](../how-to/keep-the-root-key-safe.md) says how.
 
 To learn more:
 

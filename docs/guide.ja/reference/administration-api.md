@@ -85,10 +85,12 @@ sidebar_position: 6
 
 | 対象 | ID |
 | --- | --- |
-| 製品、機能、ポリシー、ライセンス、アクティベーション、トライアル、API キー、管理者、セッション | バージョン 7 の UUID。`01960000-0000-7000-8000-000000000501` のように、小文字の 36 文字で書く。トライアルの ID は、そのトライアルのライセンスの ID だ。 |
+| 製品、機能、ポリシー、ライセンス、アクティベーション、トライアル、API キー、管理者、セッション | バージョン 7 の UUID。`01960000-0000-7000-8000-000000000501` のように、小文字の 36 文字で書く。 |
 | クラウドのリース | `Xk2bQ9rT4mVn8sLp0wZa1g` のような、22 文字の base64url。`elm-server` のリースの ID も同じ形だ。 |
 | 監査ログの行 | 行の番号 `n`。 |
 | 利用ログのファイル | ファイル名。 |
+
+トライアルの ID は、そのトライアルのライセンスの ID だ。
 
 #### 認証
 
@@ -144,8 +146,10 @@ flowchart TD
 ##### セッションについての注記
 
 - `GET` と `HEAD` 以外のリクエストには、ヘッダー `X-ELM-CSRF: 1` も要る。
-- `Origin` ヘッダーがあるときは、管理画面のオリジンでなければならない。
-- リクエストがないまま `session.idleMinutes` が過ぎるか、`session.maxHours` が過ぎると、セッションは終わる。
+- それらのリクエストでは、`Origin` ヘッダーがあるとき、管理画面のオリジンでなければならない。`GET` と `HEAD` のリクエストでは、これを確かめない。
+- セッションは、サインインから `session.maxHours` がたつと終わる。
+- リクエストがないまま `session.idleMinutes` がたったときも終わる。サービスは最後のリクエストの時刻を 1 分に 1 回までしか書かないので、最大 60 秒早く終わることがある。最後のリクエストから、`session.idleMinutes` より 60 秒短い時間がたってから、`session.idleMinutes` がたつまでの間に終わる。
+- CSRF かオリジンの確認で断ったリクエストは、ここでいうリクエストに数えない。
 
 ##### 資格情報の確かめ方
 
@@ -160,7 +164,7 @@ flowchart TD
   - セッションが終わっている
 - 有効なアクセストークンでも、ロールのクレームがどのロールにも対応しなければ、`403` と `ELM_FORBIDDEN` になる。
 - トークンの `iss` と、`oidc.subjectClaim` のクレームの値が `bootstrapOwner`（最初の管理者。[elm-service の設定](service-configuration.md#bootstrapowner)で指定する）のものなら、クレームの内容にかかわらず、ロールは `owner` になる。
-- CSRF 対策のヘッダーがないセッションのリクエストと、別のオリジンからのセッションのリクエストは、`403` と `ELM_FORBIDDEN` になる。
+- `GET` と `HEAD` 以外のセッションのリクエストで、CSRF 対策のヘッダーがないものと、`Origin` が別のオリジンのものは、`403` と `ELM_FORBIDDEN` になる。
 
 #### ロールと権限
 
@@ -184,7 +188,7 @@ flowchart TD
 | `license.create` | ライセンスを作る | ✓ | ✓ | | |
 | `license.update` | ライセンスを変更、一時停止、再開、延長する | ✓ | ✓ | | |
 | `license.revoke` | ライセンスを失効させる | ✓ | ✓ | | |
-| `license.file` | マシンに紐付けないライセンス（ポリシーの `binding` が `unbound` で、アクティベーションをしないライセンス）のライセンスファイルを得る | ✓ | ✓ | | |
+| `license.file` | マシンに紐付けないライセンスのライセンスファイルを得る | ✓ | ✓ | | |
 | `signingkey.read` | 署名鍵の状態を取得する | ✓ | ✓ | ✓ | ✓ |
 | `activation.read` | アクティベーションを取得する | ✓ | ✓ | ✓ | ✓ |
 | `activation.deactivate` | 管理者としてデバイスのアクティベーションを解除する | ✓ | ✓ | ✓ | |
@@ -200,6 +204,8 @@ flowchart TD
 | `session.read` | 管理画面のセッションを一覧する | ✓ | | | |
 | `session.revoke` | 管理画面のセッションを終わらせる | ✓ | | | |
 
+マシンに紐付けないライセンスとは、ポリシーの `binding` が `unbound` のライセンスだ。アクティベーションはしない。
+
 権限のない呼び出しは `403` と `ELM_FORBIDDEN` になり、メッセージに権限の名前が出る。
 
 #### リクエストの本文
@@ -209,6 +215,7 @@ flowchart TD
 - 本文は 1 つの JSON オブジェクトでなければならない。次のどれかは `400` と `ELM_MALFORMED` になる。
   - JSON でない本文、オブジェクトでない本文
   - 型の違う項目
+  - 小数点か指数を使って書いた数値（`2.0` や `1e2` など）と、64 ビットに収まらない数値（`POST /v1/admin/api-keys` の `expiresInDays` は 32 ビット）
   - 8 より深い入れ子
   - 必須の項目がないか `null`
   - 同じ項目が 2 回ある
@@ -235,7 +242,10 @@ flowchart TD
 | クエリパラメーター | 範囲と意味 |
 | --- | --- |
 | `limit` | 1 ページの件数。1 から 200。既定は 50。 |
-| `after` | この項目の次から始める。前のページの `next` を渡す。ルートに別の記載がなければ、項目は ID の順、つまり作成の順に並ぶ。どの項目も指していない `after` でもよい。その場合、ページはその並び順でその値が来る位置の次から始まる。 |
+| `after` | この項目の次から始める。前のページの `next` を渡す。 |
+
+- ルートに別の記載がなければ、項目は ID の順、つまり作成の順に並ぶ。
+- どの項目も指していない `after` でもよい。その場合、ページはその並び順でその値が来る位置の次から始まる。
 
 最後のページには `next` がない。形の正しくない `limit` や `after`、2 回指定したクエリパラメーターは `400` と `ELM_INVALID_ARGUMENT` になる。
 
@@ -258,7 +268,7 @@ flowchart TD
 | 状態 | コード | 条件 |
 | --- | --- | --- |
 | 401 | `ELM_UNAUTHORIZED` | 有効な資格情報がない。[認証](#認証)を参照。 |
-| 403 | `ELM_FORBIDDEN` | 権限がない、アクセストークンがどのロールにも対応しない、またはセッションの CSRF の確認に失敗した。 |
+| 403 | `ELM_FORBIDDEN` | 権限がない、アクセストークンがどのロールにも対応しない、または `GET` と `HEAD` 以外のセッションのリクエストが CSRF かオリジンの確認に失敗した。 |
 | 413 | `ELM_PAYLOAD_TOO_LARGE` | 本文が 64 KiB より大きい（本文を読むルート）。 |
 | 429 | `ELM_RATE_LIMITED` | レート制限に達した。レスポンスには `Retry-After: 1` が付く。 |
 | 500 | `ELM_INTERNAL_ERROR` | データベースでエラーが起きた。理由は運用ログ（[ログ](logs.md#運用ログ)）にある。 |
@@ -286,7 +296,7 @@ flowchart TD
 - どのリクエストも、まず送信元のアドレス（IPv4 アドレス、または IPv6 の /64）ごとに `rateLimit.perIp` で制限する。
 - 認証されたリクエストは、さらに `rateLimit.perKey` でも制限する。API キーごと、またはアクセストークンとセッションでは管理者ごとに数える。
 
-確認の順序は、送信元ごとの制限、認証、キーごとの制限、権限、ルートそのもの、だ。認証は、有効でない資格情報に `401` を返す。ロールのクレームがどのロールにも対応しないアクセストークンと、CSRF かオリジンの確認に失敗したセッションのリクエストには、キーごとの制限より前に `403` と `ELM_FORBIDDEN` を返す。
+確認の順序は、送信元ごとの制限、認証、キーごとの制限、権限、ルートそのもの、だ。認証は、有効でない資格情報に `401` を返す。ロールのクレームがどのロールにも対応しないアクセストークンと、CSRF かオリジンの確認に失敗した `GET` と `HEAD` 以外のセッションのリクエストには、キーごとの制限より前に `403` と `ELM_FORBIDDEN` を返す。
 
 ```mermaid
 flowchart TD
@@ -320,6 +330,8 @@ flowchart TD
 
 - レスポンスを最後まで返せずに終わった呼び出しも、1 行を書く。
 - 権限がなくて拒否した呼び出しは、`result` を `ELM_FORBIDDEN` として書く。
+- ロールのクレームがどのロールにも対応しないアクセストークンの呼び出しも、`result` を `ELM_FORBIDDEN` として書く。この呼び出しは、下の `auth.failed` の行にも数える。
+- CSRF かオリジンの確認で断ったセッションのリクエストも、`result` を `ELM_FORBIDDEN` として書く。
 - 有効な資格情報のない呼び出しは件数を数え、1 分ごとに 1 行の `auth.failed` として書く。
 - レート制限した呼び出しは書かない。例外は、別の確認が動いているために断った監査ログの確認（[`POST /v1/admin/audit/verify`](#post-v1adminauditverify)）で、`result` を `ELM_RATE_LIMITED` として書く。
 
@@ -384,7 +396,7 @@ flowchart TD
 | `cloneStrategy` | 文字列 | `deny` か `flag`。アクティベーション済みのインストールのコピーを検出したときに、サービスがすること。[`cloneStrategy` についての注記](#clonestrategy-についての注記)を参照。 |
 | `floating` | 文字列 | `none`、`onPremises`、`cloud` のいずれか。 |
 | `leaseDuration` | 数値 | 1 つのリースが続く秒数。 |
-| `overage` | 数値または `null` | 購入したシート数を超えて貸し出せるシートの割合（パーセント）。`null` なら超えて貸し出さない。 |
+| `overage` | 数値または `null` | 購入したシート数を超えてリースできるシートの割合（パーセント）。`null` なら超えてリースしない。 |
 | `borrowLimit` | 数値または `null` | 借用の最長の期間（秒）。`null` なら借用できない。 |
 | `borrowReturnLimit` | 数値 | 30 日間に借用を早期返却できる回数。 |
 | `serverBorrowReturnLimit` | 数値 | `elm-server` が 30 日間に受け付ける借用の早期返却の回数。すべてのインストールを合わせて数える。値はサーバーライセンスに入る。 |
@@ -451,7 +463,7 @@ flowchart TD
 
 #### リース
 
-クラウドのリースとは、クラウドのフローティングのライセンスのシートを、`elm-server` ではなく `elm-service` 自身が貸し出したものだ。クラウドのフローティングのライセンスとは、ポリシーの `floating` が `cloud` のライセンスをいう。クラウドのリースの仕組みは[フローティングライセンス](../explanation/floating-licenses.md#saas-型のサービスも同じプロトコル)にある。
+クラウドのリースとは、クラウドのフローティングのライセンスのシートを、`elm-server` ではなく `elm-service` 自身が割り当てたものだ。クラウドのフローティングのライセンスとは、ポリシーの `floating` が `cloud` のライセンスをいう。クラウドのリースの仕組みは[フローティングライセンス](../explanation/floating-licenses.md#saas-型のサービスも同じプロトコル)にある。
 
 | 項目 | 型 | 意味 |
 | --- | --- | --- |
@@ -465,7 +477,7 @@ flowchart TD
 | `stopped` | 真偽値 | クローンを検出して止めたかどうか。止めたリースは更新されず、有効期限で終わる。 |
 | `client` | オブジェクトまたは `null` | `host` と `user`。アクティベーションと同じ。 |
 | `app` | 文字列または `null` | デバイスが送ったアプリのバージョン。 |
-| `createdAt` | 時刻 | 貸し出した時刻。 |
+| `createdAt` | 時刻 | 認めた時刻。 |
 
 #### API キー
 
@@ -545,8 +557,12 @@ flowchart TD
 | 名前 | 型 | 必須 | 範囲と意味 |
 | --- | --- | --- | --- |
 | `name` | 文字列 | はい | 1 から 64 文字。 |
-| `permissions` | 文字列の配列 | はい | [ロールと権限](#ロールと権限)にある権限を 1 から 32 個。個数は重複を除く前に数え、2 回指定した権限は 1 つにまとめる。どの権限も、呼び出し元がいま持っているものでなければならない。 |
+| `permissions` | 文字列の配列 | はい | [ロールと権限](#ロールと権限)にある権限を 1 から 32 個。 |
 | `expiresInDays` | 数値 | いいえ | キーの有効期限までの日数。1 から 365。既定は 90。`null` は既定と同じ。 |
+
+- `permissions` の個数は、重複を除く前に数える。2 回指定した権限は 1 つにまとめる。
+- どの権限も、呼び出し元がいま持っているものでなければならない。
+- `expiresInDays` は、32 ビットに収まる整数を、小数点も指数も使わずに書いたものでなければならない。それ以外の数値は `400` と `ELM_MALFORMED` になる。
 
 `201` で、`key` を含む [API キー](#api-キー)を返す。キーは保管しておくこと。もう一度表示することはない。
 
@@ -583,6 +599,7 @@ flowchart TD
 エラー:
 
 - 名前、権限の個数、`expiresInDays` が範囲外のときと、知らない権限があるときは `ELM_INVALID_ARGUMENT`（400）。
+- `expiresInDays` が 32 ビットの整数でないときは `ELM_MALFORMED`（400）。
 - 呼び出し元が持たない権限があるときは `ELM_FORBIDDEN`（403）。
 
 監査ログのアクション: `apikey.create`。
@@ -996,7 +1013,7 @@ Another check of the audit log is running on this node.
 | `cloneStrategy` | 文字列 | いいえ | `deny`（既定）か `flag`。[ポリシー](#ポリシー)の `cloneStrategy` を参照。 |
 | `floating` | 文字列 | いいえ | `none`（既定）、`onPremises`、`cloud` のいずれか。 |
 | `leaseDuration` | 数値 | いいえ | 秒数。120 から 86,400。既定は 600。 |
-| `overage` | 数値または `null` | いいえ | パーセント。0 から 1,000。既定は `null` で、超えて貸し出さない。 |
+| `overage` | 数値または `null` | いいえ | パーセント。0 から 1,000。既定は `null` で、超えてリースしない。 |
 | `borrowLimit` | 数値または `null` | いいえ | 秒数。1 から 3,162,240,000。既定は `null` で、借用できない。 |
 | `borrowReturnLimit` | 数値 | いいえ | 0 から 1,000。既定は 2。 |
 | `serverBorrowReturnLimit` | 数値 | いいえ | 1 から 10,000。既定は 10,000。 |
@@ -1024,7 +1041,7 @@ Another check of the audit log is running on this node.
   - `floating` は `none` か `onPremises` だ。
   - そのライセンスの各機能には `seats` が要る。
   - `elm-server` がサーバーライセンスをどう使うかは[フローティングライセンス](../explanation/floating-licenses.md#サーバーライセンス-クライアントがオンプレミスのサーバーを信頼する仕組み)にある。
-- `floating` が `cloud` のポリシーは、クラウドのフローティングのライセンスを作る。`elm-service` がそのシートを[クラウドのリース](#リース)として貸し出し、アクティベーションはしない。このポリシーの `licenseKind` は `standard` だ。
+- `floating` が `cloud` のポリシーは、クラウドのフローティングのライセンスを作る。`elm-service` がそのシートをリースし（[クラウドのリース](#リース)）、アクティベーションはしない。このポリシーの `licenseKind` は `standard` だ。
 - `elm-service` は `onPremises` を `none` として扱う。`onPremises` の `standard` のポリシーが作るライセンスは、`none` のポリシーのライセンスと同じようにアクティベーションする。
 
 `201` で[ポリシー](#ポリシー)を返す。この例で送った本文:
@@ -1149,7 +1166,7 @@ Another check of the audit log is running on this node.
 | `name` | 文字列 | いいえ | 1 から 64 文字。`null` は `ELM_MALFORMED`。 |
 | `deactivationLimit` | 数値または `null` | いいえ | 0 から 100,000。`null` は制限を取り除く。 |
 | `duration` | 数値または `null` | いいえ | 作成時と同じ。`null` なら有効期限はない。表の下の説明を参照。 |
-| `overage` | 数値または `null` | いいえ | 作成時と同じ。`null` にすると、購入したシート数を超えるシートを貸し出さない。 |
+| `overage` | 数値または `null` | いいえ | 作成時と同じ。`null` にすると、購入したシート数を超えるシートをリースしない。 |
 | `borrowLimit` | 数値または `null` | いいえ | 作成時と同じ。`null` にすると借用できなくなる。 |
 | `maxActivations`、`expirationBasis`、`tokenLifetime`、`refreshWindow`、`gracePeriod`、`fingerprintMatching`、`cloneStrategy`、`floating`、`leaseDuration`、`borrowReturnLimit`、`serverBorrowReturnLimit`、`clientInfoStrategy`、`trialDuration`、`trialDailyLimit` | 作成時と同じ | いいえ | `POST /v1/admin/policies` の範囲。`null` は `ELM_MALFORMED`。 |
 | `productId`、`licenseKind`、`binding` | — | — | 変更できない。どれかを送ると `ELM_INVALID_ARGUMENT`。 |
@@ -1363,8 +1380,13 @@ stateDiagram-v2
 | `productId` | この製品のライセンスだけ。 |
 | `policyId` | このポリシーのライセンスだけ。 |
 | `state` | この状態のライセンスだけ。`active`、`suspended`、`expired`、`revoked` のいずれか。 |
-| `q` | 名前がこのテキストを含むライセンスだけ。制御文字を含まない 1 から 100 文字。ASCII の英字は大文字と小文字を区別せずに照合する。`%` と `_` は、その文字そのものとだけ一致する。 |
+| `q` | 名前がこのテキストを含むライセンスだけ。制御文字を含まない 1 から 100 文字。表の下の説明を参照。 |
 | `keyHash` | このライセンスキーのライセンスだけ。キーのハッシュで指定する。表の下の説明を参照。 |
+
+`q`:
+
+- ASCII の英字は、大文字と小文字を区別せずに照合する。
+- `%` と `_` は、その文字そのものとだけ一致する。
 
 `keyHash`:
 
@@ -2119,11 +2141,20 @@ sequenceDiagram
 | `limit`、`after` | [ページング](#ページング)を参照。`after` はセッションの ID。 |
 | `adminId` | この管理者のセッションだけ。 |
 
-`200` で[セッション](#セッション)のページを返す。この例は管理画面のサインインが無効なサービスで得たもので、セッションはない。
+`200` で[セッション](#セッション)のページを返す。この例では、管理者が 1 人サインインしている。
 
 ```json
 {
-  "items": []
+  "items": [
+    {
+      "id": "01960000-0000-7000-8000-000000000901",
+      "adminId": "01960000-0000-7000-8000-000000000001",
+      "createdAt": "2026-11-01T09:00:00Z",
+      "lastSeenAt": "2026-11-01T09:42:10Z",
+      "expiresAt": "2026-11-01T21:00:00Z",
+      "ip": "192.0.2.10"
+    }
+  ]
 }
 ```
 
@@ -2203,7 +2234,7 @@ Windows では、スクリプトからは、代わりに `elm server` のコマ�
 | `product` | 文字列 | 製品 ID（設定 `product`）。 |
 | `license` | 文字列 | サーバーライセンスの ID。 |
 | `licenseToken` | 文字列 | 使用中のサーバーライセンスのファイルのトークン ID（`jti`）。22 文字の base64url。 |
-| `licenseExpires` | 数値 | サーバーライセンスの有効期限。Unix 秒で表す。ないときは項目がない。 |
+| `licenseExpires` | 数値 | 使っているサーバーライセンスファイルの有効期限。そのライセンストークンの `exp` で、Unix 秒で表す。トークンに `exp` がないときは項目がない。表の下の説明を参照。 |
 | `key` | 文字列 | サーバーの鍵 ID。サーバー自身のインストール鍵のサムプリント。 |
 | `recovering` | 真偽値 | サーバーが、起動後のリースの再登録の期間にあるかどうか。この期間に、クライアントがリースを再登録する（[フローティングライセンス](../explanation/floating-licenses.md#再起動とリースの再登録)）。 |
 | `recoveryEnds` | 数値 | リースの再登録の期間が終わる時刻。Unix 秒で表す。 |
@@ -2215,6 +2246,8 @@ Windows では、スクリプトからは、代わりに `elm server` のコマ�
 | `features[].inUse` | 数値 | 借用を含めて保持しているシート数。 |
 | `features[].borrowed` | 数値 | 借用が保持しているシート数。 |
 | `autoRefresh` | 真偽値 | `elm server activate` が保持するアクティベーションを通して、サーバーが `elm-service` からサーバーライセンスを自分で更新するかどうか。 |
+
+`licenseExpires` は、ライセンスそのものの有効期限と同じとは限らない。`elm-service` がアクティベーションに発行するファイルの有効期限は、次の 2 つのうち早いほうだ。ファイルを発行してからポリシーの `tokenLifetime` がたった時刻と、ライセンスの `expiresAt` である。そのため `licenseExpires` は、`elm-service` の管理 API で見る[ライセンス](#ライセンス)の `expiresAt` より早いことがある。
 
 `200` を返す。
 
@@ -2366,6 +2399,7 @@ sequenceDiagram
 | `ELM_WRONG_INSTALLATION` | ライセンスが別のインストール鍵に紐付いている。 |
 | `ELM_FINGERPRINT_UNAVAILABLE`、`ELM_FINGERPRINT_MISMATCH` | マシンフィンガープリントを計算できない、またはライセンスと一致しない。 |
 | `ELM_INTERNAL_ERROR` | 借用の記録に新しいライセンスを記録できない。 |
+| `ELM_INTERNAL_ERROR` | サーバーが停止の途中にある。ライセンスは読み直していない。 |
 
 ### `POST /admin/v1/log/seal`
 

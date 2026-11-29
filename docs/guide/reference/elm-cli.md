@@ -709,7 +709,11 @@ The commands get the key this way:
   error: Set the license key in the environment variable ELM_LICENSE_KEY; input is not interactive.
   ```
 
-- The key is read only after the command's own checks have passed: the data folder, `--service` (`elm server activate`), `--out` and the server's status (`elm server activate-request`), and the server's installation key. A command that one of them stops does not ask for it.
+- The key is read only after the command's own checks have passed. A command that one of them stops does not ask for it. The checks are:
+  - the data folder;
+  - `--service` (`elm server activate`), or `--out` and the server's status (`elm server activate-request`);
+  - the server's installation key;
+  - the root public keys of `--trust` or `ELM_TRUST_ROOT_KEYS`, and the key IDs of `--revoked`.
 - A word that the command does not know, such as a license key given as an argument or with `--key`, stops the command with exit code 2, before anything is read or sent. The line is the one below, where `<command>` is `activate` or `activate-request`. It does not repeat the word, so a key typed there does not reach the error output.
 
   ```text
@@ -722,7 +726,7 @@ The figure shows the order of these checks:
 flowchart TD
     Word{"Is there a word that the command does not know?"}
     Word -->|"Yes"| Unknown["Stop with exit code 2: An argument is not recognized"]
-    Word -->|"No"| Checks["The command's own checks: the data folder, --service or --out and the server's status, the installation key"]
+    Word -->|"No"| Checks["The command's own checks: the data folder, --service or --out and the server's status, the installation key, the root public keys"]
     Checks -->|"A check stops the command"| NoAsk["Stop without asking for the key"]
     Checks -->|"All pass"| Env{"Is ELM_LICENSE_KEY set and not empty?"}
     Env -->|"Yes"| UseEnv["Use its value as it is"]
@@ -903,6 +907,13 @@ Removes the saved login and, when the identity provider offers it, revokes its r
 
 This command takes no options.
 
+- Without a saved login, it writes `Not signed in.` to standard output and exits with 0.
+- When the identity provider answers the revocation with a status other than `200`, it writes this line to standard error, then goes on as after a revocation:
+
+  ```text
+  The identity provider answered <status> to the revocation; the login is removed all the same.
+  ```
+
 When the revocation request fails in one of the ways that [elm admin](#elm-admin) lists, `elm admin logout`:
 
 1. writes one line to standard error: `The refresh token was not revoked: ` followed by the line that [elm admin](#elm-admin) shows for the failure, without `error:`;
@@ -919,18 +930,23 @@ elm admin request <METHOD> <path> [--body <file>] [--url <url>]
 Calls the administration API once.
 
 - The body of a successful answer goes to standard output, followed by a line break when the body does not end with one. An empty body writes nothing.
-- Any other answer's body goes to standard error, with exit code 1.
+- Any other answer gives exit code 1. Standard error gets this line, then the first 64 KiB of the answer's body:
+
+  ```text
+  error: the service answered <status>.
+  ```
 
 | Option or argument | Value | Default | Required | Meaning |
 | --- | --- | --- | --- | --- |
 | `<METHOD>` | `GET`, `POST`, `PUT`, `PATCH`, `DELETE` | — | Yes | Argument: the HTTP method. |
 | `<path>` | Path starting with `/v1/admin/` | — | Yes | Argument: the path, which may hold a query. At most 2,048 characters, with no fragment, no backslash, no `.` or `..` segment, and no `%2e`, `%2f`, or `%5c`. |
-| `--body` | File path | — | No | A JSON file to send as `application/json`, up to 64 KiB. |
+| `--body` | File path | — | No | A JSON file to send as `application/json`, up to 64 KiB. A larger file stops the command with exit code 2 before it sends anything. |
 | `--url` | `https` URL, or `http` on a loopback address | `ELM_SERVICE_URL`, then the saved login's URL | No | The `elm-service` URL. |
 
 - The request uses `ELM_API_KEY` when it is set, and the saved login otherwise. With neither, it stops with exit code 2.
 - Redirects are not followed.
 - The request times out when its answer's headers have not come within 100 seconds.
+- A timeout, or a request that cannot reach the service, stops the command with exit code 3. The line starts with `error: The service cannot be reached:`.
 - The body has no time limit as a whole, so a large file can be read to its end.
 
 When no byte of the body comes for 100 seconds, the command stops with exit code 3, after the part already written, and this line:
@@ -962,12 +978,20 @@ Where the file is sent:
 - With `ELM_API_KEY`, or a saved `elm admin login` for the same origin as `--url`: to the service's administration entry.
 - Otherwise: to the public entry.
 
+When the service refuses the file, the command exits with 1 and writes the answer's error code and message. When the answer is not a problem response, the code is `?` and the message is empty:
+
+```text
+error: <code>: <message>
+```
+
 Redirects are not followed. The command gives up with exit code 3 in the cases below, and then writes no answer file.
 
 | Case | The line |
 | --- | --- |
+| The service cannot be reached | `error: The service cannot be reached: <reason>` |
 | The whole answer, its body included, has not come within 30 seconds of the request | `error: The service cannot be reached: No whole answer came within 30 seconds.` |
 | The answer's body is larger than 256 KiB, whatever its status | `error: ELM_MALFORMED: The service's answer is larger than 262144 bytes.` |
+| A successful answer to a request does not hold an issued license | `error: The service's answer is not an issued license.` |
 
 ## elm secret
 

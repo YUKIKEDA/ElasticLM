@@ -2,9 +2,14 @@
 
 ElasticLM を使うと、.NET や C/C++ アプリのベンダーは、ライセンスを発行し、顧客のマシンでそのライセンスを検証し、同時使用数を数えられる。このドキュメントの読者は、ライセンスを発行する人、アプリに検証を組み込む開発者、ライセンスサーバーを運用する管理者だ。自分が使うプラットフォームの知識は前提にする。
 
-> **状況:** 試験公開のあいだ、ElasticLM は [Releases のページ](https://github.com/YUKIKEDA/ElasticLM/releases)で GitHub のプレリリースとして配布する。そこにプレリリースがまだなければ、チュートリアルでダウンロードするプログラムとパッケージは、`CONTRIBUTING.md` の [Build from source](https://github.com/YUKIKEDA/ElasticLM/blob/main/CONTRIBUTING.md#build-from-source) に従って自分でビルドできる。各ページは `main` ブランチの内容を説明している。
+> **状況:** 試験公開のあいだ、ElasticLM は [Releases のページ](https://github.com/YUKIKEDA/ElasticLM/releases)で GitHub のプレリリースとして配布する。
 >
-> チュートリアル、ハウツーガイド、リファレンスはまだ執筆中だ。いま読めるページは[書き終えたページ](#書き終えたページ)に挙げる。
+> 各プレリリースには、そのプレリリースを説明するこのドキュメントが `elasticlm-docs-<version>.zip` として入っている。展開して、次のどちらかのファイルを開く。
+>
+> - `index.html`: 英語のページ。
+> - `ja/index.html`: 日本語のページ。
+>
+> 全部のページは[ページの一覧](#ページの一覧)に挙げる。
 
 ## ドキュメントの構成
 
@@ -27,7 +32,7 @@ ElasticLM を使うと、.NET や C/C++ アプリのベンダーは、ライセ�
 
 1. [ライセンスを発行して .NET のアプリで確かめる](tutorials/verify-a-license-offline.md): 鍵を作り、ライセンスを発行して確かめるチュートリアル。
 2. [SaaS 型のアクティベーションサービスを動かして .NET のアプリをオンラインでアクティベーションする](tutorials/activate-an-app-online.md): `elm-service` を動かし、そこに製品、トライアル、ライセンスを作るチュートリアル。
-3. [ライセンスサーバーを動かして .NET のアプリでフローティングライセンスのリースを受ける](tutorials/use-a-floating-license.md): シートを含むサーバーライセンスを発行し、そのシートを貸し出すサーバーを動かすチュートリアル。
+3. [ライセンスサーバーを動かして .NET のアプリでフローティングライセンスのリースを受ける](tutorials/use-a-floating-license.md): シートを含むサーバーライセンスを発行し、そのシートをリースするサーバーを動かすチュートリアル。
 4. 販売するライセンスについてのハウツーガイド:
    - [ポリシーを設定する](how-to/set-up-a-policy.md): 販売するライセンスの規則。
    - [トライアルを提供する](how-to/offer-a-trial.md): トライアル。
@@ -72,7 +77,7 @@ ElasticLM を使うと、.NET や C/C++ アプリのベンダーは、ライセ�
    - [ネットワークにつながらないデバイスをアクティベーションする](how-to/activate-a-device-without-a-network.md): オフラインのアクティベーションとトークンの更新。
    - [デバイスのアクティベーションを解除する](how-to/deactivate-a-device.md): アクティベーション解除。
 8. [署名鍵を失効させる](how-to/revoke-a-signing-key.md): ベンダーが署名鍵を失効させたときに、アプリのトラストストアに何を載せるかについてのハウツーガイド。
-9. [ライセンスファイルと検証](explanation/license-files-and-verification.md)
+9. [ライセンスファイルと検証](explanation/license-files-and-verification.md): ライセンスファイルが何を持ち、アプリが何を確かめるか。
 10. [デバイスとプルーフ](explanation/devices-and-proofs.md): デバイスを識別するインストール鍵。
 11. 次のうち、製品で使うほう:
     - [アクティベーション](explanation/activation.md)
@@ -84,9 +89,9 @@ ElasticLM を使うと、.NET や C/C++ アプリのベンダーは、ライセ�
 
 ### 組織のライセンスサーバーを運用する場合（顧客の管理者）
 
-組織のシートを貸し出す `elm-server` を運用する。
+組織のシートをリースする `elm-server` を運用する。
 
-1. [ライセンスサーバーを動かして .NET のアプリでフローティングライセンスのリースを受ける](tutorials/use-a-floating-license.md): サーバーライセンスを使って `elm-server` を準備し、サーバーが何を貸し出すかを確かめるチュートリアル。
+1. [ライセンスサーバーを動かして .NET のアプリでフローティングライセンスのリースを受ける](tutorials/use-a-floating-license.md): サーバーライセンスを使って `elm-server` を準備し、サーバーが何をリースするかを確かめるチュートリアル。
 2. [サーバーライセンスを更新する](how-to/renew-a-server-license.md): ベンダーの新しいサーバーライセンスを、動いているサーバーに読み込ませることについてのハウツーガイド。
 3. [elm-service でサーバーライセンスをアクティベーションする](how-to/activate-a-server-license-with-elm-service.md): ベンダーのライセンスキーでサーバーをアクティベーションし、そのライセンスをオンラインかファイルで更新することについてのハウツーガイド。
 4. [elm-server を OS のサービスとして動かす](how-to/run-elm-server-as-a-system-service.md): サーバーを次のように動かすためのハウツーガイド:
@@ -134,16 +139,16 @@ ElasticLM がなぜこう作られているのかは、[設計上の選択](expl
 - [.NET API](reference/dotnet-api.md)
 - [C API](reference/c-api.md)
 
-## 書き終えたページ
+## ページの一覧
 
-チュートリアルはまだ執筆中だ。次のチュートリアルは書き終えている。
+チュートリアル:
 
 - [ライセンスを発行して .NET のアプリで確かめる](tutorials/verify-a-license-offline.md)
 - [SaaS 型のアクティベーションサービスを動かして .NET のアプリをオンラインでアクティベーションする](tutorials/activate-an-app-online.md)
 - [ライセンスサーバーを動かして .NET のアプリでフローティングライセンスのリースを受ける](tutorials/use-a-floating-license.md)
 - [ライセンスを発行して C のアプリで確かめる](tutorials/verify-a-license-in-c.md)
 
-ハウツーガイドはまだ執筆中だ。次のハウツーガイドは書き終えている。
+ハウツーガイド:
 
 - [ポリシーを設定する](how-to/set-up-a-policy.md)
 - [トライアルを提供する](how-to/offer-a-trial.md)
@@ -169,23 +174,33 @@ ElasticLM がなぜこう作られているのかは、[設計上の選択](expl
 - [elm-service でサーバーライセンスをアクティベーションする](how-to/activate-a-server-license-with-elm-service.md)
 - [elm-server を OS のサービスとして動かす](how-to/run-elm-server-as-a-system-service.md)
 
-リファレンスは一部を書き終えている。書き終えているのは次の部分だ。
+リファレンス:
 
-- `elm` のコマンド
-- `elm-server` と `elm-service` の設定
-- 管理 API
-- デバイスのプロトコル
-- トークンとファイルの形式
-- エラーコード
-- ログ
-- .NET API
-- C API
+- [elm コマンドリファレンス](reference/elm-cli.md)
+- [elm-server の設定](reference/server-configuration.md)
+- [elm-service の設定](reference/service-configuration.md)
+- [管理 API](reference/administration-api.md)
+- [デバイスのプロトコル](reference/device-protocol.md)
+- [トークンとファイルの形式](reference/formats.md)
+- [エラーコード](reference/error-codes.md)
+- [ログ](reference/logs.md)
+- [.NET API](reference/dotnet-api.md)
+- [C API](reference/c-api.md)
 
-ElasticLM の仕組みは、[どこから読むか](#どこから読むか)に挙げた解説のページが説明している。
+解説:
+
+- [概要](explanation/overview.md)
+- [トラストチェーン](explanation/trust-chain.md)
+- [ライセンスファイルと検証](explanation/license-files-and-verification.md)
+- [アクティベーション](explanation/activation.md)
+- [フローティングライセンス](explanation/floating-licenses.md)
+- [デバイスとプルーフ](explanation/devices-and-proofs.md)
+- [セキュリティモデル](explanation/security-model.md)
+- [設計上の選択](explanation/design-choices.md)
 
 ## ほかの資料
 
 - 脆弱性の報告と、ダウンロードしたファイルの確かめ方: [SECURITY.md](https://github.com/YUKIKEDA/ElasticLM/blob/main/SECURITY.md)。
 - `elm-service` のコンテナイメージ:
-  - ビルドのしかたと確かめ方: [docs/container.md](https://github.com/YUKIKEDA/ElasticLM/blob/main/docs/container.md)。イメージは、プレリリースでない最初のリリースから公開する。
+  - ビルドのしかたと確かめ方: [docs/container.md](https://github.com/YUKIKEDA/ElasticLM/blob/main/docs/container.md)。プレリリースはイメージを push しない。
   - 動かし方: [サービスをコンテナで動かす](how-to/run-the-service-in-a-container.md)。

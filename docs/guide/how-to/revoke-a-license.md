@@ -13,7 +13,7 @@ A revoked license:
 
 To stop a license for a while instead, suspend it with [`POST /v1/admin/licenses/{id}/suspend`](../reference/administration-api.md#post-v1adminlicensesidsuspend).
 
-Revocation reaches a device at its next activation or refresh. The license file that a device already keeps stays valid until it expires.
+Revocation reaches a device at its next activation or refresh. The license file that a device already keeps stays valid until it expires, and for its grace period after ([What revocation does not reach](#what-revocation-does-not-reach)).
 
 The guide starts where:
 
@@ -55,7 +55,7 @@ If something from the tutorial is missing:
 - If the service is stopped, start it again in a second terminal, as in [Start the service](../tutorials/activate-an-app-online.md#start-the-service).
 - If `ELM_API_KEY` is not set, for example because you closed the terminal:
   1. Make a new API key with `elm-service setup --config service.json`.
-  2. Read it into `ELM_API_KEY` as in [Set up the service](../tutorials/activate-an-app-online.md#set-up-the-service).
+  2. Read it into `ELM_API_KEY` as in [The first API key](../tutorials/activate-an-app-online.md#the-first-api-key).
 
   `elm-service setup` makes a new key each time it runs, also while the service runs. The keys it made before stay valid.
 

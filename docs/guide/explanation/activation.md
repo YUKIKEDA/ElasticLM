@@ -122,7 +122,7 @@ A vendor chooses these settings per policy. The names and values are as the admi
 | Setting | Values | Default | What it decides |
 | --- | --- | --- | --- |
 | `licenseKind` | `standard`, `trial`, `server` | `standard` | The kind of token; `server` is for `elm-server` (see [Floating licenses](floating-licenses.md)) |
-| `binding` | `unbound`, `nodeLocked` | `nodeLocked` | Whether the license is bound to a device. An `unbound` license is not activated: its file comes from the administration API ([`POST /v1/admin/licenses/{id}/file`](../reference/administration-api.md#post-v1adminlicensesidfile)) |
+| `binding` | `unbound`, `nodeLocked` | `nodeLocked` | Whether the license is bound to a device (note 1) |
 | `maxActivations` | 1 to 100,000 | 1 | How many devices may hold an activation at once. A license can set its own value |
 | `deactivationLimit` | 0 to 100,000, or none | none (unlimited) | How many times devices may deactivate this license, in total |
 | `expirationBasis` | `fromIssue`, `fromFirstActivation` | `fromIssue` | Whether the license's `duration` starts when it is created or at its first activation |
@@ -131,7 +131,7 @@ A vendor chooses these settings per policy. The names and values are as the admi
 | `refreshWindow` | seconds | 20 days | When fewer than this remain before the file's expiry, the app refreshes |
 | `gracePeriod` | seconds | 7 days | How long the app keeps working after the file's expiry |
 | `fingerprintMatching` | `ignore`, `any`, `all` | `any` | How machine fingerprints are matched (see [Devices and proofs](devices-and-proofs.md)) |
-| `cloneStrategy` | `deny`, `flag` | `deny` | What happens when a clone is detected (below). A policy for cloud floating applies it to a cloned lease too, and a policy for server licenses also writes it into the server license ([Retries and clones](floating-licenses.md#retries-and-clones)) |
+| `cloneStrategy` | `deny`, `flag` | `deny` | What happens when a clone is detected (below; note 2) |
 | `floating` | `none`, `onPremises`, `cloud` | `none` | Whether seats are lent as leases, by the customer's `elm-server` or by `elm-service` |
 | `leaseDuration` | 2 minutes to 24 hours, in seconds | 10 minutes | How long one lease lasts before it must be renewed |
 | `overage` | percent, or none | none | How many seats above the bought number may be lent |
@@ -141,6 +141,13 @@ A vendor chooses these settings per policy. The names and values are as the admi
 | `clientInfoStrategy` | `none`, `hostAndUser` | `none` | Whether the service keeps the host name and OS user name the app sends |
 | `trialDuration` | seconds | 14 days | The length of a trial, for a `trial` policy |
 | `trialDailyLimit` | 1 to 100,000 | 1,000 | How many trials the product gives in any 24 hours; used only while the policy is the product's trial policy |
+
+Notes:
+
+1. An `unbound` license is not activated: its file comes from the administration API ([`POST /v1/admin/licenses/{id}/file`](../reference/administration-api.md#post-v1adminlicensesidfile)).
+2. `cloneStrategy` outside activations ([Retries and clones](floating-licenses.md#retries-and-clones)):
+   - A policy for cloud floating applies it to a cloned lease too.
+   - A policy for server licenses also writes it into the server license.
 
 The floating settings are explained in [Floating licenses](floating-licenses.md). A product offers trials by naming one `trial` policy in its `trialPolicyId` (see Trials below).
 
@@ -520,9 +527,15 @@ Other answers change the state differently:
 | `ELM_PROOF_INVALID` (the key changed) | kept | `RefreshFailing`, no more automatic refresh |
 | Network errors, `5xx`, `429` | kept | `RefreshFailing` |
 | A successful answer that cannot be saved (it does not verify or cannot be written) | kept; the request's `jti` stays in `retry` | `RefreshFailing` |
-| A successful answer whose license file is not the answer to this request: of another activation, with no later `seq`, or naming another request in `areq` (`ELM_REQUEST_MISMATCH`) | kept; the request's `jti` stays in `retry` | `RefreshFailing` |
+| A successful answer whose license file is not the answer to this request (`ELM_REQUEST_MISMATCH`) | kept; the request's `jti` stays in `retry` | `RefreshFailing` |
 
 In the last two rows the service may already have moved `seq` forward for the request. So the next request must name that `jti` to be taken as a retry rather than a clone.
+
+In the last row, the license file is not the answer to the request when it is one of these:
+
+- a file of another activation;
+- a file with no later `seq`;
+- a file that names another request in `areq`.
 
 A kept file is usable until its expiry plus grace period. The app learns of state changes from the `StateChanged` event.
 
@@ -537,11 +550,20 @@ A kept file is usable until its expiry plus grace period. The app learns of stat
   - The service keeps only the latest offline response per activation. So an old request is taken as two steps behind, and with `deny` the activation is stopped.
   - Users must throw away old request files once they make a new one. The app is told when a pending request was replaced (`Replaced`).
   - Mixing online and offline refreshes on one device needs the same care.
-- **A damaged `activation.json` or a stopped activation.**
-  - For a damaged file, `Check` returns `ELM_MALFORMED`. Activating again cannot send the last `seq`, which looks like a clone.
+- **A damaged `activation.json`.**
+  - `Check` returns `ELM_MALFORMED`, and so do the offline requests and imports.
+  - Activating again online cannot send the last `seq`, which looks like a clone.
+  - An administrator deactivates the old activation, and the user then activates again online.
+- **A stopped activation.**
   - After `ELM_CLONE_DETECTED` with `deny`, the copy that is behind cannot recover by itself.
-  - In both cases an administrator deactivates the old activation and the user activates again.
+  - The device still keeps the stopped activation. Until it discards it, activating again, online or with a request file, is refused with `ELM_INVALID_STATE`.
   - Check the audit log for `activation.clone` rows first. They name the key thumbprint, the `seq` sent, and the last issued `seq`.
+  - An administrator then deactivates the stopped activation.
+  - The device then discards the activation it keeps, in one of these ways:
+    - Online, the app deactivates (`DeactivateAsync`, C: `elm_activation_deactivate`). The service no longer has the activation, which counts as deactivated, and the kept file is removed.
+    - Online, the app may also refresh (`RefreshAsync`, C: `elm_activation_refresh`). The service answers `ELM_ACTIVATION_NOT_FOUND`, and the kept file is removed.
+    - Without a network, the app makes a deactivation proof (`CreateDeactivationProofAsync`, C: `elm_activation_create_deactivation_proof`), which removes the kept activation, and then forgets the proof (`ForgetDeactivationProofAsync`, C: `elm_activation_forget_deactivation_proof`). The proof need not go to the service, which no longer has the activation.
+  - The user then activates again.
 - **Trials stop when a product reaches its limit.**
   - A product gives at most `trialDailyLimit` trials in any 24 hours.
   - Someone who keeps asking can use them up, so that new trials are refused for as long as they go on.

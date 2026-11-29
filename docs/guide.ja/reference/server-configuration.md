@@ -4,7 +4,7 @@ sidebar_position: 2
 
 # elm-server の設定
 
-このページは、`elm-server` のすべての設定をまとめたものだ。`elm-server` は、顧客のネットワークでフローティングライセンスのシートを貸し出すオンプレミスのライセンスサーバーだ。サーバーをインストールして運用する人に向けている。サーバーの役割と、シート、リース、借用の仕組みについては、先に[フローティングライセンス](../explanation/floating-licenses.md)を読むこと。
+このページは、`elm-server` のすべての設定をまとめたものだ。`elm-server` は、顧客のネットワークでフローティングライセンスのシートをリースするオンプレミスのライセンスサーバーだ。サーバーをインストールして運用する人に向けている。サーバーの役割と、シート、リース、借用の仕組みについては、先に[フローティングライセンス](../explanation/floating-licenses.md)を読むこと。
 
 Windows では、`elm-server` と `elm server` のコマンドに、Windows 10 バージョン 1803 か Windows Server 2019、またはそれ以降が要る。サーバーのローカルの管理 API は、Unix ドメインソケットで待ち受ける。Unix ドメインソケットは、同じマシンのプログラムどうしが、ネットワークのポートを使わずに接続するためのファイルだ（[ポート](#ポート)を参照）。Windows にも Unix ドメインソケットがあり、使えるのはこれらのバージョンからだ。このページでは、このファイルをソケットのファイルと呼ぶ。
 
@@ -25,7 +25,7 @@ elm-server [--config <settings.json>] [--set-aside-broken-records]
 `--set-aside-broken-records` の注意:
 
 - 壊れたファイルの名前を `borrows-broken-<UTC time>.jsonl` に変える。
-- そのファイルにある借用を除いて起動する。除いた借用は数えないので、その借用が終わる前に、同じシートをもう一度貸し出すことがある。
+- そのファイルにある借用を除いて起動する。除いた借用は数えないので、その借用が終わる前に、同じシートをもう一度リースすることがある。
 - この引数がなければ、借用の記録が壊れているときは起動せず、終了コード 1 で終わる。
 - 借用の記録は[ログ](logs.md)で説明している。
 
@@ -50,6 +50,13 @@ elm-server [--config <settings.json>] [--set-aside-broken-records]
   - ベンダーのライセンスキーでサーバーライセンスをアクティベーションする。オンラインなら [`elm server activate`](elm-cli.md#elm-server-activate)、オフラインなら [`elm server activate-request`](elm-cli.md#elm-server-activate-request) と [`elm server import`](elm-cli.md#elm-server-import) を使う。
 
   サーバーがベンダーから何を受け取る必要があるかは、[フローティングライセンス](../explanation/floating-licenses.md#elm-server-の運用)で説明している。
+- パスの設定が空か、空白だけである。対象は `dataDirectory`、`license`、`tls.certificate`、`tls.key`、`trust.rootKeys` の各項目だ。メッセージは次のどれかだ。
+
+  ```text
+  error: <setting> must not be empty or only white space.
+  error: trust.rootKeys must not hold an empty, white-space-only, or null entry.
+  ```
+
 - ソケットのファイル（データフォルダーの `admin.sock`）のパスが、システムの上限より長い。メッセージは次のとおり。
 
   ```text
@@ -65,6 +72,13 @@ elm-server [--config <settings.json>] [--set-aside-broken-records]
 
   サーバーは、パスの長さを確かめたあと、同じ時点でこれを確かめる。
 - ルート公開鍵が指定されていない。
+- `trust.revokedKeyIds` に空の項目がある。
+- 同じルート公開鍵が 2 回指定されている。メッセージは次のとおり。
+
+  ```text
+  error: The trust settings are not valid: A root key is given more than once.
+  ```
+
 - `trust.rootKeys` のファイルが 16 KiB より大きいか、`tls.certificate` か `tls.key` のファイルが 64 KiB より大きい。メッセージは次のどれかになる。
 
   ```text
@@ -149,9 +163,12 @@ elm-server [--config <settings.json>] [--set-aside-broken-records]
 - 不明な引数がある。
 - パスのない `--config` がある。
 - 設定ファイルがない、読めない、64 KiB より大きい、または有効でない。
-- 値が有効でない。
+- 値の形が正しくないか、範囲の外にある。たとえば、`listen` がアドレスでないときや、`rateLimit.perIp` が 10000 より大きいときだ。
 - `product` がない。
+- `log.usage` が空か、ファイルを指していない。
 - 設定ではない [`admin.listen`](#admin) に値がある。
+
+ほかのパスの設定が空のときと、信頼の設定は、ここには入らない。これらは終了コード 1 になる（上を参照）。
 
 ## 設定の渡し方
 
@@ -167,7 +184,7 @@ elm-server [--config <settings.json>] [--set-aside-broken-records]
 - `--config` や設定（`license`、`dataDirectory`、`trust.rootKeys`、`tls.certificate`、`tls.key`）に書いた相対パスは、`elm-server` のプロセスの作業フォルダー、つまりサーバーを起動したフォルダーからの相対パスだ。
   - 設定ファイルのフォルダーや実行ファイルのフォルダーからの相対パスではない。
   - ただ 1 つの例外は `log.usage` で、その相対パスは `dataDirectory` の下を指す。
-  - サービスの作業フォルダーは運用者が選べない。そのため、サービスでは、`--config` とこれらの設定を絶対パスで書く（[Windows サービス](#windows-サービス)）。
+  - Windows サービスの作業フォルダーは運用者が選べない。そのため、Windows サービスでは、`--config` とこれらの設定を絶対パスで書く（[Windows サービス](#windows-サービス)）。
 - 設定にエラーがあると、`elm-server` は起動する前に止まり、`error:` と理由を表示する。終了コードは[コマンドラインと終了コード](#コマンドラインと終了コード)にある。
 - サーバーが設定を読むのは、起動するときだけだ。[`elm server reload`](elm-cli.md#elm-server-reload) は、動いているサーバーに、同じ `license` のパスからサーバーライセンスのファイルを読み直させる。それ以外のものは読み直さない。どの設定の変更も、次の起動から反映される。
 - `borrow.maxDuration` などの期間は、`d.hh:mm:ss` の形で書く。日数、ドット、時、分、秒の順だ。`7.00:00:00` は 7 日、`0.12:00:00` は 12 時間を表す。日数は省略できるので、`12:00:00` も 12 時間になる。
@@ -422,7 +439,7 @@ CA が中間 CA でサーバーの証明書に署名しているなら、中間 
 
 - サーバーは起動のときに、これらの証明書から証明書チェーンを組む。そのとき、システムの証明書ストアと、証明書に書かれたアドレス（Authority Information Access）も使う。
 - サーバーのマシンが知っているルートまでチェーンが届かないと、足りない証明書をダウンロードしようとする。
-- そのアドレスが応答しないネットワークでは、ファイルに中間 CA がなくても起動が遅くなる。Linux では 15 秒ほど遅くなった。Windows と macOS では測っていない。
+- それらのアドレスからレスポンスが返らないネットワークでは、ファイルに中間 CA がなくても起動が遅くなる。Linux では 15 秒ほど遅くなった。Windows と macOS では測っていない。
 - Linux では、サーバーは自分の証明書に書かれた OCSP レスポンダーにも証明書の状態を問い合わせ、証明書と一緒に送る（OCSP ステープリング）。
 
 #### Windows の証明書ストア

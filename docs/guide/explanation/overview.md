@@ -163,7 +163,7 @@ Read the figure like this:
 - `elm-service` keeps products, features, policies, licenses, activations, and leases in SQLite or PostgreSQL.
   - Vendor administrators log in through the vendor's identity provider.
   - The vendor's systems use API keys.
-- Apps talk to `elm-service` to activate a license key, refresh their token, start a trial, or borrow a seat from the cloud.
+- Apps talk to `elm-service` to activate a license key, refresh their token, start a trial, or lease a seat from the cloud.
 - An `elm-server` at the customer is activated by `elm-service` like any other device.
   - It then lends seats to the apps on the customer's network.
   - The customer's administrator manages it with `elm` from the same machine.
@@ -178,8 +178,8 @@ The most common combination, a hosted service that activates on-premises servers
 | --- | --- | --- |
 | Offline only | `elm`, `ElasticLM.Licensing` | The vendor makes license files with the CLI and hands them over. No service runs. |
 | Hosted activation | `elm-service`, `ElasticLM.Client` | The customer activates with a license key and the app refreshes its token from time to time. |
-| Cloud floating | `elm-service`, `ElasticLM.Client` | Apps borrow seats (leases) from the vendor's service. |
-| On-premises floating | `elm-server`, `ElasticLM.Client`, and `elm-service` or `elm` to activate the server | Apps borrow seats from a server inside the customer's network. |
+| Cloud floating | `elm-service`, `ElasticLM.Client` | Apps lease seats from the vendor's service. |
+| On-premises floating | `elm-server`, `ElasticLM.Client`, and `elm-service` or `elm` to activate the server | Apps lease seats from a server inside the customer's network. |
 
 To pick a shape:
 
@@ -233,8 +233,10 @@ sequenceDiagram
     Note over App: ElasticLM.Licensing (or libelasticlm) checks it offline
 ```
 
-There is no refresh and no revocation in this shape.
+There is no refresh and no revocation of a license in this shape.
 
+- Only revoking the signing key that signed a file stops it before its expiry.
+- That revocation reaches a device only in a new app version ([the trust chain](trust-chain.md#the-list-of-revoked-key-ids)).
 - A file is good until its expiry plus its grace period (`elm license issue --grace-days`, 7 days by default; a trial always has 0).
 - A file issued with `--expires never` is good forever. `elm` warns when it writes one ([`elm license issue`](../reference/elm-cli.md#elm-license-issue)).
 
@@ -321,7 +323,8 @@ Each refresh lets the service notice a copied server.
 
 Without `elm-service`, the vendor issues the server license by hand with `elm license issue --kind server`.
 
-- Such a license is never refreshed, so a copied server is not detected. Only the license's expiry ends a copy's use.
+- Such a license is never refreshed, so a copied server is not detected.
+- Only the license's expiry, or the revocation of the signing key that signed it, ends a copy's use.
 - `elm` prints two warnings when it issues such a license without an expiry ([`elm license issue`](../reference/elm-cli.md#elm-license-issue)).
 
 ## Who holds which secret
@@ -351,7 +354,7 @@ Each role has a few things that only it can do. The pages that follow explain wh
 - Choose token lifetimes and lease lengths on purpose. The [security model](security-model.md) explains this:
   - A revoked license keeps working until its token and grace period run out.
   - A token with no expiry cannot be revoked, except by revoking the key that signed it.
-- If you issue server licenses by hand, give them an expiry. Such a license is never refreshed, so the expiry is the only thing that ends a copied server's use.
+- If you issue server licenses by hand, give them an expiry. Such a license is never refreshed, so only its expiry, or the revocation of the signing key that signed it, ends a copied server's use.
 
 **App developers**
 
@@ -363,8 +366,9 @@ Each role has a few things that only it can do. The pages that follow explain wh
 **Customers' administrators**
 
 - Run `elm-server` under the operating system's service manager (a Windows service, systemd, or launchd) so that it restarts on its own.
-  - With the default 10-minute lease, apps keep working if the server is back within about 6 minutes 40 seconds (clients renew every third of the lease, so two thirds of it are left).
-  - `elm-server` aims to listen within 1 second of starting; on a Linux test machine it took about 0.1 s.
+  - Clients renew every third of the lease, so when the server stops, a lease has from two thirds to all of its time left: with the default 10-minute lease, from about 6 minutes 40 seconds to 10 minutes.
+  - A failed renewal is retried after 15 seconds, then 30, then every 60 seconds, so the last retry can come up to 60 seconds before a lease ends. With the default lease, apps keep working if the server is back within about 5 minutes 40 seconds.
+  - `elm-server` aims to listen within 1 second of starting. On GitHub Actions' Linux runner (`ubuntu-latest`) it took from about 0.1 to 0.35 seconds.
 - Keep the server license fresh. Either let the server refresh online, or carry refresh files at least once every 37 days with the default 30-day token and 7-day grace period.
 - Keep the server's data folder private. It holds the server's installation key, the administrator token, and the borrow record.
 
@@ -374,7 +378,7 @@ Each role has a few things that only it can do. The pages that follow explain wh
 | --- | --- |
 | Offline only | Not affected: the file needs no network and works until its expiry plus its grace period. |
 | Hosted activation | The last token's expiry plus its grace period: up to 37 days after the last refresh with the defaults. |
-| Cloud or on-premises floating | The current lease ends: at most one lease length, by default 10 minutes. A borrowed lease lasts until its own end. |
+| Cloud or on-premises floating | The current lease ends: from about two thirds of one lease length to one lease length after the network goes away, by default from about 6 minutes 40 seconds to 10 minutes. A borrowed lease lasts until its own end. |
 
 ## Where to read next
 

@@ -26,7 +26,7 @@ Type the commands in the folder of the tutorial, with its `tools` folder on your
 - If the service is stopped, start it again in a second terminal, as in [Start the service](../tutorials/activate-an-app-online.md#start-the-service).
 - If `ELM_API_KEY` is not set, for example because you closed the terminal:
   1. Make a new API key with `elm-service setup --config service.json`.
-  2. Read it into `ELM_API_KEY` as in [Set up the service](../tutorials/activate-an-app-online.md#set-up-the-service).
+  2. Read it into `ELM_API_KEY` as in [The first API key](../tutorials/activate-an-app-online.md#the-first-api-key).
 
   `elm-service setup` makes a new key each time it runs, also while the service runs. The keys it made before stay valid.
 
@@ -64,7 +64,7 @@ elm-service backup --config service.json --out backup.db
 `elm-service backup` prints one line:
 
 ```text
-backup: backup.db, schema version 10
+backup: backup.db, schema version 13
 ```
 
 - The copy is the whole database at one moment, also while the service writes to it. The service does not wait for it.
@@ -85,7 +85,14 @@ A setting error, such as a rate limit out of range, stops it with exit code 2, a
 | What you see | Cause |
 | --- | --- |
 | Exit code 1 and `The backup file 'backup.db' exists.` | A file of that name is already there. |
-| Exit code 1 and a line that starts with `The backup file '<path>' cannot be written:` and names the temporary file it could not create, `<path>.<random hex>.tmp` | The folder does not exist. |
+| Exit code 1 and a line that starts with `The backup file '<path>' cannot be written:` | The folder does not exist, or the file cannot be written there. |
+| Exit code 1 and `The database file '<path>' does not exist.` | `database.connection` names a file that is not there. |
+| Exit code 1 and `The database is not an elm-service database: the connection string names no database file.` | `database.connection` names no file, or an in-memory database. |
+| Exit code 1 and a line that ends with `is not an elm-service database: it has no schema_migrations table.` | The file is not a database of `elm-service`, such as an empty file or a SQLite database of another program. |
+| Exit code 1 and a line that ends with `is not an elm-service database: no migration was applied to it.` | The first migration failed when the service first started on this file. The file holds nothing to back up. |
+| Exit code 1 and a line that starts with `The database cannot be used:` | SQLite cannot open or read the file, for example because it is not a database. The rest of the line gives SQLite's reason. |
+
+The line of a file that cannot be written names the temporary file that `backup` could not create, `<path>.<random hex>.tmp`, beside the backup's name.
 
 ### Keep the backup safe
 
@@ -218,15 +225,31 @@ flowchart TD
     H --> I["Do again what the saved audit log shows after the backup"]
 ```
 
+The steps start where the service runs on the database you replace. In this guide, that is `service.db`: set `database.connection` back to `Data Source=service.db` and restart the service first, as the end of [Check the backup by starting the service on it](#check-the-backup-by-starting-the-service-on-it) says.
+
 To put a backup in the place of the database:
 
 1. While the service still runs on the database you replace, save its audit log with [`GET /v1/admin/audit`](../reference/administration-api.md#get-v1adminaudit). It is the only record of what the backup does not hold.
+   - A page of the answer holds at most 200 rows. Save the first page:
+
+     ```shell
+     elm admin request GET "/v1/admin/audit?limit=200" --url http://127.0.0.1:8080 > audit-1.json
+     ```
+
+   - If the answer holds `next`, get the next page with that number as `after`, into a new file. Repeat until an answer has no `next`:
+
+     ```shell
+     elm admin request GET "/v1/admin/audit?limit=200&after=<next>" --url http://127.0.0.1:8080 > audit-2.json
+     ```
+
 2. Stop the service with Ctrl+C.
 3. Move `service.db` away, together with `service.db-wal` and `service.db-shm` beside it, if they are there.
    - In PowerShell, type `New-Item -ItemType Directory replaced | Out-Null` and then `Move-Item service.db* replaced`.
    - In Bash or zsh, type `mkdir replaced` and then `mv service.db* replaced/`.
 
    A service stopped with Ctrl+C usually leaves no `-wal` file. But one that was killed or crashed does, and SQLite would read an old `-wal` as part of the restored file and damage it.
+
+   Give the folder a new name for each restore, such as `replaced-2`. `New-Item` and `mkdir` fail when the folder is already there.
 4. Copy the backup to `service.db`. Keep `backup.db` as it is.
    - In PowerShell: `Copy-Item backup.db service.db`
    - In Bash or zsh: `cp backup.db service.db`
@@ -254,11 +277,16 @@ A restore brings back the database as it was at the backup, and everything since
 | What happened since the backup | After the restore | What to do |
 | --- | --- | --- |
 | A license or an API key was created. | It is gone. A customer who has the license key of such a license gets `ELM_LICENSE_NOT_FOUND`. | Create the license again and give the customer its new license key. |
-| A device refreshed its license file. | The device sends a sequence number that the restored database has not seen. The service takes it as a copied installation. Under the policy's default `cloneStrategy`, `deny`, it refuses every later refresh of the device with `ELM_CLONE_DETECTED`, and the device stops refreshing. | An administrator deactivates the activation, as in [Deactivate as the administrator](deactivate-a-device.md#deactivate-as-the-administrator), and the device activates again. See [Activation](../explanation/activation.md#clone-detection-with-the-sequence-number). |
+| A device refreshed its license file. | Under the default `cloneStrategy`, the service refuses the device's later refreshes with `ELM_CLONE_DETECTED` (note 1). | An administrator deactivates the activation, as in [Deactivate as the administrator](deactivate-a-device.md#deactivate-as-the-administrator), and the device activates again. See [Activation](../explanation/activation.md#clone-detection-with-the-sequence-number). |
 | An activation was made. | It is gone. Its device's refreshes fail with `ELM_ACTIVATION_NOT_FOUND`. | The device must activate again. |
 | A license was revoked or suspended, an API key revoked, or an administrator disabled. | It is active again: a key you stopped works again. | Stop it again as in step 7. |
 | Audit entries were written. | They are gone: the audit log ends at the backup. Its check still passes, since the restored rows are whole. | — |
-| Cloud leases were granted. | They are gone. The app's next renewal gets `ELM_UNKNOWN_LEASE`, and the lease is lost. The usage log, if `usageLog.directory` is set, still lists them. | — |
+| Cloud leases were granted. | They are gone. The app's next renewal gets `ELM_UNKNOWN_LEASE`, and the lease is lost (note 2). | — |
+
+Notes:
+
+1. The device sends a sequence number that the restored database has not seen, and the service takes it as a copied installation. Under the policy's default `cloneStrategy`, `deny`, the service refuses every later refresh of the device, and the device stops refreshing.
+2. The usage log, if `usageLog.directory` is set, still lists the leases.
 
 ## See also
 

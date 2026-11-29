@@ -25,6 +25,7 @@ You need:
 
 - The .NET 10 SDK. `dotnet --list-sdks` must list a version that starts with `10.`.
 - The [GitHub CLI](https://cli.github.com/), `gh`, to check the files you download. Nothing else in this tutorial uses it.
+  - If `gh` says that you are not signed in to GitHub, run `gh auth login` first.
 
 Create an empty folder for this tutorial. Open a terminal in that folder. Type every command of this page there.
 
@@ -40,7 +41,23 @@ You download the `elm` tool and the `ElasticLM.Licensing` package from a GitHub 
      - Take the archive whose name does not end in `-symbols`: that one holds only debug symbols.
    - `ElasticLM.Licensing.<version>.nupkg`, the package your app uses. You do not need `ElasticLM.Licensing.<version>.snupkg` beside it, which holds the package's debug symbols.
    - `SHA256SUMS`, the list of the files' hashes.
-3. Before you extract or use anything, check the archive and the package in the tutorial folder as described in [Checking a download](https://github.com/YUKIKEDA/ElasticLM/blob/main/SECURITY.md#checking-a-download) in `SECURITY.md`. That section also says how to run a downloaded program on macOS, and which Linux and macOS versions the programs need.
+3. Before you extract or use anything, check the archive and the package in the tutorial folder as described in [Checking a download](https://github.com/YUKIKEDA/ElasticLM/blob/main/SECURITY.md#checking-a-download) in `SECURITY.md`. That section also says which Linux and macOS versions the programs need.
+4. On macOS, then remove the quarantine attribute from the archive, as that section says:
+
+   ```shell
+   xattr -d com.apple.quarantine elm-<version>-<RID>.tar.gz
+   ```
+
+   Why this is needed:
+   - A web browser puts that attribute on each file it downloads.
+   - `tar` gives it to every file it extracts from such an archive.
+   - Gatekeeper does not open a file that carries it and is not notarized.
+
+   `gh release download` and `curl` do not put it. In that case, `xattr` prints a line that ends with this text, and there is nothing to remove:
+
+   ```text
+   No such xattr: com.apple.quarantine
+   ```
 
 ### Put the files in place
 
@@ -365,7 +382,7 @@ For any other code or error:
 
 You created a root key and a signing key, certified the signing key, issued a license, and verified it offline in a .NET app.
 
-Keep `root.key.pem` offline in a real product. It only certifies signing keys, and anyone who holds it can make licenses that your app accepts. [Keep the root key safe](../how-to/keep-the-root-key-safe.md) says how.
+Keep `root.key.pem` offline in a real product. It only certifies signing keys, and anyone who holds the key file and its passphrase can make licenses that your app accepts. [Keep the root key safe](../how-to/keep-the-root-key-safe.md) says how.
 
 The other tutorials go on from here:
 

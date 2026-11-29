@@ -13,7 +13,7 @@ sidebar_position: 7
 
 しばらく止めるだけなら、代わりに [`POST /v1/admin/licenses/{id}/suspend`](../reference/administration-api.md#post-v1adminlicensesidsuspend) で一時停止する。
 
-失効がデバイスに届くのは、デバイスが次にアクティベーションかトークンの更新をするときだ。デバイスがすでに保存しているライセンスファイルは、その期限まで有効なままだ。
+失効がデバイスに届くのは、デバイスが次にアクティベーションかトークンの更新をするときだ。デバイスがすでに保存しているライセンスファイルは、その期限まで、さらに期限のあとは猶予期間のあいだ有効なままだ（[失効が届かないもの](#失効が届かないもの)）。
 
 このガイドは、次の状態から始める。
 
@@ -55,7 +55,7 @@ sequenceDiagram
 - サービスが止まっていたら、[サービスを起動する](../tutorials/activate-an-app-online.md#サービスを起動する)のとおりに、2 つ目のターミナルでもう一度起動する。
 - ターミナルを閉じたなどの理由で `ELM_API_KEY` が設定されていなければ、次のようにする。
   1. `elm-service setup --config service.json` で新しい API キーを作る。
-  2. [サービスを準備する](../tutorials/activate-an-app-online.md#サービスを準備する)のとおりに、それを `ELM_API_KEY` に読み込む。
+  2. [最初の API キー](../tutorials/activate-an-app-online.md#最初の-api-キー)のとおりに、それを `ELM_API_KEY` に読み込む。
 
   `elm-service setup` は、サービスが動いているときも含め、実行するたびに新しいキーを作る。前に作ったキーも有効なままだ。
 
@@ -420,7 +420,7 @@ rm new-device.elmreq customer-refresh.elmreq
 ### オンラインで動くアプリ
 
 - オンラインでアクティベーションやトークンの更新をするアプリは、`ActivateAsync` や `RefreshAsync` から同じコードを受け取る。
-- 自動でトークンを更新するクライアントは、状態 `Refused` になる。
+- 自動でトークンの更新をするクライアントは、状態 `Refused` になる。
 
 ## 失効が届かないもの
 

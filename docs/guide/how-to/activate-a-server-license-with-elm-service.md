@@ -57,7 +57,7 @@ In this guide, one machine plays both parts: you type the vendor's and the admin
 - If the service is stopped, start it again in a second terminal, as in [Start the service](../tutorials/activate-an-app-online.md#start-the-service).
 - If `ELM_API_KEY` is not set:
   1. Make a new API key with `elm-service setup --config service.json`.
-  2. Read it into `ELM_API_KEY` as in [Set up the service](../tutorials/activate-an-app-online.md#set-up-the-service).
+  2. Read it into `ELM_API_KEY` as in [The first API key](../tutorials/activate-an-app-online.md#the-first-api-key).
 
   `elm-service setup` makes a new key each time it runs, also while the service runs. The keys it made before stay valid.
 - You need the ID of the product `acme-cad`, `<product-id>` below. The tutorial printed it when it created the product.
@@ -104,7 +104,7 @@ In this guide you run the server and the `elm server` commands as yourself. In r
 A server license comes from a policy whose `licenseKind` is `server`. Such a policy has these settings:
 
 - `binding` must be `nodeLocked`, the default: each license file is bound to the server's installation key.
-- `floating` `onPremises` says that the customer's `elm-server` lends the seats.
+- `floating` must not be `cloud`. The policy below sets `onPremises`, which the service accepts and treats as `none`, the default. What makes the customer's `elm-server` lease the seats is `licenseKind` `server`.
 
 The other settings may keep their defaults:
 
@@ -371,9 +371,10 @@ request: refresh.elmreq
 ```
 
 4. The administrator sends `refresh.elmreq` to the vendor.
-5. The vendor answers it with `elm offline process`, as for an app's offline request in [Activate a device without a network](activate-a-device-without-a-network.md). Where `elm` sends the request depends on `ELM_API_KEY`:
+5. The vendor answers it with `elm offline process`, as for an app's offline request in [Activate a device without a network](activate-a-device-without-a-network.md). Where `elm` sends the request depends on the credentials it finds:
    - With `ELM_API_KEY` set, to the administration API, which writes it to the audit log.
-   - Without it, to the service's public endpoint for devices.
+   - Without it, but with a saved `elm admin login` for this service, to the administration API too.
+   - With neither, to the service's public endpoint for devices.
 
 <!-- steps:run -->
 ```shell
