@@ -171,17 +171,27 @@ ElasticLM がなぜこう作られているのかは、[設計上の選択](expl
 
 リファレンス:
 
-- `elm` のコマンド
-- `elm-server` と `elm-service` の設定
-- 管理 API
-- デバイスのプロトコル
-- トークンとファイルの形式
-- エラーコード
-- ログ
-- .NET API
-- C API
+- [elm コマンドリファレンス](reference/elm-cli.md)
+- [elm-server の設定](reference/server-configuration.md)
+- [elm-service の設定](reference/service-configuration.md)
+- [管理 API](reference/administration-api.md)
+- [デバイスのプロトコル](reference/device-protocol.md)
+- [トークンとファイルの形式](reference/formats.md)
+- [エラーコード](reference/error-codes.md)
+- [ログ](reference/logs.md)
+- [.NET API](reference/dotnet-api.md)
+- [C API](reference/c-api.md)
 
-ElasticLM の仕組みは、[どこから読むか](#どこから読むか)に挙げた解説のページが説明している。
+解説:
+
+- [概要](explanation/overview.md)
+- [トラストチェーン](explanation/trust-chain.md)
+- [ライセンスファイルと検証](explanation/license-files-and-verification.md)
+- [アクティベーション](explanation/activation.md)
+- [フローティングライセンス](explanation/floating-licenses.md)
+- [デバイスとプルーフ](explanation/devices-and-proofs.md)
+- [セキュリティモデル](explanation/security-model.md)
+- [設計上の選択](explanation/design-choices.md)
 
 ## ほかの資料
 

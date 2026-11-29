@@ -171,17 +171,27 @@ How-to guides:
 
 Reference:
 
-- the `elm` commands
-- the configuration of `elm-server` and `elm-service`
-- the administration API
-- the device protocol
-- the token and file formats
-- the error codes
-- the logs
-- the .NET API
-- the C API
+- [elm command reference](reference/elm-cli.md)
+- [elm-server configuration](reference/server-configuration.md)
+- [elm-service configuration](reference/service-configuration.md)
+- [Administration API](reference/administration-api.md)
+- [Device protocol](reference/device-protocol.md)
+- [Token and file formats](reference/formats.md)
+- [Error codes](reference/error-codes.md)
+- [Logs](reference/logs.md)
+- [.NET API](reference/dotnet-api.md)
+- [C API](reference/c-api.md)
 
-The explanation pages in [Where to start](#where-to-start) explain how ElasticLM works.
+Explanation:
+
+- [Overview](explanation/overview.md)
+- [Trust chain](explanation/trust-chain.md)
+- [License files and verification](explanation/license-files-and-verification.md)
+- [Activation](explanation/activation.md)
+- [Floating licenses](explanation/floating-licenses.md)
+- [Devices and proofs](explanation/devices-and-proofs.md)
+- [Security model](explanation/security-model.md)
+- [Design choices](explanation/design-choices.md)
 
 ## Elsewhere
 
