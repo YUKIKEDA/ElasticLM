@@ -4,19 +4,35 @@ sidebar_position: 1
 
 # Overview
 
-This page is for everyone who meets ElasticLM for the first time: vendors who issue licenses, app developers who embed the client in a .NET or C app, and customers' administrators who run a license server. You need no knowledge of ElasticLM. It helps to know what a public and a private key are. The page says what ElasticLM is for, what the six deliverables are, who runs each one, and which ways you can put them together. The other explanation pages go deeper into each part.
+This page is for everyone who meets ElasticLM for the first time:
+
+- vendors who issue licenses;
+- app developers who embed the client in a .NET or C app;
+- customers' administrators who run a license server.
+
+You need no knowledge of ElasticLM. It helps to know what a public and a private key are.
+
+The page says what ElasticLM is for, what the six deliverables are, who runs each one, and which ways you can put them together. The other explanation pages go deeper into each part.
 
 ## What ElasticLM is for
 
-ElasticLM lets the vendor of a .NET or C/C++ app issue licenses for its products, check those licenses on the customer's machines, and count how many people use the product at the same time. It is open source (MIT) and ships as NativeAOT single binaries and NuGet packages.
+ElasticLM lets the vendor of a .NET or C/C++ app:
+
+- issue licenses for its products;
+- check those licenses on the customer's machines;
+- count how many people use the product at the same time.
+
+It is open source (MIT) and ships as NativeAOT single binaries and NuGet packages.
 
 ElasticLM puts one goal first: stop three kinds of abuse with cryptography rather than with secrecy.
 
 - **A forged or edited license.** A license is signed by the vendor. An app accepts only licenses whose signature leads back to a key the app was built to trust.
-- **A forged or replayed request.** Every request that changes state on a server is signed by a key that belongs to one installation of the app. It also carries a recent server nonce (a random value the server handed out a short time before) and a one-time ID, so a captured request cannot be sent again.
-- **Use beyond the seats that were bought.** Servers count seats under a lock, and a client checks that what a server lends it fits in the license the vendor signed. The exception is a customer's administrator with root on an on-premises license server's machine ([the security model](security-model.md#on-the-customers-license-server)).
+- **A forged or replayed request.** Every request that changes state on a server is signed by a key that belongs to one installation of the app (its installation key, see [Offline only](#offline-only)). It also carries a recent server nonce (a random value the server handed out a short time before) and a one-time ID. So a captured request cannot be sent again.
+- **Use beyond the seats that were bought.** Servers count seats under a lock. A client checks that what a server lends it fits in the license the vendor signed.
 
-ElasticLM does not try to stop a person who changes the app's own binary so that it skips the check; the [security model](security-model.md) explains why, and lists everything that is and is not protected.
+The third holds with one exception: a customer's administrator with root on an on-premises license server's machine ([the security model](security-model.md#on-the-customers-license-server)).
+
+ElasticLM does not try to stop a person who changes the app's own binary so that it skips the check. The [security model](security-model.md) explains why, and lists everything that is and is not protected.
 
 ## The people
 
@@ -44,7 +60,11 @@ The rest of the guide uses these names.
 
 [.NET API](../reference/dotnet-api.md) lists the types of the two packages, and [C API](../reference/c-api.md) the functions of `libelasticlm` and how to link it.
 
-The executables run with no files beside them; a settings file is optional. They are built for `win-x64`, `win-arm64`, `linux-x64`, `linux-arm64`, `linux-musl-x64`, `osx-arm64`, and `osx-x64`, and `libelasticlm` for the same targets. The NuGet packages are AOT-compatible, so an app that embeds them can itself be published with NativeAOT without warnings.
+The executables run with no files beside them; a settings file is optional.
+
+They are built for `win-x64`, `win-arm64`, `linux-x64`, `linux-arm64`, `linux-musl-x64`, `osx-arm64`, and `osx-x64`, and `libelasticlm` for the same targets.
+
+The NuGet packages are AOT-compatible, so an app that embeds them can itself be published with NativeAOT without warnings.
 
 The app embeds only `ElasticLM.Licensing` and `ElasticLM.Client`, or `libelasticlm`. The code that signs licenses lives only in `elm`, `elm-server`, and `elm-service`, and never ships inside the app.
 
@@ -56,7 +76,11 @@ For the exact commands and settings of the three executables, see these pages:
 
 ## The core idea: a signed license, checked offline
 
-Everything else is built on one mechanism. A **license token** is a small JSON document that says which product, which features, until when, and, if the license is node-locked, which device. The vendor signs it with ECDSA P-256 (ES256). A **license file** (`.elmlic`) holds the license token and the key certificate needed to check it.
+Everything else is built on one mechanism.
+
+A **license token** is a small JSON document that says which product, which features, until when, and, if the license is node-locked, which device. The vendor signs it with ECDSA P-256 (ES256).
+
+A **license file** (`.elmlic`) holds the license token and the key certificate needed to check it.
 
 The app checks the license file with nothing but the file, the clock, and a **trust store**: the vendor's root public keys, built into the app. The chain is short:
 
@@ -87,9 +111,11 @@ flowchart LR
 
 Because the app trusts only the root key, the vendor can replace a signing key without shipping a new app. The [trust chain](trust-chain.md) page explains this in full, and [license files and verification](license-files-and-verification.md) gives the order of checks.
 
-The license is signed, not encrypted. Anyone who holds the file can read it; nobody without the signing key can change it or make a new one.
+The license is signed, not encrypted. Anyone who holds the file can read it. Nobody without the signing key can change it or make a new one.
 
-The online parts of ElasticLM exist to issue and refresh these signed tokens, and to lend seats. When the network is gone, an app keeps working for as long as its token, its grace period, or its lease allows.
+The online parts of ElasticLM exist to issue and refresh these signed tokens, and to lend seats as leases. A **lease** is a seat lent for a short, fixed time.
+
+When the network is gone, an app keeps working for as long as its token, its grace period, or its lease allows.
 
 ## How the parts fit together
 
@@ -131,14 +157,22 @@ flowchart LR
 Read the figure like this:
 
 - The vendor uses `elm` with the root key to create a signing key and its key certificate, and gives both to `elm-service`.
-- Without a service, the vendor issues a license file with `elm license issue` and hands it to the customer. The app checks it offline against the root public keys in its trust store, with `ElasticLM.Licensing` or `libelasticlm`. A license file from `elm-service` is checked the same way.
-- `elm-service` keeps products, features, policies, licenses, activations, and leases in SQLite or PostgreSQL. Vendor administrators log in through the vendor's identity provider; the vendor's systems use API keys.
+- Without a service, the vendor issues a license file with `elm license issue` and hands it to the customer.
+  - The app checks it offline against the root public keys in its trust store, with `ElasticLM.Licensing` or `libelasticlm`.
+  - A license file from `elm-service` is checked the same way.
+- `elm-service` keeps products, features, policies, licenses, activations, and leases in SQLite or PostgreSQL.
+  - Vendor administrators log in through the vendor's identity provider.
+  - The vendor's systems use API keys.
 - Apps talk to `elm-service` to activate a license key, refresh their token, start a trial, or borrow a seat from the cloud.
-- An `elm-server` at the customer is activated by `elm-service` like any other device. It then lends seats to the apps on the customer's network, and the customer's administrator manages it with `elm` from the same machine.
+- An `elm-server` at the customer is activated by `elm-service` like any other device.
+  - It then lends seats to the apps on the customer's network.
+  - The customer's administrator manages it with `elm` from the same machine.
 
 ## Deployment shapes
 
-You do not have to run every part. There are four shapes, and a vendor may use more than one at once. The most common combination, a hosted service that activates on-premises servers, is described after the four.
+You do not have to run every part. There are four shapes, and a vendor may use more than one at once.
+
+The most common combination, a hosted service that activates on-premises servers, is described after the four.
 
 | Shape | Parts | In short |
 | --- | --- | --- |
@@ -147,7 +181,7 @@ You do not have to run every part. There are four shapes, and a vendor may use m
 | Cloud floating | `elm-service`, `ElasticLM.Client` | Apps borrow seats (leases) from the vendor's service. |
 | On-premises floating | `elm-server`, `ElasticLM.Client`, and `elm-service` or `elm` to activate the server | Apps borrow seats from a server inside the customer's network. |
 
-"Lease" means a seat lent for a short, fixed time. To pick a shape:
+To pick a shape:
 
 ```mermaid
 flowchart TD
@@ -170,35 +204,125 @@ flowchart TD
 
 The vendor runs `elm license issue` and sends the `.elmlic` file to the customer. The app checks it with `ElasticLM.Licensing` (or `libelasticlm`).
 
-The file can be node-locked to one device. Each device has an **installation key**: a key pair that the client creates on the device and keeps there, and whose **thumbprint** (a short hash of the public key) names the device. Each device also has **machine fingerprints**, values derived from the operating system's machine ID. [Devices and proofs](devices-and-proofs.md) explains both. `elm license issue` takes `--bind-key` (the thumbprint) and `--fingerprint` (the fingerprints), which the vendor must first get from the customer's device. `elm` has no command that prints them for an app's device, so the app must show them: in .NET, `InstallationKey.Thumbprint` from an `InstallationKeyStore` and `MachineFingerprint.Compute(productId)`; C exposes only the thumbprint, with `elm_installation_thumbprint`. Without `--bind-key` and `--fingerprint`, the file works on any device.
+The file can be node-locked to one device. A device is known by two things, which [devices and proofs](devices-and-proofs.md) explains:
 
-There is no refresh and no revocation in this shape. A file is good until its expiry plus its grace period (`elm license issue --grace-days`, 7 days by default; a trial always has 0). A file issued with `--expires never` is good forever; `elm` warns when it writes one ([`elm license issue`](../reference/elm-cli.md#elm-license-issue)). Choose expiry dates with that in mind.
+- Its **installation key**: a key pair that the client creates on the device and keeps there. Its **thumbprint** (a short hash of the public key) names the device.
+- Its **machine fingerprints**: values derived from the operating system's machine ID.
+
+`elm license issue` takes `--bind-key` (the thumbprint) and `--fingerprint` (the fingerprints). The vendor must first get them from the customer's device.
+
+`elm` has no command that prints them for an app's device, so the app must show them:
+
+- In .NET: `InstallationKey.Thumbprint` from an `InstallationKeyStore`, and `MachineFingerprint.Compute(productId)`.
+- In C: only the thumbprint, with `elm_installation_thumbprint`.
+
+Without `--bind-key` and `--fingerprint`, the file works on any device.
+
+How a node-locked file reaches the device:
+
+```mermaid
+sequenceDiagram
+    participant App as App on the customer's device
+    participant Cu as Customer
+    participant V as Vendor (elm)
+    App->>Cu: Shows the installation key's thumbprint<br/>and, in .NET, the machine fingerprints
+    Cu->>V: Sends them to the vendor
+    V->>V: elm license issue --bind-key --fingerprint
+    V->>Cu: The .elmlic file
+    Cu->>App: The .elmlic file
+    Note over App: ElasticLM.Licensing (or libelasticlm) checks it offline
+```
+
+There is no refresh and no revocation in this shape.
+
+- A file is good until its expiry plus its grace period (`elm license issue --grace-days`, 7 days by default; a trial always has 0).
+- A file issued with `--expires never` is good forever. `elm` warns when it writes one ([`elm license issue`](../reference/elm-cli.md#elm-license-issue)).
+
+Choose expiry dates with that in mind.
 
 ### Hosted activation
 
-The vendor runs `elm-service`, defines products and policies, and issues a **license key** (a string such as `ELM-FAKE0-FAKE1-FAKE2-FAKE3`) for each sale. The service stores only the SHA-256 hash of the key and shows the key once, when it is issued. In the app, `ElasticLM.Client` (`ActivationClient`) activates that key: it creates the device's installation key, signs the request with it, and receives a license file bound to that key. The policy's `maxActivations` limits how many devices can activate one license.
+The vendor runs `elm-service`, defines products and policies, and issues a **license key** (a string such as `ELM-FAKE0-FAKE1-FAKE2-FAKE3`) for each sale. The service stores only the SHA-256 hash of the key and shows the key once, when it is issued.
 
-The token in that file expires (by default after 30 days, `tokenLifetime`), and the client refreshes it online before then; if it cannot, the license still works for the grace period (by default 7 days, `gracePeriod`). This short life is how revocation reaches a device: a revoked or suspended license gets no new token. The same service handles deactivation, trials (one per product and machine, as far as the machine's fingerprints tell; see [the security model](security-model.md#on-the-licensees-machine)), and offline activation by carrying request and response files by hand. See [devices and proofs](devices-and-proofs.md) and [activation](activation.md).
+In the app, `ElasticLM.Client` (`ActivationClient`) activates that key:
+
+1. It creates the device's installation key.
+2. It signs the request with it.
+3. It receives a license file bound to that key.
+
+The policy's `maxActivations` limits how many devices can activate one license.
+
+The token in that file expires (by default after 30 days, `tokenLifetime`). The client refreshes it online before then. If it cannot, the license still works for the grace period (by default 7 days, `gracePeriod`).
+
+This short life is how revocation reaches a device: a revoked or suspended license gets no new token.
+
+The same service also handles:
+
+- deactivation;
+- trials: one per product and machine, as far as the machine's fingerprints tell (see [the security model](security-model.md#on-the-licensees-machine));
+- offline activation, by carrying request and response files by hand.
+
+See [devices and proofs](devices-and-proofs.md) and [activation](activation.md).
 
 `elm-service` can also produce a license file that is not bound to any device (`binding`: `unbound`) from its administration API, for customers who will never go online.
 
 ### Cloud floating
 
-A policy with `floating`: `cloud` gives each feature a number of seats. The app's `LicenseClient`, given the license key, asks `elm-service` for a lease, renews it every third of the lease length (the default lease is 10 minutes), and returns it when done. The service keeps leases in its database, so a restart of the service does not lose them. See [floating licenses](floating-licenses.md).
+A policy with `floating`: `cloud` gives each feature a number of seats.
+
+The app's `LicenseClient`, given the license key:
+
+1. asks `elm-service` for a lease;
+2. renews it every third of the lease length (the default lease is 10 minutes);
+3. returns it when done.
+
+The service keeps leases in its database, so a restart of the service does not lose them. See [floating licenses](floating-licenses.md).
 
 ### On-premises floating
 
-The customer's administrator runs `elm-server` on a machine in their own network. The server has its own installation key and a **server license**: a license token of kind `server` that names the server's key, the features, and the seats for each. `elm-server` prints its thumbprint and fingerprints when it first starts without a license, so the administrator can send them to the vendor. The server lends seats only within that license, and signs each lease with its own installation key. Apps use `LicenseClient` pointed at the server and check every lease against the server license.
+The customer's administrator runs `elm-server` on a machine in their own network.
 
-Those checks limit what a stolen server key can do. A person who takes the server's installation key out of its machine can sign leases only inside the server license's product, features, seat count per lease, lease length, and end, and the end of each feature. They can, however, lend the same seats to more clients than were bought, for example from a copied server. A refresh does not reveal those extra leases: they end only once the vendor stops renewing the server license and its expiry plus grace period pass ([the security model](security-model.md#on-the-customers-license-server)). Where that matters, use cloud floating, whose seats are counted in the vendor's database.
+The server has its own installation key and a **server license**: a license token of kind `server` that names the server's key, the features, and the seats for each.
 
-`elm-server` keeps its leases in memory and has no database. After a restart, clients hand their still-valid leases back during a short reclaim window. Only borrowed seats, which leave the network, are written to a signed record on disk. There is no high-availability pair: the operating system's service manager restarts the server, and running apps hold leases long enough to ride out the restart.
+`elm-server` prints its thumbprint and fingerprints when it first starts without a license, so the administrator can send them to the vendor.
+
+- The server lends seats only within that license, and signs each lease with its own installation key.
+- Apps use `LicenseClient` pointed at the server and check every lease against the server license.
+
+Those checks limit what a stolen server key can do:
+
+- A person who takes the server's installation key out of its machine can sign leases only inside these bounds of the server license:
+  - the product;
+  - the features;
+  - the seat count per lease;
+  - the lease length;
+  - the license's end, and the end of each feature.
+- They can, however, lend the same seats to more clients than were bought, for example from a copied server.
+- A refresh of the server license (see below) does not reveal those extra leases. They end only once the vendor stops renewing the server license and its expiry plus grace period pass ([the security model](security-model.md#on-the-customers-license-server)).
+
+Where that matters, use cloud floating, whose seats are counted in the vendor's database.
+
+`elm-server` keeps its leases in memory and has no database.
+
+- After a restart, clients hand their still-valid leases back during a short reclaim window.
+- Only borrowed seats, which leave the network, are written to a signed record on disk.
+- There is no high-availability pair. The operating system's service manager restarts the server, and running apps hold leases long enough to ride out the restart.
 
 ### On-premises floating with elm-service
 
-When the vendor runs `elm-service` and a customer runs `elm-server`, the server activates its server license with the service like any device (`elm server activate`, or a request file when the server has no internet access). The server license expires (by default after 30 days) and the server refreshes it from the service, online when `service.url` is set, or through files (`elm server refresh-request`, then `elm server import`). Each refresh lets the service notice a copied server.
+When the vendor runs `elm-service` and a customer runs `elm-server`, the server activates its server license with the service like any device. It uses `elm server activate`, or a request file when the server has no internet access.
 
-Without `elm-service`, the vendor issues the server license by hand with `elm license issue --kind server`. Such a license is never refreshed, so a copied server is not detected; only the license's expiry ends a copy's use. `elm` prints two warnings when it issues such a license without an expiry ([`elm license issue`](../reference/elm-cli.md#elm-license-issue)).
+The server license expires (by default after 30 days). The server refreshes it from the service in one of two ways:
+
+- online, when `service.url` is set;
+- through files: `elm server refresh-request`, then `elm server import`.
+
+Each refresh lets the service notice a copied server.
+
+Without `elm-service`, the vendor issues the server license by hand with `elm license issue --kind server`.
+
+- Such a license is never refreshed, so a copied server is not detected. Only the license's expiry ends a copy's use.
+- `elm` prints two warnings when it issues such a license without an expiry ([`elm license issue`](../reference/elm-cli.md#elm-license-issue)).
 
 ## Who holds which secret
 
@@ -212,7 +336,9 @@ Most of what keeps ElasticLM safe is about where private keys and secrets live. 
 | `elm-server`'s installation key and administrator token | The customer's administrator | The server's data folder, readable only by the server's user, the Administrators group, and SYSTEM (Windows), or by the server's user and root (Linux and macOS). |
 | License key | The customer | Typed in by a person. `elm-service` stores only its hash. |
 
-No vendor private key is built into a binary or a resource. The app carries only the vendor's root public keys. The only private key on a customer's device is that device's own installation key, which the client creates there; `elm-server` likewise creates its own installation key and administrator token.
+No vendor private key is built into a binary or a resource. The app carries only the vendor's root public keys.
+
+The only private key on a customer's device is that device's own installation key, which the client creates there. `elm-server` likewise creates its own installation key and administrator token.
 
 ## What can go wrong, and what you must do
 
@@ -221,8 +347,10 @@ Each role has a few things that only it can do. The pages that follow explain wh
 **Vendors**
 
 - Keep the root key offline and its passphrase secret. With the root key, anyone can certify a signing key and make any license.
-- Build your root public key into the app's trust store. If a signing key leaks, you revoke it by listing its key ID in the trust store, which reaches devices only through an app update. See the [trust chain](trust-chain.md).
-- Choose token lifetimes and lease lengths on purpose. A revoked license keeps working until its token and grace period run out, and a token with no expiry cannot be revoked, except by revoking the key that signed it. The [security model](security-model.md) explains this.
+- Build your root public key into the app's trust store. If a signing key leaks, you revoke it by listing its key ID in the trust store. That reaches devices only through an app update. See the [trust chain](trust-chain.md).
+- Choose token lifetimes and lease lengths on purpose. The [security model](security-model.md) explains this:
+  - A revoked license keeps working until its token and grace period run out.
+  - A token with no expiry cannot be revoked, except by revoking the key that signed it.
 - If you issue server licenses by hand, give them an expiry. Such a license is never refreshed, so the expiry is the only thing that ends a copied server's use.
 
 **App developers**
@@ -234,8 +362,10 @@ Each role has a few things that only it can do. The pages that follow explain wh
 
 **Customers' administrators**
 
-- Run `elm-server` under the operating system's service manager (a Windows service, systemd, or launchd) so that it restarts on its own. With the default 10-minute lease, apps keep working if the server is back within about 6 minutes 40 seconds. `elm-server` aims to listen within 1 second of starting; on a Linux test machine it took about 0.1 s.
-- Keep the server license fresh: let the server refresh online, or carry refresh files at least once every 37 days with the default 30-day token and 7-day grace period.
+- Run `elm-server` under the operating system's service manager (a Windows service, systemd, or launchd) so that it restarts on its own.
+  - With the default 10-minute lease, apps keep working if the server is back within about 6 minutes 40 seconds (clients renew every third of the lease, so two thirds of it are left).
+  - `elm-server` aims to listen within 1 second of starting; on a Linux test machine it took about 0.1 s.
+- Keep the server license fresh. Either let the server refresh online, or carry refresh files at least once every 37 days with the default 30-day token and 7-day grace period.
 - Keep the server's data folder private. It holds the server's installation key, the administrator token, and the borrow record.
 
 **When the network goes away**
