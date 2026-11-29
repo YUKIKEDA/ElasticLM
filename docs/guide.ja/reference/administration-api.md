@@ -396,7 +396,7 @@ flowchart TD
 | `cloneStrategy` | 文字列 | `deny` か `flag`。アクティベーション済みのインストールのコピーを検出したときに、サービスがすること。[`cloneStrategy` についての注記](#clonestrategy-についての注記)を参照。 |
 | `floating` | 文字列 | `none`、`onPremises`、`cloud` のいずれか。 |
 | `leaseDuration` | 数値 | 1 つのリースが続く秒数。 |
-| `overage` | 数値または `null` | 購入したシート数を超えて割り当てられるシートの割合（パーセント）。`null` なら超えて割り当てない。 |
+| `overage` | 数値または `null` | 購入したシート数を超えてリースできるシートの割合（パーセント）。`null` なら超えてリースしない。 |
 | `borrowLimit` | 数値または `null` | 借用の最長の期間（秒）。`null` なら借用できない。 |
 | `borrowReturnLimit` | 数値 | 30 日間に借用を早期返却できる回数。 |
 | `serverBorrowReturnLimit` | 数値 | `elm-server` が 30 日間に受け付ける借用の早期返却の回数。すべてのインストールを合わせて数える。値はサーバーライセンスに入る。 |
@@ -477,7 +477,7 @@ flowchart TD
 | `stopped` | 真偽値 | クローンを検出して止めたかどうか。止めたリースは更新されず、有効期限で終わる。 |
 | `client` | オブジェクトまたは `null` | `host` と `user`。アクティベーションと同じ。 |
 | `app` | 文字列または `null` | デバイスが送ったアプリのバージョン。 |
-| `createdAt` | 時刻 | 割り当てた時刻。 |
+| `createdAt` | 時刻 | 認めた時刻。 |
 
 #### API キー
 
@@ -1013,7 +1013,7 @@ Another check of the audit log is running on this node.
 | `cloneStrategy` | 文字列 | いいえ | `deny`（既定）か `flag`。[ポリシー](#ポリシー)の `cloneStrategy` を参照。 |
 | `floating` | 文字列 | いいえ | `none`（既定）、`onPremises`、`cloud` のいずれか。 |
 | `leaseDuration` | 数値 | いいえ | 秒数。120 から 86,400。既定は 600。 |
-| `overage` | 数値または `null` | いいえ | パーセント。0 から 1,000。既定は `null` で、超えて割り当てない。 |
+| `overage` | 数値または `null` | いいえ | パーセント。0 から 1,000。既定は `null` で、超えてリースしない。 |
 | `borrowLimit` | 数値または `null` | いいえ | 秒数。1 から 3,162,240,000。既定は `null` で、借用できない。 |
 | `borrowReturnLimit` | 数値 | いいえ | 0 から 1,000。既定は 2。 |
 | `serverBorrowReturnLimit` | 数値 | いいえ | 1 から 10,000。既定は 10,000。 |
@@ -1041,7 +1041,7 @@ Another check of the audit log is running on this node.
   - `floating` は `none` か `onPremises` だ。
   - そのライセンスの各機能には `seats` が要る。
   - `elm-server` がサーバーライセンスをどう使うかは[フローティングライセンス](../explanation/floating-licenses.md#サーバーライセンス-クライアントがオンプレミスのサーバーを信頼する仕組み)にある。
-- `floating` が `cloud` のポリシーは、クラウドのフローティングのライセンスを作る。`elm-service` がそのシートを[クラウドのリース](#リース)として割り当て、アクティベーションはしない。このポリシーの `licenseKind` は `standard` だ。
+- `floating` が `cloud` のポリシーは、クラウドのフローティングのライセンスを作る。`elm-service` がそのシートをリースし（[クラウドのリース](#リース)）、アクティベーションはしない。このポリシーの `licenseKind` は `standard` だ。
 - `elm-service` は `onPremises` を `none` として扱う。`onPremises` の `standard` のポリシーが作るライセンスは、`none` のポリシーのライセンスと同じようにアクティベーションする。
 
 `201` で[ポリシー](#ポリシー)を返す。この例で送った本文:
@@ -1166,7 +1166,7 @@ Another check of the audit log is running on this node.
 | `name` | 文字列 | いいえ | 1 から 64 文字。`null` は `ELM_MALFORMED`。 |
 | `deactivationLimit` | 数値または `null` | いいえ | 0 から 100,000。`null` は制限を取り除く。 |
 | `duration` | 数値または `null` | いいえ | 作成時と同じ。`null` なら有効期限はない。表の下の説明を参照。 |
-| `overage` | 数値または `null` | いいえ | 作成時と同じ。`null` にすると、購入したシート数を超えるシートを割り当てない。 |
+| `overage` | 数値または `null` | いいえ | 作成時と同じ。`null` にすると、購入したシート数を超えるシートをリースしない。 |
 | `borrowLimit` | 数値または `null` | いいえ | 作成時と同じ。`null` にすると借用できなくなる。 |
 | `maxActivations`、`expirationBasis`、`tokenLifetime`、`refreshWindow`、`gracePeriod`、`fingerprintMatching`、`cloneStrategy`、`floating`、`leaseDuration`、`borrowReturnLimit`、`serverBorrowReturnLimit`、`clientInfoStrategy`、`trialDuration`、`trialDailyLimit` | 作成時と同じ | いいえ | `POST /v1/admin/policies` の範囲。`null` は `ELM_MALFORMED`。 |
 | `productId`、`licenseKind`、`binding` | — | — | 変更できない。どれかを送ると `ELM_INVALID_ARGUMENT`。 |

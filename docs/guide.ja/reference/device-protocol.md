@@ -480,7 +480,7 @@ sequenceDiagram
 | --- | --- | --- |
 | `404` | `ELM_LICENSE_NOT_FOUND` | キーがライセンスキーでないか、そのキーを持つライセンスがない。 |
 | `400` | `ELM_WRONG_PRODUCT` | ライセンスが `product` とは別の製品のものだ。 |
-| `409` | `ELM_CONFLICT` | ポリシーの `binding` が `unbound`（ファイルは管理 API から発行する）か、`floating` が `cloud`（シートはリースで貸し出す）だ。 |
+| `409` | `ELM_CONFLICT` | ポリシーの `binding` が `unbound`（ファイルは管理 API から発行する）か、`floating` が `cloud`（シートはリースされる）だ。 |
 | `400` | `ELM_FINGERPRINT_UNAVAILABLE` | ポリシーの `fingerprintMatching` が `ignore` でなく、`fingerprints` が空だ。 |
 | `403` | `ELM_LICENSE_REVOKED`、`ELM_LICENSE_SUSPENDED`、`ELM_EXPIRED` | ライセンスが失効しているか、一時停止中か、期限切れだ。 |
 | `409` | `ELM_CLONE_DETECTED` | `cloneStrategy` が `deny` のときに、同じインストール鍵が誤った `seq` でもう一度アクティベーションした。または、そのアクティベーションが止まっている。 |
@@ -697,7 +697,7 @@ The product has reached its limit of N trials in 24 hours.
 
 ### `POST /v1/leases`
 
-ポリシーの `floating` が `cloud` のライセンスで、機能のシートを貸し出す。本文に `borrow` があれば、借用として貸し出す。借用に専用のルートはない。[SaaS 型のサービスも同じプロトコル](../explanation/floating-licenses.md#saas-型のサービスも同じプロトコル)を参照。
+ポリシーの `floating` が `cloud` のライセンスで、機能のシートをリースする。本文に `borrow` があれば、借用としてリースする。借用に専用のルートはない。[SaaS 型のサービスも同じプロトコル](../explanation/floating-licenses.md#saas-型のサービスも同じプロトコル)を参照。
 
 - 認証: `jwk` 付きのプルーフ。
 - 成功: `201`。
@@ -858,7 +858,7 @@ sequenceDiagram
 
 以下に出てくるサーバーライセンスのクレーム（`clone`、`brl`、`sbrl` など）は、[トークンとファイルの形式](formats.md#サーバーライセンス)に一覧がある。
 
-`elm-server` は、サーバーライセンスの機能を貸し出す。起動のたびにリースの再登録の期間を設け、その間は新しいリースを拒否する。この間に、クライアントはまだ保持しているリースを再登録する。
+`elm-server` は、サーバーライセンスの機能をリースする。起動のたびにリースの再登録の期間を設け、その間は新しいリースを拒否する。この間に、クライアントはまだ保持しているリースを再登録する。
 
 - 期間の長さは、サーバーライセンスのリースの期間と同じだ。
 - サーバーの借用の記録が、前の起動で出したリースがこの期間のあとも有効でありうることを示すときは、そのリースが終わるまで期間を延ばす。このサーバーライセンスのもとで出したリースでも、前のサーバーライセンスのもとで出したリースでも同じだ。
@@ -934,7 +934,7 @@ sequenceDiagram
 
 ### `elm-server` の `POST /v1/leases`
 
-サーバーライセンスの機能のシートを貸し出す。本文に `borrow` があれば、借用として貸し出す。借用に専用のルートはない。[取得](../explanation/floating-licenses.md#取得)と[借用](../explanation/floating-licenses.md#借用)を参照。
+サーバーライセンスの機能のシートをリースする。本文に `borrow` があれば、借用としてリースする。借用に専用のルートはない。[取得](../explanation/floating-licenses.md#取得)と[借用](../explanation/floating-licenses.md#借用)を参照。
 
 - 認証: `jwk` 付きのプルーフ。
 - 成功: `201`。

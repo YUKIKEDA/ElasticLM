@@ -32,7 +32,7 @@ ElasticLM を使うと、.NET や C/C++ アプリのベンダーは、ライセ�
 
 1. [ライセンスを発行して .NET のアプリで確かめる](tutorials/verify-a-license-offline.md): 鍵を作り、ライセンスを発行して確かめるチュートリアル。
 2. [SaaS 型のアクティベーションサービスを動かして .NET のアプリをオンラインでアクティベーションする](tutorials/activate-an-app-online.md): `elm-service` を動かし、そこに製品、トライアル、ライセンスを作るチュートリアル。
-3. [ライセンスサーバーを動かして .NET のアプリでフローティングライセンスのリースを受ける](tutorials/use-a-floating-license.md): シートを含むサーバーライセンスを発行し、そのシートを貸し出すサーバーを動かすチュートリアル。
+3. [ライセンスサーバーを動かして .NET のアプリでフローティングライセンスのリースを受ける](tutorials/use-a-floating-license.md): シートを含むサーバーライセンスを発行し、そのシートをリースするサーバーを動かすチュートリアル。
 4. 販売するライセンスについてのハウツーガイド:
    - [ポリシーを設定する](how-to/set-up-a-policy.md): 販売するライセンスの規則。
    - [トライアルを提供する](how-to/offer-a-trial.md): トライアル。
@@ -89,9 +89,9 @@ ElasticLM を使うと、.NET や C/C++ アプリのベンダーは、ライセ�
 
 ### 組織のライセンスサーバーを運用する場合（顧客の管理者）
 
-組織のシートを貸し出す `elm-server` を運用する。
+組織のシートをリースする `elm-server` を運用する。
 
-1. [ライセンスサーバーを動かして .NET のアプリでフローティングライセンスのリースを受ける](tutorials/use-a-floating-license.md): サーバーライセンスを使って `elm-server` を準備し、サーバーが何を貸し出すかを確かめるチュートリアル。
+1. [ライセンスサーバーを動かして .NET のアプリでフローティングライセンスのリースを受ける](tutorials/use-a-floating-license.md): サーバーライセンスを使って `elm-server` を準備し、サーバーが何をリースするかを確かめるチュートリアル。
 2. [サーバーライセンスを更新する](how-to/renew-a-server-license.md): ベンダーの新しいサーバーライセンスを、動いているサーバーに読み込ませることについてのハウツーガイド。
 3. [elm-service でサーバーライセンスをアクティベーションする](how-to/activate-a-server-license-with-elm-service.md): ベンダーのライセンスキーでサーバーをアクティベーションし、そのライセンスをオンラインかファイルで更新することについてのハウツーガイド。
 4. [elm-server を OS のサービスとして動かす](how-to/run-elm-server-as-a-system-service.md): サーバーを次のように動かすためのハウツーガイド:

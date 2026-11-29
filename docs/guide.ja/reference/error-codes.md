@@ -179,7 +179,7 @@ flowchart TD
 
 ### `ELM_FEATURE_VERSION_NOT_LICENSED`
 
-オンプレミスのサーバーからのリースでは、アプリが求めたバージョンが、サーバーライセンスでその機能に決められたバージョンの範囲（`ver`）の外にあるときも、`ElasticLM.Client` と `libelasticlm` がこのコードを返す。サーバーがリースを貸し出していても返す。
+オンプレミスのサーバーからのリースでは、アプリが求めたバージョンが、サーバーライセンスでその機能に決められたバージョンの範囲（`ver`）の外にあるときも、`ElasticLM.Client` と `libelasticlm` がこのコードを返す。サーバーがリースを認めていても返す。
 
 ### `ELM_INSTALLATION_KEY_UNREADABLE`
 
@@ -399,7 +399,7 @@ The request proof is not valid.
 
 - マシンに紐付けないライセンスとは、ポリシーの `binding` が `unbound` のライセンスだ。デバイスに紐付かず、アクティベーションすることはなく、ライセンスファイルは管理 API から得る。
 - ノードロックのライセンス（`binding` が `nodeLocked`）は、代わりにデバイスごとにアクティベーションする。
-- クラウドのフローティングのライセンスとは、ポリシーの `floating` が `cloud` のライセンスで、`elm-service` がそのシートをリースとして貸し出す。
+- クラウドのフローティングのライセンスとは、ポリシーの `floating` が `cloud` のライセンスのことで、そのシートは `elm-service` がリースする。
 
 ポリシーの設定は[アクティベーション](../explanation/activation.md#ポリシーの設定)に一覧がある。
 
