@@ -249,7 +249,7 @@ A request that never left the device is not listed, because the server never saw
 - one for which the connection, the TLS handshake, or a proxy tunnel could not be made;
 - one that the 30-second limit or the app's cancellation ended before any byte of the request was written, such as while the connection was still being made.
 
-For a lease, the list holds 16 proof IDs at most. Once it is full, the client keeps the earliest, adds no more, and goes on retrying. The token the server holds came from the first of these requests that reached it.
+For a lease, the list holds 16 proof IDs at most. Once it is full, the client keeps the earliest, adds no more, and goes on retrying, because the token the server holds came from the first of these requests that reached it.
 
 #### A copied machine
 

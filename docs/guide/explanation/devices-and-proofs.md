@@ -199,7 +199,7 @@ Every request that changes state, and every request that returns information bou
 
 A proof is a compact JWS with the type `elm-proof+jws`, signed with ES256 by the installation key. Its header names the key by thumbprint (`kid`). Its payload has these claims:
 
-| Claim | What it holds | Why it is there |
+| Claim | What it holds | What it stops |
 | --- | --- | --- |
 | `htm` | The HTTP method | Using a proof for a different operation |
 | `htu` | The request URI, normalized, without query and fragment | Sending the proof to another path or another server |

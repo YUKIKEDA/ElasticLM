@@ -389,7 +389,9 @@ flowchart TD
     FP -- no --> FPU["400 ELM_FINGERPRINT_UNAVAILABLE"]
     FP -- yes --> N{"Does the product name a trial policy (trialPolicyId)?"}
     N -- "no, or unknown product" --> NO["404 ELM_TRIAL_NOT_OFFERED"]
-    N -- yes --> U{"Does any of the device's fingerprints<br/>already have a trial of this product?"}
+    N -- yes --> RT{"Does retry name an earlier trial request<br/>of this installation key for this product?"}
+    RT -- yes --> AGAIN["200 with the file issued for that request,<br/>unless the trial's license or activation was stopped since"]
+    RT -- no --> U{"Does any of the device's fingerprints<br/>already have a trial of this product?"}
     U -- yes --> USED["409 ELM_TRIAL_USED"]
     U -- no --> L{"Has the product given trialDailyLimit trials<br/>in the last 24 hours?"}
     L -- yes --> RL["429 ELM_RATE_LIMITED with Retry-After;<br/>nothing is written"]
@@ -400,7 +402,8 @@ The service answers as follows:
 
 - The request must carry at least one fingerprint. Without one, the answer is `400` and `ELM_FINGERPRINT_UNAVAILABLE`.
 - The product must name a trial policy (`trialPolicyId`). Without one, or for an unknown product, the answer is `404` and `ELM_TRIAL_NOT_OFFERED`.
-- The service records each trial by product and fingerprint. If any of the device's fingerprints already has a trial of this product, the answer is `409` and `ELM_TRIAL_USED`, even from the same installation key.
+- A trial whose answer was lost is sent again with the first request's `jti` in `retry` (see [Why a lost response does not look like a clone](#why-a-lost-response-does-not-look-like-a-clone)). When `retry` names an earlier trial request of the same installation key for this product, the answer is `200` with the file issued for that request. It is refused instead when the trial's license is suspended, revoked, or expired, or when its activation was stopped as a clone.
+- The service records each trial by product and fingerprint. If any of the device's fingerprints already has a trial of this product, the answer is `409` and `ELM_TRIAL_USED`, even from the same installation key, unless the request is such a retry.
 - If the product has already given its trial policy's `trialDailyLimit` trials in the last 24 hours, the answer is `429` and `ELM_RATE_LIMITED`.
   - The `Retry-After` gives the seconds until one place frees, at most 24 hours.
   - Nothing is written.
