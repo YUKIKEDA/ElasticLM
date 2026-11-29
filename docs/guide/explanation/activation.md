@@ -556,7 +556,9 @@ A kept file is usable until its expiry plus grace period. The app learns of stat
   - An administrator deactivates the old activation, and the user then activates again online.
 - **A stopped activation.**
   - After `ELM_CLONE_DETECTED` with `deny`, the copy that is behind cannot recover by itself.
-  - The device still keeps the stopped activation. Until it discards it, activating again, online or with a request file, is refused with `ELM_INVALID_STATE`.
+  - The device still keeps the stopped activation. Until it discards it:
+    - When the activation is not a trial, activating again, online or with a request file, is refused with `ELM_INVALID_STATE`.
+    - When it is a trial, starting a trial again is refused with `ELM_INVALID_STATE`. Activating a license key, online or with a request file, is still possible, and the purchased license replaces the trial.
   - Check the audit log for `activation.clone` rows first. They name the key thumbprint, the `seq` sent, and the last issued `seq`.
   - An administrator then deactivates the stopped activation.
   - The device then discards the activation it keeps, in one of these ways:

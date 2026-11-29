@@ -168,7 +168,7 @@ elm-server [--config <settings.json>] [--set-aside-broken-records]
 - `log.usage` が空か、ファイルを指していない。
 - 設定ではない [`admin.listen`](#admin) に値がある。
 
-ほかのパスの設定が空のときと、信頼の設定は、ここには入らない。これらは終了コード 1 になる（上を参照）。
+パスの設定のうち、空のときに終了コード 2 になるのは `log.usage` だけだ。`dataDirectory`、`license`、`tls.certificate`、`tls.key` が空のときと、信頼の設定の誤り（ルート公開鍵がない、`trust.rootKeys` か `trust.revokedKeyIds` に空の項目がある、など）は、終了コード 1 になる（上を参照）。
 
 ## 設定の渡し方
 

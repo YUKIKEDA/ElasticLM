@@ -168,7 +168,7 @@ Exit code 2 means one of these:
 - `log.usage` is empty or names no file.
 - [`admin.listen`](#admin), which is not a setting, has a value.
 
-An empty path in the other path settings, and the trust settings, are not among these: they give exit code 1 (above).
+Of the path settings, only `log.usage` gives exit code 2 when it is empty. An empty `dataDirectory`, `license`, `tls.certificate`, or `tls.key`, and the errors of the trust settings, such as no root public keys or an empty entry of `trust.rootKeys` or `trust.revokedKeyIds`, give exit code 1 (above).
 
 ## How settings are given
 
