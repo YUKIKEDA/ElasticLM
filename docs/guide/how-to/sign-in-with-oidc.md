@@ -310,6 +310,9 @@ The container of this guide is for trying only, and `start-dev` keeps its data i
 
 ## See also
 
-- [`oidc`](../reference/service-configuration.md#oidc), [`dataProtection`](../reference/service-configuration.md#dataprotection), and [`session`](../reference/service-configuration.md#session) in the `elm-service` configuration.
+- In the `elm-service` configuration:
+  - [`oidc`](../reference/service-configuration.md#oidc)
+  - [`dataProtection`](../reference/service-configuration.md#dataprotection)
+  - [`session`](../reference/service-configuration.md#session)
 - [`elm admin login`](../reference/elm-cli.md#elm-admin-login) and [`elm admin logout`](../reference/elm-cli.md#elm-admin-logout).
 - [Security model](../explanation/security-model.md): what a sign-in protects, and what it does not.

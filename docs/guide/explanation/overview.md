@@ -48,7 +48,11 @@ The executables run with no files beside them; a settings file is optional. They
 
 The app embeds only `ElasticLM.Licensing` and `ElasticLM.Client`, or `libelasticlm`. The code that signs licenses lives only in `elm`, `elm-server`, and `elm-service`, and never ships inside the app.
 
-For the exact commands and settings of the three executables, see the [elm command reference](../reference/elm-cli.md), [elm-server configuration](../reference/server-configuration.md), and [elm-service configuration](../reference/service-configuration.md).
+For the exact commands and settings of the three executables, see these pages:
+
+- [elm command reference](../reference/elm-cli.md)
+- [elm-server configuration](../reference/server-configuration.md)
+- [elm-service configuration](../reference/service-configuration.md)
 
 ## The core idea: a signed license, checked offline
 

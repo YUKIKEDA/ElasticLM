@@ -129,5 +129,8 @@ Do not load a file issued by hand into such a server: a renewal of the activatio
 ## See also
 
 - [Running `elm-server`](../explanation/floating-licenses.md#running-elm-server): what the server gets from the vendor, and how it renews.
-- [`elm license issue`](../reference/elm-cli.md#elm-license-issue), [`elm server reload`](../reference/elm-cli.md#elm-server-reload), and [`elm server status`](../reference/elm-cli.md#elm-server-status): every option.
+- Every option of these commands:
+  - [`elm license issue`](../reference/elm-cli.md#elm-license-issue)
+  - [`elm server reload`](../reference/elm-cli.md#elm-server-reload)
+  - [`elm server status`](../reference/elm-cli.md#elm-server-status)
 - [Limit borrowing](limit-borrowing.md): the borrow limits of the server license and of the server.

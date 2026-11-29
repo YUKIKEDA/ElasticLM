@@ -103,7 +103,10 @@ The local administration API, which the `elm server` commands use, has no port a
 Notes:
 
 - `publicUrls`: a client's proof names the URL that the client sent it to, and the server accepts only a proof that names one of these URLs. When clients reach the server under a name other than the machine's host name, such as a DNS alias, put that URL here. When left out: for a `listen` host of `0.0.0.0` or `[::]`, `https://<host name>:<port>/` and `https://localhost:<port>/`; otherwise the `listen` URL.
-- `license`: the folder of the executable, such as one under `Program Files` or `/usr/local/bin`, is often not writable. Set `license` to a file kept apart from the executable, such as `server.elmlic` in the data folder. The commands that write the server license file, [`elm server activate`](elm-cli.md#elm-server-activate), [`elm server refresh`](elm-cli.md#elm-server-refresh), and [`elm server import`](elm-cli.md#elm-server-import), require its path in `--license` and do not read the server's settings: give them the same path as `license`.
+- `license`: the folder of the executable, such as one under `Program Files` or `/usr/local/bin`, is often not writable. Set `license` to a file kept apart from the executable, such as `server.elmlic` in the data folder. The commands that write the server license file, listed below, require its path in `--license` and do not read the server's settings: give them the same path as `license`.
+  - [`elm server activate`](elm-cli.md#elm-server-activate)
+  - [`elm server refresh`](elm-cli.md#elm-server-refresh)
+  - [`elm server import`](elm-cli.md#elm-server-import)
 - `dataDirectory`: an app of the same product that keeps its installation key for the whole machine uses the same default folder on that machine. Give the server a folder of its own.
 
 ### Data folder
