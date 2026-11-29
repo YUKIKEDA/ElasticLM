@@ -25,8 +25,8 @@ flowchart LR
     Product -- "has several" --> Policy["Policy: the rules"]
     License["License: what a customer bought"] -- "follows one" --> Policy
     License -- "grants some" --> Feature
-    Key["License key: the service keeps only its SHA-256"] -- "names one" --> License
-    Activation["Activation: one device, by its key thumbprint"] -- "holds one" --> License
+    Key["License key: the service keeps only its SHA-256 hash"] -- "names one" --> License
+    Activation["Activation: one device, by its installation key's thumbprint"] -- "holds one" --> License
 ```
 
 - A **product** is something the vendor sells. Its `code` (lowercase letters, digits, and `-`) is what the app names when it activates, and what the license token carries.
@@ -153,7 +153,7 @@ sequenceDiagram
     Note over A: The timer fires at the file's expiry minus its refresh window,<br/>or the app calls RefreshAsync
     A->>S: POST /v1/activations/{id}/refresh {seq}<br/>ELM-Proof
     Note over S: The proof's key is the activation's key.<br/>Check the license's state and seq.
-    S-->>A: 200 {"activationId", "license"}, seq one higher
+    S-->>A: 200 {"activationId", "license"}, seq + 1
     A->>A: Verify and keep the file, give its iat to the clock guard
 ```
 
@@ -240,6 +240,18 @@ Rewriting the OS machine ID gives the device new fingerprints and so a new trial
 ## Clone detection with the sequence number
 
 Copying a virtual machine copies its installation key, its machine ID, and its `activation.json`, so both copies hold the same activation. Instead of the machine ID, the service watches the sequence number (`seq`), in the same way as refresh token rotation in OAuth (RFC 9700). Every new file carries `seq` one higher, the service remembers the last value and the request that got it, and every refresh, deactivation, and reactivation sends the last `seq` the device received. Only one copy can move forward: when copy A refreshes from 5 to 6, copy B still holds 5, and B's next request shows that another copy moved ahead.
+
+```mermaid
+sequenceDiagram
+    participant CA as Copy A
+    participant S as elm-service
+    participant CB as Copy B
+    Note over CA,CB: Both copies hold the same activation, seq 5
+    CA->>S: POST /v1/activations/{id}/refresh {seq: 5}
+    S-->>CA: 200 new file, seq 6
+    CB->>S: POST /v1/activations/{id}/refresh {seq: 5}<br/>retry does not name A's request
+    Note over S: seq is behind the last issued: clone detected
+```
 
 For each refresh, deactivation, or reactivation, the service compares the `seq` it receives with the last one it issued. Each request carries an ID of its own, its `jti`, and the request's `retry` list names the `jti` of earlier requests whose answer did not arrive (explained below). For a refresh or a reactivation:
 

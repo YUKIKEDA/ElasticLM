@@ -80,13 +80,13 @@ sequenceDiagram
     participant A as App (LicenseClient)
     participant S as elm-server or elm-service
     Note over A,S: On premises, the client first checks the server (see The server license, below)
-    A->>S: POST /v1/leases {feature, count}<br/>proof with jwk
+    A->>S: POST /v1/leases {feature, version, count}<br/>proof with jwk
     Note over S: Count the seats under a lock
     S-->>A: 201 lease token (seq, exp)
     Note over A: Check the lease. State Held
     loop every third of the lease time
         A->>S: POST /v1/leases/{id}/renew {seq}<br/>proof
-        S-->>A: 200 new lease token (seq one higher)
+        S-->>A: 200 new lease token (seq + 1)
     end
     A->>S: DELETE /v1/leases/{id}<br/>proof
     S-->>A: 204
@@ -121,20 +121,21 @@ A normal lease is `Released` after the call even if the server could not be reac
 
 An acquire or a borrow can reach the server while its answer does not reach the app: the network fails on the way back, no whole answer comes within 30 seconds, the app cancels the call, the answer is a success that the client does not take (larger than 256 KiB, a token that does not check, or the answer to another request), or, for a borrow, the client cannot save it. An error answer sends nothing: the server issued no lease for it. The server may then have issued a lease that nobody holds, and it would take the seats until it expires; a borrow would take them for its whole period. No later request names that lease, and the client does not know its ID.
 
-So, before the call returns its error, the client sends `DELETE /v1/leases/requests/{jti}`, naming the proof ID (`jti`) of the request whose answer it did not take. The server removes the lease it issued for that request, only when the lease is bound to the same installation key and has not been renewed since. A lease the answer carried for another request is left alone.
+So, before the call returns its error, the client sends `DELETE /v1/leases/requests/{jti}`, naming the proof ID (`jti`) of the request whose answer it did not take. The server removes the lease it issued for that request, only when the lease is bound to the same installation key and has not been renewed since. A lease the answer carried for another request is left alone. A borrow released this way counts as an early return, under the same limits as [Early return](#early-return); when it is refused, the borrow keeps its seats until it expires. A stopped lease is refused with `ELM_CLONE_DETECTED`, as any return of it is.
+
+The figure shows an acquire whose answer is lost; a borrow goes the same way:
 
 ```mermaid
 sequenceDiagram
     participant A as App (LicenseClient)
     participant S as elm-server or elm-service
     A->>S: POST /v1/leases, proof with jti J
-    S--xA: 201 lease token, which the app does not take
+    S--xA: 201 lease token, lost on the way or not taken
     A->>S: DELETE /v1/leases/requests/J<br/>proof with jwk
     Note over S: Remove the lease issued for J, if it is bound<br/>to the same key and not renewed since
     S-->>A: 204
     Note over A: The call returns the error of the acquire
 ```
- A borrow released this way counts as an early return, under the same limits as [Early return](#early-return); when it is refused, the borrow keeps its seats until it expires. A stopped lease is refused with `ELM_CLONE_DETECTED`, as any return of it is.
 
 Either way, the call returns the error of the acquire or the borrow, and the release raises no `LeaseStateChanged` event. The release has its own limit of 30 seconds, so an acquire to a server that takes the connection and does not answer can take about 60 seconds. An acquire or a borrow that never left the device sends no release, because the server never saw it. Such a call is one whose connection was refused, which returns at once, or one that the 30-second limit or the app's cancellation ended before any byte of the request was written, such as while the connection was still being made. An acquire that the limit ended this way returns after about 30 seconds.
 
@@ -173,9 +174,13 @@ sequenceDiagram
     A->>S: GET /v1/server/license
     S-->>A: 200 {"license", "key"}
     Note over A: Verify the server license from the root key, kind: server.<br/>The key's thumbprint equals cnf.jkt.<br/>The pin: ExpectedServerLicenseId, or the first license seen here
-    A->>S: POST /v1/leases
-    S-->>A: 201 lease token signed by the server's installation key,<br/>ELM-Server-License header
-    Note over A: Verify the lease with the cnf.jkt key,<br/>inside the limits of the server license
+    alt the thumbprint or the pin differs
+        Note over A: ELM_SERVER_PIN_MISMATCH, no lease from this server
+    else every check passes
+        A->>S: POST /v1/leases
+        S-->>A: 201 lease token signed by the server's installation key,<br/>ELM-Server-License: the token ID of the server license
+        Note over A: Verify the lease with the cnf.jkt key,<br/>inside the limits of the server license
+    end
 ```
 
 A trial or standard license cannot run a fake server, because step 2 requires `kind: server`. A real server license copied to another machine is no use either: leases must be signed by the key `cnf.jkt` names, which stays on the licensed server. An administrator who copies that key with the license runs a copied server, which is found only at the next renewal of the server license from `elm-service`, and never when the license was issued by hand ([What can go wrong](#what-can-go-wrong-and-what-to-do)). When the server renews its license, its answers carry the new token ID in the `ELM-Server-License` header, and the client repeats steps 1 to 3.
@@ -200,10 +205,10 @@ How the files of the usage log are signed and chained:
 ```mermaid
 flowchart LR
     subgraph F1["A daily file"]
-        L1["Lines"] --> A1["auth line: signs the lines since the auth line before it"]
+        L1["Lines"] --> A1["Signature line (auth): signs the lines<br/>since the signature line before it"]
     end
     subgraph F2["The next daily file"]
-        C2["chain.start: names the previous file<br/>and the hash of its last auth line"] --> L2["Lines"] --> A2["auth line"]
+        C2["First line (chain.start): names the previous file<br/>and the hash of its last signature line"] --> L2["Lines"] --> A2["Signature line (auth)"]
     end
     A1 --> C2
 ```
@@ -215,7 +220,7 @@ A server license from `elm-service` is activated and renewed like the license of
 ```mermaid
 sequenceDiagram
     participant Ad as Customer's administrator
-    participant E as elm server
+    participant E as elm (elm server commands)
     participant Srv as elm-server
     participant Svc as elm-service
     Ad->>E: elm server activate, with the license key
@@ -225,7 +230,7 @@ sequenceDiagram
     Ad->>Srv: Start the server
     Note over Srv,Svc: With service.url set, once the file is inside its refresh window
     Srv->>Svc: POST /v1/activations/{id}/refresh {seq}
-    Svc-->>Srv: 200 new server license (seq one higher)
+    Svc-->>Srv: 200 new server license (seq + 1)
     Srv->>Srv: Write the file and read it while running
     Note over Ad,Svc: Without service.url: elm server refresh-request,<br/>the request file is handed in to elm-service, then elm server import
 ```
@@ -278,7 +283,7 @@ A borrow from `elm-server`, with an early return:
 sequenceDiagram
     participant A as App (LicenseClient)
     participant S as elm-server
-    A->>S: POST /v1/leases {feature, count, borrow, fingerprints}<br/>proof with jwk
+    A->>S: POST /v1/leases {feature, version, count, borrow, fingerprints}<br/>proof with jwk
     S->>S: Write the borrow to the borrow record
     S-->>A: 201 lease token with brw: true
     A->>A: Save it beside the installation key
@@ -288,8 +293,10 @@ sequenceDiagram
         alt within the limits, and the server license has not changed in a way that matters
             S->>S: Write the return to the borrow record
             S-->>A: 204
+            A->>A: Delete the saved borrow. State Released
         else otherwise
             S-->>A: 409 ELM_RETURN_NOT_ALLOWED
+            Note over A: The borrow stays saved and valid until its exp
         end
     end
 ```

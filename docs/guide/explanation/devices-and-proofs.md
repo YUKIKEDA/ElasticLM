@@ -21,9 +21,9 @@ flowchart LR
         IK["Installation key<br/>(the private key never leaves the device)"]
         MID["Operating system's machine ID"]
     end
-    IK -- "thumbprint" --> CNF["License token: cnf.jkt"]
-    IK -- "thumbprint" --> ACT["Activation: a license and a key thumbprint"]
-    IK -- "signs" --> P["Proof on every request that changes state"]
+    IK -- "thumbprint" --> CNF["In the license token: cnf.jkt"]
+    IK -- "thumbprint" --> ACT["Kept by elm-service: the activation,<br/>a license and a key thumbprint"]
+    IK -- "signs" --> P["Sent with each request that changes state: the proof"]
     MID -- "derived per product" --> FP["Machine fingerprints, a hint:<br/>the token's fp, trials, early borrow returns"]
 ```
 
@@ -88,7 +88,7 @@ A proof is a compact JWS with the type `elm-proof+jws`, signed with ES256 by the
 | `iat` | When the proof was made | Nothing; it is not used for freshness |
 | `jwk` | The public key, in requests for which the server may not know the key | Nothing; it lets the server learn the key |
 
-A request for which the server may not know the key carries the public key in `jwk`: an activation, a trial, every lease acquire, a reclaim, and the early return of a borrow. (A borrow can outlive a restart of `elm-server`, after which the server no longer has the key of the acquire.) The server checks that the key's thumbprint equals `kid` and that the point is on the P-256 curve before it uses the key. Refreshes, deactivations, lease renewals, and returns of normal leases do not carry `jwk`: the server uses the key the activation or lease remembers.
+A request for which the server may not know the key carries the public key in `jwk`: an activation, a trial, every lease acquire, a reclaim, the early return of a borrow, and the release of a lease issued for a request whose answer was lost ([When an answer is lost](floating-licenses.md#when-an-answer-is-lost)). (A borrow can outlive a restart of `elm-server`, after which the server no longer has the key of the acquire.) The server checks that the key's thumbprint equals `kid` and that the point is on the P-256 curve before it uses the key. Refreshes, deactivations, lease renewals, and returns of normal leases do not carry `jwk`: the server uses the key the activation or lease remembers.
 
 `bdy` is the part DPoP lacks. Without it, an attacker in the middle could keep the proof and change the body. This is also why the activation ID goes in the path and the sequence number goes in the body of a refresh: the query string is not part of `htu`, so a value there would not be protected.
 

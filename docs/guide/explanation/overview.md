@@ -76,7 +76,6 @@ flowchart LR
         TS["Trust store: the vendor's root public keys"]
     end
     Root -- "signs" --> Cert
-    Cert -. "certifies" .-> SK
     SK -- "signs" --> Tok
     TS -- "checks the root key's signature" --> Cert
     Cert -- "gives the key that checks" --> Tok
@@ -103,10 +102,10 @@ flowchart LR
         Billing["Sales and billing system"]
     end
     subgraph Customer["Customer"]
-        File["License file (.elmlic)"]
+        File["License file (.elmlic) issued by hand"]
         Srv["elm-server"]
-        App1[".NET app with ElasticLM.Licensing and ElasticLM.Client,<br/>and a trust store of the root public keys"]
-        App2["C/C++ app with libelasticlm,<br/>and a trust store of the root public keys"]
+        App1[".NET app: ElasticLM.Licensing,<br/>ElasticLM.Client, trust store"]
+        App2["C/C++ app: libelasticlm, trust store"]
         CLI2["elm"]
     end
     Root -. "key certificates" .-> CLI1
@@ -128,7 +127,7 @@ flowchart LR
 Read the figure like this:
 
 - The vendor uses `elm` with the root key to create a signing key and its key certificate, and gives both to `elm-service`.
-- Without a service, the vendor issues a license file with `elm license issue` and hands it to the customer. The app checks it offline against the root public keys in its trust store, with `ElasticLM.Licensing` or `libelasticlm`.
+- Without a service, the vendor issues a license file with `elm license issue` and hands it to the customer. The app checks it offline against the root public keys in its trust store, with `ElasticLM.Licensing` or `libelasticlm`. A license file from `elm-service` is checked the same way.
 - `elm-service` keeps products, features, policies, licenses, activations, and leases in SQLite or PostgreSQL. Vendor administrators log in through the vendor's identity provider; the vendor's systems use API keys.
 - Apps talk to `elm-service` to activate a license key, refresh their token, start a trial, or borrow a seat from the cloud.
 - An `elm-server` at the customer is activated by `elm-service` like any other device. It then lends seats to the apps on the customer's network, and the customer's administrator manages it with `elm` from the same machine.

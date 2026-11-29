@@ -144,9 +144,9 @@ sequenceDiagram
     V->>V: elm key signing create, then elm key certify with the root key
     V->>S: New signing key file and certificate files, then a restart
     Note over S: Signs with the new key from the restart on
-    D->>S: Refresh
+    Note over D: Before its next refresh, the device's file signed by the old key<br/>keeps verifying, as long as the old key ID is not revoked
+    D->>S: POST /v1/activations/{id}/refresh
     S-->>D: License file signed by the new key, with its certificate
-    Note over D: Until then, its file signed by the old key keeps verifying,<br/>as long as the old key ID is not revoked
 ```
 
 1. Create a new signing key and certify it with the root key.
@@ -162,9 +162,10 @@ A root key change does need an app update, and the order matters:
 
 ```mermaid
 flowchart LR
-    A["1 Ship an app version whose trust store<br/>holds the old and the new root public key"] --> B["2 Wait until the apps in use<br/>carry the new root"]
+    N["New root key"] --> A["1 Ship an app version whose trust store<br/>holds the old and the new root public key"]
+    A --> B["2 Wait until the apps in use<br/>carry the new root"]
     B --> C["3 Certify signing keys<br/>with the new root"]
-    X["Certifying with the new root first"] --> E["Apps that do not know it<br/>refuse the new licenses: ELM_UNTRUSTED_KEY"]
+    N -. "used to certify first, skipping 1 and 2" .-> E["Apps that do not know it<br/>refuse the new licenses: ELM_UNTRUSTED_KEY"]
 ```
 
 1. Ship an app version whose trust store holds both the old and the new root public key.
