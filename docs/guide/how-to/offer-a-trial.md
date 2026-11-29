@@ -21,14 +21,19 @@ That tutorial sets all of this up, and starts a trial on your machine.
 
 ## Before you start
 
-Type the commands in the folder of the tutorial, with its `tools` folder on your `PATH`. The steps run the tutorial's app in the folder `app`, with the root public key `root.pub.pem`.
+Open a terminal in the folder of the tutorial, and add its `tools` folder to your `PATH` there, as in the tutorial:
+
+- In PowerShell on Windows, type `$env:PATH = "$PWD/tools;$env:PATH"`.
+- In Bash or zsh, type `export PATH="$PWD/tools:$PATH"`.
+
+Type the commands of this page in that terminal. The steps run the tutorial's app in the folder `app`, with the root public key `root.pub.pem`.
 
 Check two things first:
 
 - If the service is stopped, start it again in a second terminal, as in [Start the service](../tutorials/activate-an-app-online.md#start-the-service).
 - If `ELM_API_KEY` is not set, for example because you closed the terminal:
   1. Make a new API key with `elm-service setup --config service.json`.
-  2. Read it into `ELM_API_KEY` as in [Set up the service](../tutorials/activate-an-app-online.md#set-up-the-service).
+  2. Read it into `ELM_API_KEY` as in [The first API key](../tutorials/activate-an-app-online.md#the-first-api-key).
 
   `elm-service setup` makes a new key each time it runs, also while the service runs. The keys it made before stay valid.
 
@@ -157,7 +162,7 @@ When the product has given that many trials in the last 24 hours, the service re
 The product has reached its limit of 5000 trials in 24 hours.
 ```
 
-The answer's `Retry-After` header gives the seconds, at most 24 hours, until one place frees. When the place frees depends on the limit:
+The answer's `Retry-After` header gives the seconds until one place frees, from 1 second to 24 hours. When the place frees depends on the limit:
 
 - Normally, a place frees when the oldest of the counted trials is 24 hours old.
 - After you lowered the limit below the count, a place frees only when enough of the counted trials are 24 hours old that the count falls below the new limit.
@@ -235,7 +240,9 @@ The service keeps a record of each trial with the fingerprints of the machine th
 
 What the record does not stop:
 
-- An administrator who changes every machine ID that the fingerprints come from (on Windows both) can start another trial that works.
+- An administrator who changes every machine ID that the fingerprints come from can start another trial that works.
+  - On Windows, that means both IDs: `MachineGuid` and the SMBIOS system UUID.
+  - [Machine fingerprints](../reference/device-protocol.md#machine-fingerprints) lists the IDs of each system.
 - Made-up fingerprints sent with a new key do get a trial. But its license file names those fingerprints and fails on the machine ([the security model](../explanation/security-model.md#on-the-licensees-machine)).
 
 This machine had a trial in the tutorial.

@@ -78,7 +78,9 @@ dotnet publish app -c Release -p:TreatWarningsAsErrors=true -p:WarningsNotAsErro
 1. 自分のシステム用の NativeAOT のコンパイラーのパッケージをダウンロードする。
 2. アプリと、アプリが使う .NET の部分をネイティブコードにコンパイルする。
 
-速いネットワークでは、約 15 秒かかった。最後に `app -> …/publish/` のような行を表示する。
+かかる時間は、ネットワークとマシンによって変わる。2 回目からの発行は、最初にダウンロードしたパッケージを使う。
+
+発行は、最後に `app -> …/publish/` のような行を表示する。
 
 ### 別のプロセッサー向けに発行する
 

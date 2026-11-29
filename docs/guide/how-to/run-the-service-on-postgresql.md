@@ -23,6 +23,8 @@ To try it, the guide starts PostgreSQL in a container on a Linux host with Docke
 ## Before you start
 
 - Type the commands in the folder of the tutorial, with its `tools` folder on your `PATH`.
+- If you followed the tutorial on Windows or macOS, `tools` needs the tutorial's Linux archives (`-linux-x64.tar.gz` or `-linux-arm64.tar.gz`) there. Download them from the same release, check them, and extract them into `tools` on the Linux host, as the tutorial does for its archives.
+- In a virtual machine or WSL, copy the tutorial folder there with its keys and files, and set `ELM_SIGNING_PASSPHRASE` in its terminal as in [Start the service](../tutorials/activate-an-app-online.md#start-the-service).
 - The service runs in a second terminal, as in [Start the service](../tutorials/activate-an-app-online.md#start-the-service), with `ELM_SIGNING_PASSPHRASE` set there.
 - `elm-service` works with PostgreSQL 15 to 18.
 
@@ -127,10 +129,10 @@ For a server you reach over a network, set these, as in the example below:
 Host=db.example.com;Port=5432;Database=elm;Username=elm;Password=example-password;SSL Mode=VerifyFull;Root Certificate=/etc/elm-service/db-ca.pem
 ```
 
-For such a server, `setup` and the service stop with exit code 2 in these cases:
+`setup` and the service stop with exit code 2 in these cases:
 
-- `SSL Mode` is not `VerifyFull`, `VerifyCA`, or `Disable`.
-- `Root Certificate` names a file that does not exist.
+- For a server on another machine, `SSL Mode` is not `VerifyFull`, `VerifyCA`, or `Disable`.
+- For any server, the loopback address included, `Root Certificate`, `SSL Certificate`, or `SSL Key` names a file that does not exist.
 
 [PostgreSQL over a network](../reference/service-configuration.md#postgresql-over-a-network) says what each mode checks, and where Npgsql looks for the CA without `Root Certificate`.
 
@@ -145,7 +147,7 @@ elm-service setup --config service.json
 
 `setup` creates the tables in `elm` and prints a new API key on its first line.
 
-2. Read the key into `ELM_API_KEY` as in [Set up the service](../tutorials/activate-an-app-online.md#set-up-the-service). The tutorial's key lives in the SQLite database and does not work here.
+2. Read the key into `ELM_API_KEY` as in [The first API key](../tutorials/activate-an-app-online.md#the-first-api-key). The tutorial's key lives in the SQLite database and does not work here.
 3. Press Ctrl+C in the second terminal, and start the service there again. `ELM_SIGNING_PASSPHRASE` is still set in that terminal:
 
 <!-- steps:background ready=http://127.0.0.1:8080/health -->

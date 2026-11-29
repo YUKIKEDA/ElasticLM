@@ -26,7 +26,7 @@ PostgreSQL のデータベースは、このコマンドではなく、PostgreSQ
 - サービスが止まっていたら、[サービスを起動する](../tutorials/activate-an-app-online.md#サービスを起動する)のとおりに、2 つ目のターミナルでもう一度起動する。
 - ターミナルを閉じたなどの理由で `ELM_API_KEY` が設定されていなければ、次のようにする。
   1. `elm-service setup --config service.json` で新しい API キーを作る。
-  2. [サービスを準備する](../tutorials/activate-an-app-online.md#サービスを準備する)のとおりに、それを `ELM_API_KEY` に読み込む。
+  2. [最初の API キー](../tutorials/activate-an-app-online.md#最初の-api-キー)のとおりに、それを `ELM_API_KEY` に読み込む。
 
   `elm-service setup` は、サービスが動いているときも含め、実行するたびに新しいキーを作る。前に作ったキーも有効なままだ。
 
@@ -64,7 +64,7 @@ elm-service backup --config service.json --out backup.db
 `elm-service backup` は 1 行を表示する。
 
 ```text
-backup: backup.db, schema version 10
+backup: backup.db, schema version 13
 ```
 
 - サービスがデータベースに書き込んでいるあいだでも、コピーはある時点のデータベース全体になる。サービスはコピーが終わるのを待たない。
@@ -85,7 +85,14 @@ backup: backup.db, schema version 10
 | 表示されるもの | 原因 |
 | --- | --- |
 | 終了コード 1 と `The backup file 'backup.db' exists.` | その名前のファイルがすでにある。 |
-| 終了コード 1 と、`The backup file '<path>' cannot be written:` で始まる行。この行には、作れなかった一時ファイル `<path>.<random hex>.tmp` の名前が出る | フォルダーが存在しない。 |
+| 終了コード 1 と、`The backup file '<path>' cannot be written:` で始まる行 | フォルダーが存在しないか、そこにファイルを書き込めない。 |
+| 終了コード 1 と `The database file '<path>' does not exist.` | `database.connection` が、存在しないファイルを指している。 |
+| 終了コード 1 と `The database is not an elm-service database: the connection string names no database file.` | `database.connection` がファイルを指していないか、メモリー上のデータベースを指している。 |
+| 終了コード 1 と、`is not an elm-service database: it has no schema_migrations table.` で終わる行 | ファイルが `elm-service` のデータベースではない。空のファイルや、ほかのプログラムの SQLite データベースなど。 |
+| 終了コード 1 と、`is not an elm-service database: no migration was applied to it.` で終わる行 | このファイルでサービスを最初に起動したとき、最初のマイグレーションが失敗している。ファイルには、バックアップするものが何もない。 |
+| 終了コード 1 と、`The database cannot be used:` で始まる行 | データベースではないなどの理由で、SQLite がファイルを開けないか読めない。行の残りに SQLite の挙げた理由が出る。 |
+
+書き込めなかったときの行には、`backup` が作れなかった一時ファイル `<path>.<random hex>.tmp` の名前が出る。この一時ファイルは、バックアップと同じフォルダーに作る。
 
 ### バックアップを安全に置く
 
@@ -218,15 +225,31 @@ flowchart TD
     H --> I["保存した監査ログにある、バックアップより後の操作をもう一度する"]
 ```
 
+この手順は、置き換えるデータベースでサービスが動いている状態から始める。このガイドでは、それは `service.db` だ。[バックアップでサービスを起動して確かめる](#バックアップでサービスを起動して確かめる)の最後にあるとおり、先に `database.connection` を `Data Source=service.db` に戻し、サービスを再起動しておく。
+
 バックアップをデータベースの代わりに置くには、次のようにする。
 
 1. 置き換えるデータベースでサービスがまだ動いているうちに、[`GET /v1/admin/audit`](../reference/administration-api.md#get-v1adminaudit) でその監査ログを保存する。バックアップにないことの記録は、これしかない。
+   - レスポンスの 1 ページには、最大 200 行が入る。最初のページを保存する。
+
+     ```shell
+     elm admin request GET "/v1/admin/audit?limit=200" --url http://127.0.0.1:8080 > audit-1.json
+     ```
+
+   - レスポンスに `next` があれば、その数を `after` に入れて次のページを取り、新しいファイルに保存する。`next` のないレスポンスが返るまで繰り返す。
+
+     ```shell
+     elm admin request GET "/v1/admin/audit?limit=200&after=<next>" --url http://127.0.0.1:8080 > audit-2.json
+     ```
+
 2. Ctrl+C でサービスを止める。
 3. `service.db` を、隣に `service.db-wal` と `service.db-shm` があればそれらと一緒に、別の場所へ移す。
    - PowerShell では `New-Item -ItemType Directory replaced | Out-Null` と打ってから `Move-Item service.db* replaced` と打つ。
    - Bash か zsh では `mkdir replaced` と打ってから `mv service.db* replaced/` と打つ。
 
    Ctrl+C で止めたサービスはふつう `-wal` ファイルを残さない。しかし、強制終了したりクラッシュしたりしたサービスは残す。古い `-wal` が残っていると、SQLite はそれを復元したファイルの一部として読み、ファイルを壊してしまう。
+
+   フォルダーには、`replaced-2` のように、復元のたびに新しい名前を付ける。`New-Item` も `mkdir` も、フォルダーがすでにあると失敗する。
 4. バックアップを `service.db` にコピーする。`backup.db` はそのまま残しておく。
    - PowerShell では `Copy-Item backup.db service.db`
    - Bash か zsh では `cp backup.db service.db`
@@ -254,11 +277,16 @@ flowchart TD
 | バックアップの後に起きたこと | 復元したあと | 対処 |
 | --- | --- | --- |
 | ライセンスや API キーを作った。 | なくなる。そうしたライセンスのライセンスキーを持つ顧客は `ELM_LICENSE_NOT_FOUND` を受け取る。 | ライセンスを作り直し、その新しいライセンスキーを顧客に渡す。 |
-| デバイスがライセンスファイルを更新した。 | デバイスは、復元したデータベースが知らないシーケンス番号を送る。サービスはこれを、コピーされたインストールとして扱う。ポリシーの `cloneStrategy` が既定の `deny` なら、サービスはそのデバイスのそれ以降のトークンの更新をすべて `ELM_CLONE_DETECTED` で拒否し、デバイスのトークンの更新は止まる。 | 管理者が[管理者としてアクティベーションを解除する](deactivate-a-device.md#管理者としてアクティベーションを解除する)のとおりにそのアクティベーションを解除し、デバイスはもう一度アクティベーションする。[アクティベーション](../explanation/activation.md#シーケンス番号によるクローン検出)を読む。 |
+| デバイスがトークンの更新をした。 | `cloneStrategy` が既定のままなら、サービスはそのデバイスのそれ以降のトークンの更新を `ELM_CLONE_DETECTED` で拒否する（注 1）。 | 管理者が[管理者としてアクティベーションを解除する](deactivate-a-device.md#管理者としてアクティベーションを解除する)のとおりにそのアクティベーションを解除し、デバイスはもう一度アクティベーションする。[アクティベーション](../explanation/activation.md#シーケンス番号によるクローン検出)を読む。 |
 | アクティベーションをした。 | なくなる。そのデバイスのトークンの更新は `ELM_ACTIVATION_NOT_FOUND` で失敗する。 | デバイスはもう一度アクティベーションしなければならない。 |
 | ライセンスを失効させたか一時停止した。API キーを失効させた。管理者を無効にした。 | また有効になる。止めたキーは、また使える。 | 手順 7 のとおりにもう一度止める。 |
 | 監査ログに記録が書かれた。 | なくなる。監査ログはバックアップの時点で終わる。復元した行は欠けていないので、監査ログの確認は通る。 | — |
-| クラウドのリースを貸し出した。 | なくなる。アプリが次にリースを更新すると `ELM_UNKNOWN_LEASE` が返り、リースは失われる。`usageLog.directory` を設定していれば、利用ログにはそれらのリースが残っている。 | — |
+| クラウドのリースを割り当てた。 | なくなる。アプリが次にリースを更新すると `ELM_UNKNOWN_LEASE` が返り、リースは失われる（注 2）。 | — |
+
+注:
+
+1. デバイスは、復元したデータベースが知らないシーケンス番号を送る。サービスはこれを、コピーされたインストールとして扱う。ポリシーの `cloneStrategy` が既定の `deny` なら、サービスはそのデバイスのそれ以降のトークンの更新をすべて拒否し、デバイスのトークンの更新は止まる。
+2. `usageLog.directory` を設定していれば、利用ログにはそれらのリースが残っている。
 
 ## 関連するページ
 

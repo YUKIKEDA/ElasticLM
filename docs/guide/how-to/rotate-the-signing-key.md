@@ -53,7 +53,7 @@ Check two things first:
 - If the service is stopped, start it again in a second terminal, as in [Start the service](../tutorials/activate-an-app-online.md#start-the-service).
 - If `ELM_API_KEY` is not set, for example because you closed the terminal:
   1. Make a new API key with `elm-service setup --config service.json`.
-  2. Read it into `ELM_API_KEY` as in [Set up the service](../tutorials/activate-an-app-online.md#set-up-the-service).
+  2. Read it into `ELM_API_KEY` as in [The first API key](../tutorials/activate-an-app-online.md#the-first-api-key).
 
   `elm-service setup` makes a new key each time it runs, also while the service runs. The keys it made before stay valid.
 
@@ -340,12 +340,12 @@ Create the new signing key on the machine that runs the service.
 - Use new file names, so that the files of the current key stay as they are until the service has restarted.
 - Give it a new passphrase, which differs from the root key's and from that of any key that may have leaked. The tutorial used one passphrase for every key only to keep the trial short.
 
-1. Remove `ELM_KEY_PASSPHRASE` from the terminal, so that `elm` asks for the new passphrase instead of taking the one in the variable.
+1. Remove `ELM_KEY_PASSPHRASE` from the terminal, so that `elm` asks for the new passphrase instead of taking the one in the variable. The commands below print nothing, also when the variable is not set.
 
    - In PowerShell:
 
      ```powershell
-     Remove-Item Env:ELM_KEY_PASSPHRASE
+     Remove-Item Env:ELM_KEY_PASSPHRASE -ErrorAction SilentlyContinue
      ```
 
    - In Bash or zsh:
@@ -624,7 +624,15 @@ To keep the same key, do this before the old certificate ends:
 2. Add the new file to `signing.certificates`: `["signing-2.cert", "signing-2-renewed.cert"]`. The setting takes 1 to 4 files.
 3. Restart the service before the old certificate ends.
 
-A certificate whose start, set with `--not-before`, is still in the future can stand in `signing.certificates` ahead of time. But the service counts it only when it starts after that time. So restart the service again after the new certificate's start, and before the old one ends.
+A certificate whose start, set with `--not-before`, is still in the future can stand in `signing.certificates` ahead of time. Once its start has passed, the service signs with it without a restart.
+
+The service reads the expiry it reports when it starts, from the certificates that cover that time:
+
+- `expiresAt` and `expiresSoon` of `GET /v1/admin/signing-key`
+- the end that its log line `service.started` names
+- the warning in its log that the certificate ends soon
+
+So restart the service again after the new certificate's start, so that these follow the new certificate.
 
 ## See also
 

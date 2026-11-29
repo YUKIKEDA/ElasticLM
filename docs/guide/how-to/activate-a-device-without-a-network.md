@@ -43,7 +43,10 @@ sequenceDiagram
 
 ## Before you start
 
-Type the commands in the folder of the tutorial, with its `tools` folder on your `PATH`.
+Type the commands in the folder of the tutorial, with its `tools` folder on your `PATH`. In a new terminal, add it again:
+
+- In PowerShell on Windows, type `$env:PATH = "$PWD/tools;$env:PATH"`.
+- In Bash or zsh, type `export PATH="$PWD/tools:$PATH"`.
 
 The app below also uses these files of the tutorial folder:
 
@@ -56,7 +59,7 @@ If the service or the API key is missing:
 - **The service is stopped:** start it again in a second terminal, as in [Start the service](../tutorials/activate-an-app-online.md#start-the-service).
 - **`ELM_API_KEY` is not set**, for example because you closed the terminal:
   1. Make a new API key with `elm-service setup --config service.json`.
-  2. Read it into `ELM_API_KEY` as in [Set up the service](../tutorials/activate-an-app-online.md#set-up-the-service).
+  2. Read it into `ELM_API_KEY` as in [The first API key](../tutorials/activate-an-app-online.md#the-first-api-key).
 
   `elm-service setup` makes a new key each time it runs, also while the service runs. The keys it made before stay valid.
 
@@ -85,7 +88,7 @@ With the defaults:
 
 - Each license file is valid for 30 days.
 - The app keeps working 7 days after that.
-- So someone must carry a refresh at least every 37 days.
+- So someone must carry each refresh, and at most 37 days may pass between two refreshes.
 
 This policy:
 
@@ -367,9 +370,9 @@ Choose who hands in the file:
 - **The customer**, with `elm` and no credentials.
   - `elm offline process` then sends the file to the public entry of the service.
   - That entry needs no credentials, since the file proves as much as an online request.
-  - `elm offline process` takes this path when `ELM_API_KEY` is not set and `elm admin login` has not signed in.
+  - `elm offline process` takes this path when `ELM_API_KEY` is not set and there is no saved `elm admin login` for this service.
 - **The vendor's administrator**, on the customer's behalf.
-  - With `ELM_API_KEY` set, as here, or after `elm admin login`, `elm offline process` sends the file to the administration API.
+  - With `ELM_API_KEY` set, as here, or with a saved `elm admin login` for this service, `elm offline process` sends the file to the administration API.
   - The administration API writes a row of the audit log for each file.
   - The admin UI's offline page does the same.
 
@@ -487,12 +490,29 @@ ELM_REQUEST_MISMATCH: The answer is not for the request this installation waits 
 | `ELM_REQUEST_MISMATCH` | The answer is not the answer to the request the app waits for. | Import the answer to the latest request, or make a new request. |
 | `ELM_REQUEST_EXPIRED` | `elm offline process` got this from the service. The request is older than its 7 days, or the device's clock is behind. | Make a new request. When the device's clock is behind, your own app's code passes `renew: true` to `CreateActivationRequestAsync` or `CreateRefreshRequestAsync` to make a new request at once. The guide's `offline-app` has no command for this. |
 | `ELM_INVALID_STATE` | The data folder keeps an activation, so the app makes no activation request. | Refresh it instead, or deactivate it first. |
-| `ELM_CLONE_DETECTED` | `elm offline process` got this from the service. The file names a sequence number the activation has moved past, such as an old request handed in after a later one, or a copy of the device's data folder. Under `cloneStrategy` `deny`, the activation is stopped. | Have an administrator deactivate the activation, as in [Deactivate as the administrator](deactivate-a-device.md#deactivate-as-the-administrator). Then activate the device again with a new request. |
+| `ELM_CLONE_DETECTED` | `elm offline process` got this from the service. The file names a sequence number the activation has moved past. | Follow [Activate again after a detected clone](#activate-again-after-a-detected-clone). |
+| `ELM_MALFORMED` with `The request is issued in the future.` | `elm offline process` got this from the service. The time in the request, read from the device's clock, is more than 5 minutes after the service's clock. | Set the device's clock right. Then your own app's code passes `renew: true` to make a new request, as for `ELM_REQUEST_EXPIRED`. |
 | `ELM_ACTIVATION_LIMIT` | The license has as many devices as its policy allows. | Deactivate another device, as in [Deactivate a device](deactivate-a-device.md). |
 
 `elm offline process` prints the service's code on a line that starts with `error:`, and ends with exit code 1.
 
 [Error codes](../reference/error-codes.md) lists every code.
+
+### Activate again after a detected clone
+
+A sequence number the activation has moved past comes from one of these:
+
+- an old request handed in after a later one, as in [After you hand it in](#after-you-hand-it-in)
+- a copy of the device's data folder on another machine
+
+Under `cloneStrategy` `deny`, the service has stopped the activation. The device still keeps it, so its next activation request ends with `ELM_INVALID_STATE`. To activate the device again:
+
+1. Have an administrator deactivate the activation, as in [Deactivate as the administrator](deactivate-a-device.md#deactivate-as-the-administrator).
+2. On the device, drop the kept activation with the command `deactivate-proof`, as in [Deactivate a device without a network](deactivate-a-device.md#deactivate-a-device-without-a-network). It removes the kept license file.
+3. Do not hand in that proof: the service no longer has the activation, and answers `ELM_ACTIVATION_NOT_FOUND`. Forget the proof at once with the command `forget`.
+4. Make a new request, hand it in, and import its answer, as above.
+
+When the cause is a copy of the data folder, also delete the copy on the other machine, so that it is not used again.
 
 ## See also
 

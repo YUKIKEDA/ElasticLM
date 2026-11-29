@@ -40,10 +40,12 @@ sequenceDiagram
 You need:
 
 - The .NET 10 SDK. `dotnet --list-sdks` must list a version that starts with `10.`.
-- The port 8080 free on your machine: the service listens on it. When the port is free, these commands print nothing:
-  - In PowerShell: `Get-NetTCPConnection -LocalPort 8080 -ErrorAction SilentlyContinue`
-  - On Linux and macOS: `lsof -i :8080`
+- The port 8080 free on your machine: the service listens on it. When the port is free:
+  - On Windows, in PowerShell, `Get-NetTCPConnection -LocalPort 8080 -ErrorAction SilentlyContinue` prints nothing.
+  - On Linux, `ss -ltn 'sport = :8080'` prints only its header line.
+  - On macOS, `lsof -i :8080` prints nothing.
 - The [GitHub CLI](https://cli.github.com/), `gh`, to check the files you download. Nothing else in this tutorial uses it.
+  - If `gh` says that you are not signed in to GitHub, run `gh auth login` first.
 - On Windows, PowerShell 7.1 or later. The tutorial uses it to read secret values without showing them. `$PSVersionTable.PSVersion` shows the version.
 
 Create an empty folder for this tutorial. Open a terminal in that folder. Type every command of this page there.
@@ -62,7 +64,24 @@ You download the `elm` tool, `elm-service`, and the `ElasticLM.Licensing` and `E
      - Your app uses `ElasticLM.Client`, which depends on `ElasticLM.Licensing`, so you need both.
      - You do not need the `.snupkg` files of the same names, which hold the packages' debug symbols.
    - `SHA256SUMS`, the list of the files' hashes.
-3. Before you extract or use anything, check the archives and the packages in the tutorial folder as described in [Checking a download](https://github.com/YUKIKEDA/ElasticLM/blob/main/SECURITY.md#checking-a-download) in `SECURITY.md`. That section also says how to run a downloaded program on macOS, and which Linux and macOS versions the programs need.
+3. Before you extract or use anything, check the archives and the packages in the tutorial folder as described in [Checking a download](https://github.com/YUKIKEDA/ElasticLM/blob/main/SECURITY.md#checking-a-download) in `SECURITY.md`. That section also says which Linux and macOS versions the programs need.
+4. On macOS, then remove the quarantine attribute from the two archives, as that section says:
+
+   ```shell
+   xattr -d com.apple.quarantine elm-<version>-<RID>.tar.gz
+   xattr -d com.apple.quarantine elm-service-<version>-<RID>.tar.gz
+   ```
+
+   Why this is needed:
+   - A web browser puts that attribute on each file it downloads.
+   - `tar` gives it to every file it extracts from such an archive.
+   - Gatekeeper does not open a file that carries it and is not notarized.
+
+   `gh release download` and `curl` do not put it. In that case, `xattr` prints a line that ends with this text, and there is nothing to remove:
+
+   ```text
+   No such xattr: com.apple.quarantine
+   ```
 
 ### Put the files in place
 
@@ -480,7 +499,9 @@ elm admin request POST /v1/admin/licenses --body license.json --url http://127.0
 {"id":"01960000-0000-7000-8000-000000000301","productId":"01960000-0000-7000-8000-000000000101","policyId":"01960000-0000-7000-8000-000000000202","name":"First customer","features":[{"code":"pro","ver":null,"seats":null,"expiresAt":null}],"maxActivations":null,"state":"active","createdAt":"2026-01-15T09:30:00Z","expiresAt":null,"suspendedAt":null,"revokedAt":null,"meta":{},"deactivations":0,"key":"ELM-FAKE0-0000K-EY000-00000"}
 ```
 
-The `key` at the end is the license key, `<license-key>` below. The vendor gives it to the customer, who types it into the app. The service shows it only in this answer and keeps only its hash, so copy it now.
+The `key` at the end is the license key, `<license-key>` below. The vendor gives it to the customer, who types it into the app.
+
+The service shows the key only in this answer and keeps only its hash, so copy it now.
 
 ## Create the app
 
@@ -782,8 +803,10 @@ The service refuses before it compares the machine's fingerprints with earlier t
 | `ELM_TRIAL_USED` | The machine already had a trial of the product, from another data folder. | A machine gets one trial; activate with a license key. |
 | `ELM_INVALID_STATE` | The data folder keeps an activation, so the client does not activate again. | Nothing: the app is activated, and `Check` checks it at each start. |
 | `ELM_LICENSE_NOT_FOUND` | The service has no license with this key. | Copy the key again from the license's answer. |
-| `ELM_NETWORK_ERROR` | The service cannot be reached: it is not running, or the URL is wrong. The message starts with `The service cannot be reached:`. | Start the service as in [Start the service](#start-the-service), and pass `http://127.0.0.1:8080`. |
+| `ELM_NETWORK_ERROR` | The service cannot be reached: it is not running, or the URL is wrong. | Start the service as in [Start the service](#start-the-service), and pass `http://127.0.0.1:8080`. |
 | `ELM_TRIAL_NOT_OFFERED` | The product names no trial policy. | Set the product's `trialPolicyId` as in [Create a product and a license](#create-a-product-and-a-license). |
+
+The message of `ELM_NETWORK_ERROR` starts with `The service cannot be reached:`.
 
 A trial also needs at least one fingerprint of the machine. Where none can be read, such as in a Linux container without `/etc/machine-id`, the service refuses the trial with `ELM_FINGERPRINT_UNAVAILABLE`. To start a trial, run the app where a fingerprint of the machine can be read.
 
@@ -793,7 +816,7 @@ A trial also needs at least one fingerprint of the machine. Where none can be re
 | --- | --- |
 | `usage: app <service-url> <root-public-key.pem> <data-folder> [license-key]` | The app got neither three nor four arguments. |
 | A line that starts with `error: A root key is not a P-256 public key in PEM.` | The second argument is not a public key file. |
-| `error: Invalid URI` | The first argument is not a URL. |
+| A line that starts with `error: Invalid URI` | The first argument is not a URL. |
 | `error: The service URL must be an absolute https URL, or http on a loopback address. (Parameter 'options')` | The first argument is an http URL on another host. |
 
 For the `error:` lines, check the order of the arguments, and the URL. [Error codes](../reference/error-codes.md) lists every code.

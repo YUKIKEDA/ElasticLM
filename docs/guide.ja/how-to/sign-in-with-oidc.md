@@ -22,14 +22,17 @@ Docker のある Linux ホストで進める。Windows や macOS では、Linux 
 
 ## 始める前に
 
-コマンドは、チュートリアルのフォルダーで、その `tools` フォルダーを `PATH` に足した状態で打つ。使うのは Docker のある Linux ホストだ。チュートリアルを Windows や macOS で進めたときは、チュートリアルの Linux 用のアーカイブをダウンロードし、そこの `tools` に展開する。
+コマンドは、チュートリアルのフォルダーで、その `tools` フォルダーを `PATH` に足した状態で打つ。使うのは Docker のある Linux ホストだ。
+
+- チュートリアルを Windows や macOS で進めたときは、チュートリアルの Linux 用のアーカイブをダウンロードし、そこの `tools` に展開する。
+- 仮想マシンや WSL で進めるときは、チュートリアルのフォルダーを、その鍵やファイルと一緒にそこへコピーし、[サービスを起動する](../tutorials/activate-an-app-online.md#サービスを起動する)のとおりに、そこのターミナルで `ELM_SIGNING_PASSPHRASE` を設定する。
 
 先に 2 つのことを確かめる。
 
 - サービスが止まっているときは、[サービスを起動する](../tutorials/activate-an-app-online.md#サービスを起動する)のとおりに、2 つ目のターミナルでもう一度起動する。
 - ターミナルを閉じたなどの理由で `ELM_API_KEY` が設定されていないときは、次のようにする。
   1. `elm-service setup --config service.json` で新しい API キーを作る。
-  2. [サービスを準備する](../tutorials/activate-an-app-online.md#サービスを準備する)のとおりに、それを `ELM_API_KEY` に読み込む。
+  2. [最初の API キー](../tutorials/activate-an-app-online.md#最初の-api-キー)のとおりに、それを `ELM_API_KEY` に読み込む。
 
   これは OIDC を有効にする前にする。有効にしたあとは、`setup` は下で指定する新しいオーナーのキーを作るからだ。
 
@@ -191,11 +194,19 @@ docker exec elm-keycloak bash -c 'for i in $(seq 120); do exec 3<>/dev/tcp/127.0
 - Keycloak が起動するあいだ、最後の行は `Connection refused` を毎秒表示する。これは想定どおりだ。
 - 最後の行は、Keycloak がレルムへのリクエストに答えるようになるまで待つ。30 秒ほどかかる。
 
-サービスが IdP の設定を読むのは、サインインで初めて必要になったときだけだ。Keycloak が答えるようになる前のサインインは次のメッセージで失敗し、次のサインインのときにまた読み込みを試す。
+Keycloak が答えるようになる前のサインインは失敗し、次のサインインのときにまた試す。
 
-```text
-The identity provider cannot be reached.
-```
+- 管理画面には、次のメッセージの画面が出る。サービスが IdP の設定を読むのは、サインインで初めて必要になったときだけだ。
+
+  ```text
+  The identity provider cannot be reached.
+  ```
+
+- `elm admin login` は終了コード 3 で終わり、次の文字列で始まる行を表示する。
+
+  ```text
+  error: http://127.0.0.1:8180/realms/elm/.well-known/openid-configuration cannot be reached:
+  ```
 
 ## サービスで OIDC を有効にする
 
@@ -363,11 +374,11 @@ Signed in to http://127.0.0.1:8080/.
 - `elm admin logout` でサインインを終える。
 - サインインを保存する場所は、`elm` のリファレンスの[環境変数](../reference/elm-cli.md#環境変数)にある。
 
-自分で求めたのではないコードは、決して入力しない。コードとアドレスを送ってくる人は、こちらの手で自分をサインインさせようとしている。
+自分で求めたのではないコードは、決して入力しない。コードとアドレスを送ってきた人は、それを入力させて、その人自身をサインインさせようとしている。
 
 ## 管理画面にサインインする
 
-このガイドは、ブラウザーでは試していない。ここでサインインできるブラウザーは、[暗号化しない http と Secure 付きの Cookie](#暗号化しない-http-と-secure-付きの-cookie)で説明している。
+暗号化しない `http` で、ここでサインインできるかどうかはブラウザーによる。理由は[暗号化しない http と Secure 付きの Cookie](#暗号化しない-http-と-secure-付きの-cookie)で説明している。
 
 ブラウザーで `http://127.0.0.1:8080/` を開き、`alice` としてサインインする。
 

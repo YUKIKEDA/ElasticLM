@@ -21,14 +21,19 @@ sidebar_position: 2
 
 ## 始める前に
 
-コマンドは、チュートリアルのフォルダーで、その `tools` フォルダーを `PATH` に足した状態で打つ。手順では、フォルダー `app` にあるチュートリアルのアプリを、ルート公開鍵 `root.pub.pem` を使って動かす。
+チュートリアルのフォルダーでターミナルを開き、チュートリアルと同じように、そこで `tools` フォルダーを `PATH` に足す。
+
+- Windows の PowerShell では、`$env:PATH = "$PWD/tools;$env:PATH"` と打つ。
+- Bash や zsh では、`export PATH="$PWD/tools:$PATH"` と打つ。
+
+このページのコマンドは、そのターミナルで打つ。手順では、フォルダー `app` にあるチュートリアルのアプリを、ルート公開鍵 `root.pub.pem` を使って動かす。
 
 先に 2 つのことを確かめる。
 
 - サービスが止まっていたら、[サービスを起動する](../tutorials/activate-an-app-online.md#サービスを起動する)のとおりに、2 つ目のターミナルでもう一度起動する。
 - ターミナルを閉じたなどの理由で `ELM_API_KEY` が設定されていなければ、次のようにする。
   1. `elm-service setup --config service.json` で新しい API キーを作る。
-  2. [サービスを準備する](../tutorials/activate-an-app-online.md#サービスを準備する)のとおりに、それを `ELM_API_KEY` に読み込む。
+  2. [最初の API キー](../tutorials/activate-an-app-online.md#最初の-api-キー)のとおりに、それを `ELM_API_KEY` に読み込む。
 
   `elm-service setup` は、サービスが動いているときも含め、実行するたびに新しいキーを作る。前に作ったキーも有効なままだ。
 
@@ -125,7 +130,7 @@ elm admin request PATCH /v1/admin/products/<product-id> --body offer-trial.json 
 
 ### 上限を選ぶ
 
-製品が出しているトライアルの数は、監査ログの `trial.create` の行を 24 時間ぶん数えれば分かる。1 行が 1 件のトライアルで、`detail` に `productId` が入る（[ログ](../reference/logs.md#アクション)）。
+製品が出しているトライアルの数は、監査ログの `trial.create` の行を 24 時間ぶん数えればわかる。1 行が 1 件のトライアルで、`detail` に `productId` が入る（[ログ](../reference/logs.md#アクション)）。
 
 上限は、トライアルがいちばん多い 24 時間の数倍にする。
 
@@ -157,7 +162,7 @@ elm admin request PATCH /v1/admin/policies/<month-trial-policy-id> --body daily-
 The product has reached its limit of 5000 trials in 24 hours.
 ```
 
-レスポンスの `Retry-After` ヘッダーは、枠が 1 つ空くまでの秒数で、長くても 24 時間だ。枠が空く時刻は、上限によって変わる。
+レスポンスの `Retry-After` ヘッダーは、枠が 1 つ空くまでの秒数で、1 秒から 24 時間までだ。枠が空く時刻は、上限によって変わる。
 
 - ふつうは、数えたトライアルのうち最も古いものを出してから 24 時間たったときに、枠が 1 つ空く。
 - 上限を、数えたトライアルの数より小さく下げたあとは、24 時間たったトライアルが増えて、数えるトライアルの数が新しい上限を下回ったときにだけ、枠が空く。
@@ -165,7 +170,7 @@ The product has reached its limit of 5000 trials in 24 hours.
 枠が空いたときは、次のようになる。
 
 - 空く枠は 1 つだけだ。
-- そのあいだに断られたアプリは、どれもほぼ同じ時間を受け取る。
+- そのあいだに断られたアプリは、どれもほぼ同じ待ち時間を受け取る。
 - そのため、最初に求め直したアプリがその枠を使う。
 - 誰かが求め続けていれば、枠はすぐに埋まる。
 
@@ -235,7 +240,9 @@ ELM_TRIAL_USED: A fingerprint of this installation already had a trial of the pr
 
 この記録では、次のことは止められない。
 
-- フィンガープリントの元になるマシン ID をすべて変えた（Windows では 2 つとも）管理者は、使えるトライアルをもう一度始められる。
+- フィンガープリントの元になるマシン ID をすべて変えた管理者は、使えるトライアルをもう一度始められる。
+  - Windows では、`MachineGuid` と SMBIOS のシステム UUID の 2 つとも変えることになる。
+  - システムごとのマシン ID は、[マシンフィンガープリント](../reference/device-protocol.md#マシンフィンガープリント)に挙げている。
 - 新しい鍵と偽のフィンガープリントを送れば、トライアルは得られる。ただし、そのライセンスファイルにはそのフィンガープリントが書かれるので、そのマシンでは使えない（[セキュリティモデル](../explanation/security-model.md#ライセンシーのマシン上)）。
 
 このマシンは、チュートリアルでトライアルを使った。

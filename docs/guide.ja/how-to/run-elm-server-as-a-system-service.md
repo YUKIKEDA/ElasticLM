@@ -64,7 +64,9 @@ sidebar_position: 23
 - **サービスの定義に秘密を書かない。**
   - そこには `ELM_` で始まる変数を設定しない。
   - ライセンスキーは、`elm server activate` に聞かれたときに入力する。
-  - 自分の TLS 証明書を使うなら（[自分の TLS 証明書を使う](use-your-own-tls-certificate.md)）、PEM の証明書と鍵のファイル（`tls.certificate` と `tls.key`）で渡し、鍵のファイルはサービスのアカウントだけが読めるようにする。パスワード付きの PKCS#12 ファイルには `ELM_TLS_PASSWORD` が要るので、ここでは PEM のファイルを使う。
+  - 自分の TLS 証明書を使うなら（[自分の TLS 証明書を使う](use-your-own-tls-certificate.md)）、次のようにする。
+    - PEM の証明書と鍵のファイル（`tls.certificate` と `tls.key`）で渡す。パスワード付きの PKCS#12 ファイルには `ELM_TLS_PASSWORD` が要るので、ここでは PEM のファイルを使う。
+    - 鍵のファイルは、サービスのアカウントだけが読めるようにする。
 - **クライアントがポートに届くようにする。** サーバーは、すべての IPv4 アドレスのポート 7070 で待ち受ける。マシンでファイアウォールが動いているなら、そのポートへの TCP の接続を受け入れるようにする。
 
 ### 手順の順序
@@ -115,7 +117,7 @@ flowchart TD
    sudo install -d -o elm-server -g elm-server -m 0700 /var/lib/elm-server
    ```
 
-4. `/` のように、サーバーのユーザーが読めるフォルダーで、そのユーザーとして、ターミナルからサーバーを 1 回起動する。
+4. `/` のように、サーバーのユーザーが読めるフォルダーで、そのユーザーとして、ターミナルからサーバーを一度起動する。
 
    ここから先、`elm-server` と `elm` は root ではなく、サーバーのユーザーで実行する。
 
@@ -133,7 +135,7 @@ flowchart TD
    error: The server license '/var/lib/elm-server/server.elmlic' does not exist.
    ```
 
-5. サーバーをアクティベーションする。`sudo` はあなたの環境変数を引き継がないので、`elm` がライセンスキーを聞いてくる。そこに貼り付ける。
+5. サーバーをアクティベーションする。`sudo` は今のシェルの環境変数を引き継がないので、`elm` がライセンスキーを聞いてくる。そこに貼り付ける。
 
    ```shell
    sudo -u elm-server /opt/elm-server/elm server activate --product acme-cad --data /var/lib/elm-server --trust /etc/elm-server/root.pub.pem --service https://licensing.example.com --license /var/lib/elm-server/server.elmlic
@@ -221,9 +223,10 @@ WantedBy=multi-user.target
 `TimeoutStopSec` より後の行は、サーバーの欠陥を突くなどして、サーバーのプロセスの中でコードを動かした人ができることを狭める（各行の説明は [systemd.exec(5)](https://www.freedesktop.org/software/systemd/man/latest/systemd.exec.html) にある）。効くのは、systemd がこのユニットから起動したプロセスだけだ。`sudo -u elm-server` で起動したものなど、同じユーザーのほかのプロセスには効かない。
 
 - `NoNewPrivileges=yes`、空の `CapabilityBoundingSet=`、`RestrictSUIDSGID=yes`: プロセスは Linux のケーパビリティを 1 つも持たず、set-user-ID のプログラムを実行しても特権を得られず、set-user-ID や set-group-ID のファイルも作れない。
-- `ProtectSystem=strict` と `ReadWritePaths=/var/lib/elm-server`: ファイルシステムは、プロセスからは読み取り専用になる。例外は次の 2 つだけだ。
-  - データフォルダー。データフォルダー、ライセンス、利用ログをほかの場所に移さないかぎり（下で説明する）、サーバーが書くものはすべてここにある。
-  - 自分専用の `/tmp`（次の項目）。
+- `ProtectSystem=strict` と `ReadWritePaths=/var/lib/elm-server`: ファイルシステムは、プロセスからは読み取り専用になる。書き込めるままなのは、次のものだ。
+  - データフォルダー。`ReadWritePaths=` が指定している。データフォルダー、ライセンス、利用ログをほかの場所に移さないかぎり（下で説明する）、サーバーが書くものはすべてここにある。
+  - 自分専用の `/tmp` と `/var/tmp`。`PrivateTmp=` が用意する（次の項目）。
+  - `/dev`、`/proc`、`/sys`。systemd.exec(5) は、これらを `ProtectSystem=strict` の対象から外している。
 - `ProtectHome=yes`、`PrivateTmp=yes`、`PrivateDevices=yes`:
   - ホームフォルダーは見えない。
   - `/tmp` と `/var/tmp` は自分専用のものになる。ほかのプロセスとは共有せず、実行が終わると残らない。
@@ -374,9 +377,9 @@ Overall exposure level for elm-server.service: 1.7 OK
 
    launchd は、ログのファイルをアカウントの権限で開く。root だけが書き込めるフォルダーでは、launchd はファイルを作れず、サーバーが起動しない。そのため、ここでファイルを作っておく。
 
-5. Linux と同じように、アカウントが読めるフォルダーで、`elm-server` と `elm` をアカウントで実行する。サーバーを 1 回起動してから、アクティベーションする。下のコマンドは、次のことをする。
+5. Linux と同じように、アカウントが読めるフォルダーで、`elm-server` と `elm` をアカウントで実行する。サーバーを一度起動してから、アクティベーションする。下のコマンドは、次のことをする。
    - `cd /` で、アカウントが読めるフォルダーに移る。
-   - 2 行目で、サーバーを 1 回起動する。
+   - 2 行目で、サーバーを一度起動する。
    - 3 行目で、アクティベーションする。`elm` がライセンスキーを聞いてくる。
    - 最後の `cd -` で、ダウンロードしたファイルのあるフォルダーに戻る。
 
@@ -493,7 +496,7 @@ Overall exposure level for elm-server.service: 1.7 OK
    New-Service -Name elm-server -BinaryPathName '"C:\Program Files\elm-server\elm-server.exe" --config "C:\Program Files\elm-server\elm-server.json"' -StartupType Automatic
    ```
 
-4. サービスを 1 回起動して、データフォルダーとインストール鍵をサービスに作らせる。
+4. サービスを一度起動して、データフォルダーとインストール鍵をサービスに作らせる。
 
    データフォルダーを自分で作ったり、先にターミナルで `elm-server` を実行したりしない。自分のアカウントが作ったフォルダーは、アクセスルールにそのアカウントが入るので、サービスはそのフォルダーを受け付けない（[elm-server の設定](../reference/server-configuration.md#windows-サービス)）。
 
@@ -647,7 +650,10 @@ flowchart TD
 ファイルを別の場所に動かす回し方は、ここでは使えない。
 
 - サーバーは、どこに動かされても開いているファイルに書き続け、それは起動し直すまで変わらない。
-- 起動し直すと、サーバーは、動いているアプリのリースを再登録するあいだ、新しいリースを断る。この期間（リースの再登録の期間）は、サーバーライセンスのリースの長さ（既定のポリシーでは 10 分）で、前の実行のリースがまだ有効でありうるときはそれより長く、すべてのシートのリースが再登録されれば短くなる（[フローティングライセンス](../explanation/floating-licenses.md)）。
+- 起動し直すと、サーバーは、動いているアプリのリースを再登録するあいだ、新しいリースを断る（[フローティングライセンス](../explanation/floating-licenses.md)）。この期間（リースの再登録の期間）の長さは次のとおりだ。
+  - ふつうは、サーバーライセンスのリースの長さ（既定のポリシーでは 10 分）。
+  - 前の実行のリースがもっとあとまで有効でありうるときは、それより長い。
+  - すべてのシートのリースが再登録されれば、それより短い。
 
 切り詰める形が使えるのは、launchd がログのファイルを追記で開くからだ。切り詰めたあと、サーバーの次の行はファイルの先頭に書かれる。
 

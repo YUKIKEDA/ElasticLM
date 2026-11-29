@@ -18,7 +18,11 @@ Type the commands in the folder of the tutorial, with its `tools` folder on your
 - The root public key `root.pub.pem`.
 - The tutorial's app in `app`, with its data folder `client-data`.
 
-If the server is stopped, start it again in a second terminal, as in [Start the server](../tutorials/use-a-floating-license.md#start-the-server). For a minute after each start, it refuses new leases, and the app waits.
+If the server is stopped, start it again in a second terminal, as in [Start the server](../tutorials/use-a-floating-license.md#start-the-server). After each start, it refuses new leases for a while, and the app waits:
+
+- Normally for a minute, the lease time of the tutorial's server license.
+- Longer, up to the end of a borrowed lease, if an app borrowed one before the start.
+- Shorter, once the apps reclaim leases for every seat.
 
 The examples use the values of the tutorial: the product `acme-cad`, the feature `pro`, and the server at `https://127.0.0.1:7070`. Replace them with your own.
 
@@ -247,7 +251,7 @@ On Windows:
   - **What to do:** start the server again.
   - **If every start stops this way:** an administrator adds the intermediate CA's certificate to the computer's Intermediate Certification Authorities store.
 
-[Intermediate CA certificates](../reference/server-configuration.md#tls) explains these and the downloads of missing certificates.
+[Intermediate CA certificates](../reference/server-configuration.md#intermediate-ca-certificates) explains these and the downloads of missing certificates.
 
 ### A PKCS#12 file
 

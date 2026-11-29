@@ -40,10 +40,12 @@ sequenceDiagram
 次のものが要る。
 
 - .NET 10 SDK。`dotnet --list-sdks` の一覧に、`10.` で始まるバージョンがなければならない。
-- マシンのポート 8080 が空いていること。サービスはこのポートで待ち受ける。ポートが空いていれば、次のコマンドは何も表示しない。
-  - PowerShell では `Get-NetTCPConnection -LocalPort 8080 -ErrorAction SilentlyContinue`
-  - Linux と macOS では `lsof -i :8080`
+- マシンのポート 8080 が空いていること。サービスはこのポートで待ち受ける。ポートが空いていれば、次のようになる。
+  - Windows の PowerShell では、`Get-NetTCPConnection -LocalPort 8080 -ErrorAction SilentlyContinue` は何も表示しない。
+  - Linux では、`ss -ltn 'sport = :8080'` は見出しの行だけを表示する。
+  - macOS では、`lsof -i :8080` は何も表示しない。
 - ダウンロードしたファイルを確かめるための [GitHub CLI](https://cli.github.com/)（`gh`）。このチュートリアルで `gh` を使うのは、この確認のときだけだ。
+  - GitHub にサインインしていないと `gh` が表示したときは、先に `gh auth login` を実行する。
 - Windows では PowerShell 7.1 以降。このチュートリアルでは、秘密の値を表示せずに読み込むために使う。バージョンは `$PSVersionTable.PSVersion` で表示できる。
 
 このチュートリアル用に、空のフォルダーを作る。そのフォルダーでターミナルを開く。このページのコマンドはすべてそこで打つ。
@@ -62,7 +64,24 @@ sequenceDiagram
      - アプリは `ElasticLM.Client` を使い、`ElasticLM.Client` は `ElasticLM.Licensing` に依存するので、両方が要る。
      - 同じ名前の `.snupkg` ファイルは、パッケージのデバッグシンボルなので要らない。
    - ファイルのハッシュの一覧 `SHA256SUMS`。
-3. 展開したり使ったりする前に、チュートリアルのフォルダーにあるアーカイブとパッケージを、`SECURITY.md` の [Checking a download](https://github.com/YUKIKEDA/ElasticLM/blob/main/SECURITY.md#checking-a-download) のとおりに確かめる。この節には、ダウンロードしたプログラムを macOS で動かす方法と、プログラムに必要な Linux と macOS のバージョンも書いてある。
+3. 展開したり使ったりする前に、チュートリアルのフォルダーにあるアーカイブとパッケージを、`SECURITY.md` の [Checking a download](https://github.com/YUKIKEDA/ElasticLM/blob/main/SECURITY.md#checking-a-download) のとおりに確かめる。この節には、プログラムに必要な Linux と macOS のバージョンも書いてある。
+4. macOS では、続けて、この節のとおりに 2 つのアーカイブから quarantine 属性を外す。
+
+   ```shell
+   xattr -d com.apple.quarantine elm-<version>-<RID>.tar.gz
+   xattr -d com.apple.quarantine elm-service-<version>-<RID>.tar.gz
+   ```
+
+   これが要る理由は次のとおりだ。
+   - Web ブラウザーは、ダウンロードしたファイルにこの属性を付ける。
+   - そのようなアーカイブから `tar` が展開したファイルにも、すべて同じ属性が付く。
+   - 属性が付いていて公証（notarization）を受けていないファイルを、Gatekeeper は開かない。
+
+   `gh release download` と `curl` は属性を付けない。その場合、`xattr` は次の文で終わる行を表示し、外すものはない。
+
+   ```text
+   No such xattr: com.apple.quarantine
+   ```
 
 ### ファイルを置く
 
@@ -284,7 +303,7 @@ Data Source=service.db
   - この例のように ID プロバイダーによるサインイン（OIDC）を使わないときは、下で作る API キーの持ち主を示すだけだ。この名前でサインインする人はいない。
   - あとで OIDC を足すときは、`iss` を設定 `oidc.issuer` と同じ値にしなければ、サービスは起動しない。
 
-これらの設定について:
+これらの設定について、補足しておく。
 
 - パスは、サービスを起動したフォルダーからの相対パスだ。
 - 接続文字列、ノンスのシークレット、署名鍵のパスフレーズはシークレットだ。設定にはそれを入れたファイルか変数を書き、値そのものは書かない。
@@ -480,7 +499,9 @@ elm admin request POST /v1/admin/licenses --body license.json --url http://127.0
 {"id":"01960000-0000-7000-8000-000000000301","productId":"01960000-0000-7000-8000-000000000101","policyId":"01960000-0000-7000-8000-000000000202","name":"First customer","features":[{"code":"pro","ver":null,"seats":null,"expiresAt":null}],"maxActivations":null,"state":"active","createdAt":"2026-01-15T09:30:00Z","expiresAt":null,"suspendedAt":null,"revokedAt":null,"meta":{},"deactivations":0,"key":"ELM-FAKE0-0000K-EY000-00000"}
 ```
 
-最後の `key` がライセンスキーで、下の `<license-key>` だ。ベンダーはこのキーを顧客に渡し、顧客はそれをアプリに入力する。サービスがキーを見せるのはこのレスポンスだけで、保存するのはそのハッシュだけなので、ここでコピーしておく。
+最後の `key` がライセンスキーで、下の `<license-key>` だ。ベンダーはこのキーを顧客に渡し、顧客はそれをアプリに入力する。
+
+サービスがキーを見せるのはこのレスポンスだけで、保存するのはそのハッシュだけだ。ここでコピーしておく。
 
 ## アプリを作る
 
@@ -782,8 +803,10 @@ ELM_TRIAL_NOT_OFFERED: The product does not offer a trial.
 | `ELM_TRIAL_USED` | このマシンは、別のデータフォルダーで、すでにこの製品のトライアルを使った。 | トライアルは 1 台のマシンに 1 回だけなので、ライセンスキーでアクティベーションする。 |
 | `ELM_INVALID_STATE` | データフォルダーにアクティベーションが保存されているので、クライアントはもう一度アクティベーションしない。 | 何もしなくてよい。アプリはアクティベーション済みで、起動のたびに `Check` で確かめる。 |
 | `ELM_LICENSE_NOT_FOUND` | サービスに、このキーのライセンスがない。 | ライセンスのレスポンスから、キーをコピーし直す。 |
-| `ELM_NETWORK_ERROR` | サービスに接続できない。サービスが動いていないか、URL が間違っている。メッセージは `The service cannot be reached:` で始まる。 | [サービスを起動する](#サービスを起動する)のとおりにサービスを起動し、`http://127.0.0.1:8080` を渡す。 |
+| `ELM_NETWORK_ERROR` | サービスに接続できない。サービスが動いていないか、URL が間違っている。 | [サービスを起動する](#サービスを起動する)のとおりにサービスを起動し、`http://127.0.0.1:8080` を渡す。 |
 | `ELM_TRIAL_NOT_OFFERED` | 製品にトライアルのポリシーが指定されていない。 | [製品とライセンスを作る](#製品とライセンスを作る)のとおりに、製品の `trialPolicyId` を設定する。 |
+
+`ELM_NETWORK_ERROR` のメッセージは `The service cannot be reached:` で始まる。
 
 トライアルには、マシンフィンガープリントも 1 つ以上要る。`/etc/machine-id` のない Linux のコンテナのように、マシンフィンガープリントを得られない環境では、サービスはトライアルを `ELM_FINGERPRINT_UNAVAILABLE` で拒否する。トライアルを始めるには、マシンフィンガープリントを得られる環境でアプリを動かす。
 
@@ -793,7 +816,7 @@ ELM_TRIAL_NOT_OFFERED: The product does not offer a trial.
 | --- | --- |
 | `usage: app <service-url> <root-public-key.pem> <data-folder> [license-key]` | 引数が 3 つでも 4 つでもなかった。 |
 | `error: A root key is not a P-256 public key in PEM.` で始まる行 | 2 つ目の引数が公開鍵のファイルではない。 |
-| `error: Invalid URI` | 1 つ目の引数が URL ではない。 |
+| `error: Invalid URI` で始まる行 | 1 つ目の引数が URL ではない。 |
 | `error: The service URL must be an absolute https URL, or http on a loopback address. (Parameter 'options')` | 1 つ目の引数が、ループバックでないホストへの http の URL だ。 |
 
 `error:` の行が表示されたときは、引数の順序と URL を確かめる。すべてのコードは[エラーコード](../reference/error-codes.md)に挙げている。

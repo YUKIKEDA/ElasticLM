@@ -66,7 +66,11 @@ ElasticLM の API は、失敗を例外ではなく結果として伝える。
 
 両方で判断する。
 
-`ELM_RATE_LIMITED` では、`RetryAfter` で場合を見分けられる。`elm-service` のレート制限は、1 つを除いてどれも 1 秒の `RetryAfter` を送る。例外は、製品が直近 24 時間のトライアルをすべて出し終えたときだ。このときサービスは、次にトライアルを出せるまでの時間を送る。少なくとも 1 秒で、長くて 1 日になる。その時間がちょうど 1 秒のときは、下の表の 1 行目に当たる。待ってから再試行すればよい。
+`ELM_RATE_LIMITED` では、`RetryAfter` で場合を見分けられる。
+
+- `elm-service` のレート制限は、1 つを除いてどれも 1 秒の `RetryAfter` を送る。
+- その 1 つは、トライアルの上限だ。製品が直近 24 時間のトライアルをすべて出し終えたとき、サービスは、次にトライアルを出せるまでの時間を送る。この時間は 1 秒から 1 日になる。
+- その時間がちょうど 1 秒のときは、下の表の 1 行目に当たる。待ってから再試行すればよい。
 
 | 操作 | コード | アプリがすること |
 | --- | --- | --- |
@@ -82,9 +86,9 @@ ElasticLM の API は、失敗を例外ではなく結果として伝える。
 | 確認 | [`ELM_CLOCK_TAMPERED`](../reference/error-codes.md) | 時計が、クライアントが以前に見た時刻より前になっている。時計を直すようユーザーに頼むか、オンラインでトークンを更新する。 |
 | 確認 | [`ELM_FEATURE_NOT_LICENSED`](../reference/error-codes.md)、[`ELM_FEATURE_EXPIRED`](../reference/error-codes.md) | その機能を外す。 |
 | 確認 | [`ELM_WRONG_INSTALLATION`](../reference/error-codes.md)、[`ELM_FINGERPRINT_MISMATCH`](../reference/error-codes.md) | 保存したファイルがこのインストールのものでないか、マシンが変わりすぎた。`DeactivateAsync` でアクティベーションを解除してから、もう一度アクティベーションする。 |
-| 確認 | [`ELM_WRONG_KIND`](../reference/error-codes.md) | 保存したファイルの種類が、アプリが求めた種類と違う。たとえば、トライアルを `Standard` として確かめた。アプリがアクティベーションした種類を渡す。 |
+| 確認 | [`ELM_WRONG_KIND`](../reference/error-codes.md) | 保存したファイルの種類が、アプリが求めた種類と違う。たとえば、標準のライセンスを `Trial` として確かめた。アプリがアクティベーションした種類を渡す。 |
 | トークンの更新 | [`ELM_NETWORK_ERROR`](../reference/error-codes.md)、[`ELM_RATE_LIMITED`](../reference/error-codes.md) | 保存したファイルで動き続ける。クライアントが自分で再試行する。 |
-| トークンの更新 | [`ELM_LICENSE_SUSPENDED`](../reference/error-codes.md)、[`ELM_LICENSE_REVOKED`](../reference/error-codes.md)、[`ELM_EXPIRED`](../reference/error-codes.md) | 保存したファイルは期限まで使える。ベンダーに問い合わせるよう、ユーザーに頼む。 |
+| トークンの更新 | [`ELM_LICENSE_SUSPENDED`](../reference/error-codes.md)、[`ELM_LICENSE_REVOKED`](../reference/error-codes.md)、[`ELM_EXPIRED`](../reference/error-codes.md) | 保存したファイルは、期限まで使え、そのあと猶予期間のあいだも使える。ベンダーに問い合わせるよう、ユーザーに頼む。 |
 | トークンの更新 | [`ELM_ACTIVATION_NOT_FOUND`](../reference/error-codes.md) | ベンダーがアクティベーションを消し、クライアントは保存したファイルを消した。もう一度アクティベーションするよう、ユーザーに頼む。 |
 | トークンの更新 | [`ELM_INVALID_STATE`](../reference/error-codes.md) | アクティベーションが保存されていない。アクティベーションするよう、ユーザーに頼む。ほかの場合は、メッセージに書いてある。 |
 | すべて | [`ELM_INTERNAL_ERROR`](../reference/error-codes.md) | 3 つの場合があり、どれなのかはメッセージに書いてある。下の [`ELM_INTERNAL_ERROR` の 3 つの場合](#elm_internal_error-の-3-つの場合)を参照。 |
@@ -92,11 +96,12 @@ ElasticLM の API は、失敗を例外ではなく結果として伝える。
 
 各コードが返るすべての場合は、[エラーコード](../reference/error-codes.md)に挙げている。
 
-### `ELM_INVALID_STATE` が返るほかの 2 つの場合
+### `ELM_INVALID_STATE` が返るほかの 3 つの場合
 
-`ELM_INVALID_STATE` は、表にない次の 2 つの場合にも返る。どちらなのかはメッセージに書いてある。
+`ELM_INVALID_STATE` は、表にない次の 3 つの場合にも返る。どれなのかはメッセージに書いてある。
 
 - **サービスの URL を持たないクライアントで、`RefreshAsync` のようにサービスの URL が要るメソッドをアプリが呼んだとき。** これはアプリのコードの誤りだ。
+- **アクティベーション解除のプルーフが保存されたまま、アプリがアクティベーションやトライアルの開始をしたとき。** デバイスのアクティベーションをネットワークなしで解除し、そのプルーフがまだサービスに届いていない。[ネットワークにつながらないデバイスのアクティベーションを解除する](deactivate-a-device.md#ネットワークにつながらないデバイスのアクティベーションを解除する)のとおりに、先にプルーフをサービスに渡し、忘れる。
 - **16 件のリクエストが続けてレスポンスを受け取らなかったとき。** このときはベンダーの管理者の対応が要る。
 
 ### `ELM_INTERNAL_ERROR` の 3 つの場合
@@ -130,7 +135,12 @@ A request proof was refused (<route>): <reason>
 
 ## アプリを作る
 
-下のアプリは、アクティベーション、確認、トークンの更新をし、失敗ごとに、アプリならどうするかを上の表に沿って表示する。フォルダー `resilient` にアプリを作り、`packages` から `ElasticLM.Client` パッケージを追加する。
+下のアプリは、アクティベーション、確認、トークンの更新をし、失敗ごとに、アプリならどうするかを上の表に沿って表示する。
+
+- `check` は既定の種類 `Standard` を求め、この種類はトライアルも受け入れる。そのため、アプリには `ELM_WRONG_KIND` の分岐がない。
+- 分岐のないコードでは、`tell the vendor` と表示する。
+
+フォルダー `resilient` にアプリを作り、`packages` から `ElasticLM.Client` パッケージを追加する。
 
 <!-- steps:run -->
 ```shell
@@ -394,16 +404,26 @@ retry later: ELM_NETWORK_ERROR
 フローティングライセンスのクライアントである `LicenseClient` も、同じように失敗を伝える。`AcquireLeaseAsync` と `BorrowLeaseAsync` は `LeaseResult` を返す。次のどちらかだ。
 
 - `Acquired`
-- `LicenseError` と `RetryAfter` を持つ `Failed`
+- `LicenseError` と省略可能な `RetryAfter` を持つ `Failed`
 
 クライアントは自分では待たない。コードで判断する。
 
 | コード | 意味 | アプリがすること |
 | --- | --- | --- |
-| `ELM_SERVER_RECOVERING` | サーバーが起動してからリースの期間 1 回分（既定では 10 分）のあいだ送るコード。 | `RetryAfter` の時間だけ待ってから、もう一度リースを求める。[ライセンスサーバーを動かして .NET のアプリでフローティングライセンスのリースを受ける](../tutorials/use-a-floating-license.md)のアプリも、そうしている。 |
+| `ELM_NETWORK_ERROR` | サーバーに接続できない。 | あとで再試行する。 |
+| `ELM_RATE_LIMITED` | このアドレスからのリクエストが多すぎる。`RetryAfter` は 1 秒だ。 | `RetryAfter` の時間だけ待ってから、もう一度リースを求める。 |
+| `ELM_SERVER_RECOVERING` | サーバーが起動したばかりで、前に動いていたときのリースを再登録している。表の下の注を参照。 | `RetryAfter` の時間だけ待ってから、もう一度リースを求める。[ライセンスサーバーを動かして .NET のアプリでフローティングライセンスのリースを受ける](../tutorials/use-a-floating-license.md)のアプリも、そうしている。 |
 | `ELM_NO_SEATS` | すべてのシートが使われている。 | ユーザーに伝えるか、あとで再試行する。 |
 | `ELM_FEATURE_EXPIRED`、`ELM_FEATURE_VERSION_NOT_LICENSED` | ライセンスが、その機能を今は含めていない。またはそのバージョンを含めていない。 | もう一度求めても変わらない。ライセンスの更新が要ることをユーザーに伝える。 |
-| `ELM_EXPIRED` | ライセンスが終わった。または、メッセージが機能を名指すときは、機能の有効期限ちょうどの秒だった。 | もう一度求めても変わらない。ライセンスの更新が要ることをユーザーに伝える。 |
+| `ELM_EXPIRED` | ライセンスが終わった。または、メッセージに機能の名前があるときは、ちょうどその秒にその機能の有効期限が来た。 | もう一度求めても変わらない。ライセンスの更新が要ることをユーザーに伝える。 |
+| それ以外のコード | 各コードが返る場合は[エラーコード](../reference/error-codes.md)に挙げている。 | コードとメッセージを添えてユーザーに伝え、サーバーの管理者に知らせてもらう。 |
+
+`ELM_SERVER_RECOVERING` が続く時間は次のとおりだ。
+
+- サーバーが起動したときに始まる。
+- サーバーライセンスのリースの期間 1 回分（既定では 10 分）続く。借用の記録から、前に動いていたときのリースがもっとあとまで有効でありうるとわかるときは、その時刻まで続く。
+- 再登録したリースと、借用の記録にある借用で、すべての機能のシートが埋まれば、それより早く終わる。起動の直後に終わることもある。
+- `RetryAfter` は、いちばん遅い終わりまでの時間で、秒単位に切り上げてある。
 
 クライアントがすでに持っているリースは、自動で更新される。その更新が失敗したことは、リースの状態と `LastError` でわかる。リースの状態は[フローティングライセンス](../explanation/floating-licenses.md)で説明している。
 

@@ -37,7 +37,10 @@ flowchart TD
 
 ## 始める前に
 
-コマンドは、チュートリアルのフォルダーで、その `tools` フォルダーを `PATH` に足した状態で打つ。
+コマンドは、チュートリアルのフォルダーで、その `tools` フォルダーを `PATH` に足した状態で打つ。新しいターミナルでは、もう一度足す。
+
+- Windows の PowerShell では、`$env:PATH = "$PWD/tools;$env:PATH"` と打つ。
+- Bash や zsh では、`export PATH="$PWD/tools:$PATH"` と打つ。
 
 下のアプリは、チュートリアルのフォルダーにある次のものも使う。
 
@@ -50,7 +53,7 @@ flowchart TD
 - **サービスが止まっている:** [サービスを起動する](../tutorials/activate-an-app-online.md#サービスを起動する)のとおりに、2 つ目のターミナルでもう一度起動する。
 - **`ELM_API_KEY` が設定されていない**（ターミナルを閉じたときなど）:
   1. `elm-service setup --config service.json` で新しい API キーを作る。
-  2. [サービスを準備する](../tutorials/activate-an-app-online.md#サービスを準備する)のとおりに、`ELM_API_KEY` に読み込む。
+  2. [最初の API キー](../tutorials/activate-an-app-online.md#最初の-api-キー)のとおりに、`ELM_API_KEY` に読み込む。
 
   `elm-service setup` は、サービスが動いているときも含め、実行するたびに新しいキーを作る。前に作ったキーも有効なままだ。
 
@@ -323,13 +326,13 @@ dotnet run --project offline-app -- root.pub.pem device-data deactivate http://1
 deactivated
 ```
 
-起きること:
+このとき、次のことが起きる。
 
 - サービスはアクティベーションの枠を空けて、ライセンスのアクティベーション解除を 1 回と数える。
 - クライアントは、保存していたライセンスファイルを削除する。
 - インストール鍵はデータフォルダーに残るので、アプリの同じコピーはもう一度アクティベーションできる。
 
-ライセンスが `deactivationLimit` に達しているとき:
+ライセンスが `deactivationLimit` に達しているときは、次のようになる。
 
 - サービスは `ELM_DEACTIVATION_LIMIT` を返し、何も削除されない。
 - その場合も、下のとおり、管理者はデバイスのアクティベーションを解除できる。
@@ -351,6 +354,11 @@ dotnet run --project offline-app -- root.pub.pem device-data import second.elmre
 ```text
 activated: pro
 ```
+
+クライアントはサービスに尋ねずにプルーフを作るので、ライセンスが `deactivationLimit` に達しているかどうかを知らない。実際のデバイスでプルーフを作る前に、管理者は次の 2 つを比べられる。
+
+- [`GET /v1/admin/licenses/{id}`](../reference/administration-api.md#get-v1adminlicensesid) で得られる、ライセンスの `deactivations`
+- そのポリシーの `deactivationLimit`
 
 コマンド `deactivate-proof` は `CreateDeactivationProofAsync` を呼び、`request` がリクエストファイルを書き出すのと同じように、返ってきたプルーフをファイルに書き出す。
 
@@ -396,6 +404,17 @@ deactivated
 ```
 
 サービスは、アプリ自身によるアクティベーション解除と同じく、アクティベーションの枠を空けて、ライセンスのアクティベーション解除を 1 回と数える。
+
+ライセンスが `deactivationLimit` に達しているときは、`elm offline process` は次のような行を表示し、終了コード 1 で終わる。例は、`deactivationLimit` が 3 のポリシーのものだ。
+
+```text
+error: ELM_DEACTIVATION_LIMIT: The license has reached its limit of 3 deactivations.
+```
+
+デバイスはもうライセンスファイルを削除しているが、サービスはまだそのアクティベーションを数えている。このときは、次のようにする。
+
+1. [管理者としてアクティベーションを解除する](#管理者としてアクティベーションを解除する)のとおりに、管理者がアクティベーションを解除する。この解除は上限に数えない。
+2. 下のとおりに、アプリがプルーフを忘れる。
 
 アプリには、これがいつ起きたかを知る方法がない。そのため、ユーザーに尋ね、そのあとで初めて `ForgetDeactivationProofAsync` を呼ばなければならない。コマンド `forget` がこれをする。
 
@@ -469,8 +488,10 @@ elm admin request POST /v1/admin/activations/<moving-activation-id>/deactivate -
 サービスは本文のないレスポンスを返すので、`elm` は何も表示しない。
 
 - 枠はすぐに空く。
-- デバイスには知らされないので、デバイスにあるライセンスファイルは期限が切れるまで有効なままだ。これについては[アクティベーション解除](../explanation/activation.md#アクティベーション解除)で説明している。
-- デバイスの次のトークンの更新は拒否される。
+- デバイスにはすぐには知らされない。
+- オンラインでトークンの更新をするデバイスは、次の更新で `ELM_ACTIVATION_NOT_FOUND` を受け取り、クライアントはライセンスファイルを削除する。クライアントがいつ更新するかは[トークンの更新](../explanation/activation.md#トークンの更新)で説明している。
+- ネットワークにつながらないデバイスのトークンの更新のリクエストは、`ELM_ACTIVATION_NOT_FOUND` で終わる。
+- トークンの更新がサービスに届かないデバイスは、ライセンスファイルの期限まで、そして期限のあとも猶予期間のあいだは動き続ける。
 
 管理画面のライセンスのページでも、そのアクティベーションを一覧し、解除できる。
 

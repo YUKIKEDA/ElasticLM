@@ -21,16 +21,20 @@ The image runs the same `elm-service` as the archive of the tutorial, with SQLit
 
 - Type the commands in the folder of the tutorial, with its `tools` folder on your `PATH`, on a Linux host with Docker.
 - If you followed the tutorial on Windows or macOS, `tools` needs the tutorial's Linux archives (`-linux-x64.tar.gz` or `-linux-arm64.tar.gz`) there. Download them from the same release, check them, and extract them into `tools` on the Linux host, as the tutorial does for its archives.
+- In a virtual machine or WSL, copy the tutorial folder there with its keys and files, and set `ELM_SIGNING_PASSPHRASE` in its terminal as in [Start the service](../tutorials/activate-an-app-online.md#start-the-service).
 - The tutorial's service may keep running on port 8080: the container below listens on port 8090 of the host.
 
 ### Get the image
 
 The commands use the image under the name `elm-service`.
 
-- No image has been published yet. Until the first release, build it as described in [Build the container image](https://github.com/YUKIKEDA/ElasticLM/blob/main/CONTRIBUTING.md#build-the-container-image) in `CONTRIBUTING.md`, which gives it that name.
-- Once an image is published, pull it from `ghcr.io/yukikeda/elm-service` by its digest, and give it the name. The release names the digest. A digest cannot be moved to another image as a tag can.
-  1. `docker pull ghcr.io/yukikeda/elm-service@sha256:<digest>`
-  2. `docker tag ghcr.io/yukikeda/elm-service@sha256:<digest> elm-service`
+- A prerelease, such as `v1.0.0-rc.1`, pushes no image. With a prerelease, build the image as described in [Build the container image](https://github.com/YUKIKEDA/ElasticLM/blob/main/CONTRIBUTING.md#build-the-container-image) in `CONTRIBUTING.md`, which gives it that name.
+- A release without a suffix, such as `v1.0.0`, pushes the image to `ghcr.io/yukikeda/elm-service`, tagged with its version (`1.0.0`) and `latest`.
+  1. Pull it once by its version: `docker pull ghcr.io/yukikeda/elm-service:<version>`. The `Digest:` line of its output gives the digest.
+  2. Give it the name by that digest: `docker tag ghcr.io/yukikeda/elm-service@sha256:<digest> elm-service`.
+  3. Pull it again later by the digest: `docker pull ghcr.io/yukikeda/elm-service@sha256:<digest>`.
+
+  A tag can be moved to another image, a digest cannot. The digest keeps every later pull on the image of the first one.
 
 <!-- steps:prebuilt name=image -->
 
@@ -152,7 +156,7 @@ docker run --rm -v elm-config:/config:ro -v elm-data:/data elm-service setup --c
 
 It prints a new API key on the first line, as in the tutorial. The database in `elm-data` is new, so the tutorial's key does not work there.
 
-Read the key into `ELM_API_KEY` the same way as in [Set up the service](../tutorials/activate-an-app-online.md#set-up-the-service).
+Read the key into `ELM_API_KEY` the same way as in [The first API key](../tutorials/activate-an-app-online.md#the-first-api-key).
 
 ## Start the service
 
@@ -212,7 +216,7 @@ docker run --rm -v elm-config:/config:ro -v elm-data:/data elm-service backup --
 It prints this line, or one with another version number:
 
 ```text
-backup: /data/backup-1.db, schema version 10
+backup: /data/backup-1.db, schema version 13
 ```
 
 Two containers may share the SQLite database only through a volume on the same host, as here. A volume on a network file system does not keep SQLite's locks.
@@ -244,7 +248,8 @@ The volumes stay: start the service again with the same `docker run` line. To re
 
 With the settings of this guide, `elm-service` writes only to `/data`. So the image also runs with a read-only root file system (`docker run --read-only`) and nothing mounted on `/tmp`.
 
-- The release workflow tests the image this way: it runs `setup` and starts the service with this option (see [How it is built](https://github.com/YUKIKEDA/ElasticLM/blob/main/docs/container.md#how-it-is-built) in `docs/container.md`).
+- The release workflow tests the image this way: it runs `setup` and starts the service with this option.
+- [How it is built](https://github.com/YUKIKEDA/ElasticLM/blob/main/docs/container.md#how-it-is-built) in `docs/container.md` describes that test.
 - To use it, add `--read-only` to the `docker run` lines of `setup` and of the service. The commands of this guide leave it out.
 
 ## See also

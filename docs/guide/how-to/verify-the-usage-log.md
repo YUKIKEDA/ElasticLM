@@ -27,7 +27,13 @@ Does the server need to run?
   - In a second terminal, as in [Start the server](../tutorials/use-a-floating-license.md#start-the-server).
   - For a server that runs as a service, with its service manager ([Run elm-server as a system service](run-elm-server-as-a-system-service.md#stop-the-server-and-check-its-records)).
 
-The examples use the values of the tutorial: the product `acme-cad` and the data folder `server-data`. Replace them with your own. The log is in the data folder unless the setting `log.usage` puts it elsewhere.
+The examples use the values of the tutorial: the product `acme-cad` and the data folder `server-data`. Replace them with your own.
+
+Where the files are:
+
+- The usage log is in the data folder, unless the setting `log.usage` puts it elsewhere.
+- In a folder, `elm log verify` finds only the files named `usage-<time>.jsonl`. When `log.usage` gives the log another file name than `usage.jsonl`, give the log's files instead of the folder.
+- The record of borrows is always in the data folder.
 
 The figure shows the steps of this guide and what the exit code of the check means:
 
@@ -56,9 +62,10 @@ elm server seal --data server-data
 `elm` prints nothing and ends with exit code 0.
 
 - The server goes on writing to the same file.
+- Right after the signature, the server writes the line that records this command (`admin.action`). That one line is not signed until the server signs its next block.
 - The count of refusals of the current minute is written at the end of the minute, not by this step.
 
-Without this step, the last lines of the newest file may not be signed yet, and the check below shows them as a warning.
+Without this step, every line written since the server last signed is not signed yet, and the check below shows them in a warning.
 
 ## Verify the log
 
@@ -75,12 +82,14 @@ elm log verify server-data --product acme-cad --trust root.pub.pem
 `elm` checks each file, oldest first, and the chain from each file to the next, and prints:
 
 ```text
+warning: usage-20260115T093000000Z.jsonl:13: 1 line(s) after the last signature are not signed (crash or tampering).
 file: usage-20260115T093000000Z.jsonl: server license floating-server
 intact: 1 file(s), 9 event line(s)
 ```
 
 What the output says:
 
+- The `warning:` line about 1 line is expected right after `elm server seal`: that line is the `admin.action` line of the seal. When the server has signed its next block before the check, the warning is not there.
 - The `file:` line names each file and the server licenses whose keys signed it.
 - The names and numbers are those of your log. The server starts a new file at each start and at each UTC day.
 - Exit code 0 means intact, also when the output has `warning:` lines.
@@ -118,7 +127,7 @@ The JSON also has:
 
 ### Verify the record of borrows
 
-The server also keeps a record of its borrows in the same folder, signed in the same way. Verify it with `--stream borrows`:
+The server also keeps a record of its borrows in the data folder, signed in the same way. Verify it with `--stream borrows`:
 
 <!-- steps:run -->
 ```shell
@@ -132,13 +141,15 @@ It prints `intact:` in the same form.
 When a check fails, `elm`:
 
 1. Prints one line for each issue, with the file and the line where it found it.
-2. Prints `NOT INTACT:`.
-3. Ends with exit code 1.
+2. Prints the `file:` lines, as a check that passes does.
+3. Prints `NOT INTACT:`.
+4. Ends with exit code 1.
 
 For example, after a line before a signature was edited:
 
 ```text
 error: usage-20260115T093000000Z.jsonl:2: The lines before the signature were changed, added, or removed.
+file: usage-20260115T093000000Z.jsonl: server license floating-server
 NOT INTACT: 1 file(s), 0 event line(s)
 ```
 
@@ -159,11 +170,19 @@ The file follows '<name>', not '<previous file>': a file is missing.
 - `<name>`: the first line of the file that the message is about names the file that comes before it. `<name>` is that name, or `nothing` when the first line names no file.
 - `<previous file>` is the file given before it.
 
-When the names match but the file before was replaced by another file under its name, the line is:
+When the names match but the file before was replaced, cut, or changed, the line depends on how the file that the message is about starts:
 
-```text
-The file follows another file named '<previous file>': that file was replaced or cut.
-```
+- When it starts with `chain.start`:
+
+  ```text
+  The link to '<previous file>' does not match its last signature: that file was cut or changed.
+  ```
+
+- When it starts with `chain.reset`:
+
+  ```text
+  The file follows another file named '<previous file>': that file was replaced or cut.
+  ```
 
 ### Warnings
 

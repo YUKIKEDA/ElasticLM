@@ -27,7 +27,13 @@ sidebar_position: 12
   - [サーバーを起動する](../tutorials/use-a-floating-license.md#サーバーを起動する)のとおりに、2 つ目のターミナルで起動する。
   - サービスとして動かしているサーバーなら、サービスマネージャーで起動する（[elm-server を OS のサービスとして動かす](run-elm-server-as-a-system-service.md#サーバーを止めて記録を確かめる)）。
 
-例では、チュートリアルの値を使う。製品 `acme-cad` とデータフォルダー `server-data` だ。自分の値に置き換える。設定の `log.usage` でほかの場所を指定していない限り、ログはデータフォルダーにある。
+例では、チュートリアルの値を使う。製品 `acme-cad` とデータフォルダー `server-data` だ。自分の値に置き換える。
+
+ファイルの場所は次のとおりだ。
+
+- 利用ログは、設定の `log.usage` でほかの場所を指定していない限り、データフォルダーにある。
+- フォルダーを渡したとき、`elm log verify` が見つけるのは `usage-<time>.jsonl` という名前のファイルだけだ。`log.usage` でログのファイル名を `usage.jsonl` 以外にしたときは、フォルダーではなくログのファイルを渡す。
+- 借用の記録は、いつもデータフォルダーにある。
 
 このガイドの手順と、検証の終了コードが何を示すかを図に示す。
 
@@ -56,9 +62,10 @@ elm server seal --data server-data
 `elm` は何も表示せず、終了コード 0 で終わる。
 
 - サーバーは同じファイルに書き込み続ける。
+- サーバーは、署名の直後に、このコマンドを記録する行（`admin.action`）を書き込む。この 1 行は、サーバーが次のブロックに署名するまで署名されない。
 - 今の 1 分の拒否の数は、この手順ではなく、その 1 分が終わったときに書き込まれる。
 
-この手順を省くと、最新のファイルの最後の行にまだ署名がないことがあり、下の検証ではその行が警告として出る。
+この手順を省くと、サーバーが最後に署名してから書き込んだ行はどれもまだ署名がなく、下の検証では警告として出る。
 
 ## ログを検証する
 
@@ -75,12 +82,14 @@ elm log verify server-data --product acme-cad --trust root.pub.pem
 `elm` は、古いファイルから順に各ファイルを確かめ、各ファイルから次のファイルへのチェーンも確かめて、次のように表示する。
 
 ```text
+warning: usage-20260115T093000000Z.jsonl:13: 1 line(s) after the last signature are not signed (crash or tampering).
 file: usage-20260115T093000000Z.jsonl: server license floating-server
 intact: 1 file(s), 9 event line(s)
 ```
 
 出力は次のことを示す。
 
+- `elm server seal` の直後なら、署名のない 1 行を知らせる `warning:` の行が出るのが正常だ。その 1 行は、`elm server seal` を記録した `admin.action` の行だ。検証の前にサーバーが次のブロックに署名していれば、この警告は出ない。
 - `file:` の行は、各ファイルと、それに署名した鍵のサーバーライセンスを示す。
 - 名前と数は手元のログのものになる。サーバーは、起動するたびと、UTC で日が変わるたびに新しいファイルを始める。
 - 終了コード 0 は、ログが欠けておらず変えられていないことを示す。出力に `warning:` の行があっても同じだ。
@@ -118,7 +127,7 @@ JSON には、次のものもある。
 
 ### 借用の記録を検証する
 
-サーバーは、借用の記録も同じフォルダーに置き、同じ方法で署名している。これは `--stream borrows` で検証する。
+サーバーは、借用の記録もデータフォルダーに置き、同じ方法で署名している。これは `--stream borrows` で検証する。
 
 <!-- steps:run -->
 ```shell
@@ -132,13 +141,15 @@ elm log verify server-data --product acme-cad --trust root.pub.pem --stream borr
 検証が失敗すると、`elm` は次のようにする。
 
 1. 問題ごとに、見つけたファイルと行を添えて 1 行ずつ表示する。
-2. `NOT INTACT:` を表示する。
-3. 終了コード 1 で終わる。
+2. 検証が通るときと同じように、`file:` の行を表示する。
+3. `NOT INTACT:` を表示する。
+4. 終了コード 1 で終わる。
 
 たとえば、署名の前の行を書き換えたあとでは次のようになる。
 
 ```text
 error: usage-20260115T093000000Z.jsonl:2: The lines before the signature were changed, added, or removed.
+file: usage-20260115T093000000Z.jsonl: server license floating-server
 NOT INTACT: 1 file(s), 0 event line(s)
 ```
 
@@ -159,11 +170,19 @@ The file follows '<name>', not '<previous file>': a file is missing.
 - `<name>`: メッセージが指すファイルの最初の行は、その前のファイルの名前を示す。`<name>` はその名前で、最初の行がファイルを示していなければ `nothing` になる。
 - `<previous file>` は、その前に渡したファイルだ。
 
-名前は合っていても、前のファイルがその名前の別のファイルに置き換えられていれば、次のように表示する。
+名前は合っていても、前のファイルが置き換えられたり、切り詰められたり、書き換えられたりしていれば、メッセージが指すファイルの始まり方によって次のように表示する。
 
-```text
-The file follows another file named '<previous file>': that file was replaced or cut.
-```
+- `chain.start` で始まるとき:
+
+  ```text
+  The link to '<previous file>' does not match its last signature: that file was cut or changed.
+  ```
+
+- `chain.reset` で始まるとき:
+
+  ```text
+  The file follows another file named '<previous file>': that file was replaced or cut.
+  ```
 
 ### 警告
 
