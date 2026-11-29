@@ -4,7 +4,16 @@ sidebar_position: 5
 
 # ログ
 
-このページには、ElasticLM のログに何が入るかを載せる。対象は、`elm-server` と `elm-service` の署名付きの利用ログ、`elm-server` の署名付きの借用の記録、`elm-service` のハッシュでつながった監査ログだ。ファイル、ファイルの行とデータベースの行の形式、すべてのイベントとアクション、各ログの検証方法を示す。読者は、これらのログを読む、保管する、引き渡す管理者と、ログの改ざんを調べる人だ。署名が何を防ぎ、何を防がないかは、[セキュリティモデル](../explanation/security-model.md)で説明している。最初に、署名のない運用ログを載せる。
+このページには、ElasticLM のログに何が入るかを載せる。対象は次のログだ。
+
+- `elm-server` と `elm-service` の署名付きの利用ログ
+- `elm-server` の署名付きの借用の記録
+- `elm-service` のハッシュでつながった監査ログ
+- 両方のプログラムの運用ログ。これには署名がない。最初に載せる。
+
+それぞれのログについて、ファイル、ファイルの行とデータベースの行の形式、すべてのイベントとアクション、ログの検証方法を示す。
+
+読者は、これらのログを読む、保管する、引き渡す管理者と、ログの改ざんを調べる人だ。署名が何を防ぎ、何を防がないかは、[セキュリティモデル](../explanation/security-model.md)で説明している。
 
 ## 運用ログ
 
@@ -83,7 +92,7 @@ info: elm-server[2]
   The server reached its limit of <N> early returns in 30 days; early returns are refused at least until <time>.
   ```
 
-  - `<time>` は `2026-12-14T09:30:00.0000000+00:00` のような往復の形式。
+  - `<time>` は UTC で、秒のあとに 7 桁の小数部とオフセット `+00:00` が付く。たとえば `2026-12-14T09:30:00.0000000+00:00` だ。
   - 最初に拒否したときに書き、その後は前の警告から 30 日以上たって最初に拒否したときに書く。
   - サーバーは前の警告の時刻をメモリーにだけ持つ。そのため、上限に達したまま再起動すると、再起動のあとの最初の拒否でもう一度書く。
 - 片付けの処理の失敗。
@@ -120,6 +129,11 @@ info: elm-server[2]
 - 拒否したリクエストのプルーフと、失敗した確認（`elm-server` と同じ `A request proof was refused (<route>): <reason>`）。デバイスのルート、`POST /v1/offline`、`POST /v1/admin/offline` で書く。
 - 本文を読めなかった、デバイスのルートか `POST /v1/offline` へのリクエスト（`elm-server` と同じ `A device request (<route>) could not be read (<status>); the connection was closed.`）。
 - `Debug` レベルでは、アクセストークンを拒否した理由を `An access token was refused: <reason>` として書く（[拒否したアクセストークン](#拒否したアクセストークン)を参照）。
+- アクセストークンを確かめるときに ID プロバイダーの鍵を読めなければ、次の警告（イベント 13）を書く。
+
+  ```text
+  The identity provider's keys cannot be read: <reason>
+  ```
 
 ### 書かないエントリー
 
@@ -224,9 +238,12 @@ Windows 11 では、Application ログは、そのマシンにサインインす
 
 | プログラム | 書き込む条件 | ファイル | 設定 |
 | --- | --- | --- | --- |
-| `elm-server` | 常に書き込む | `log.usage`（環境変数 `ELM_LOG_USAGE`）のパスと同じ場所の `<name>-<UTC time>.jsonl`。既定の `usage.jsonl` なら `usage-<UTC time>.jsonl` になる | `log.usage`。相対パスは、サーバーのデータフォルダー（`dataDirectory`）からのパスになる。 |
-| `elm-service` | `usageLog.directory` を設定したノードだけ | そのフォルダーの `usage-<node>-<UTC time>.jsonl` | `usageLog.directory`（`ELM_USAGELOG_DIRECTORY`）。ノード名は `node.name`（`ELM_NODE_NAME`）。 |
+| `elm-server` | 常に書き込む | `log.usage` のパスと同じ場所の `<name>-<UTC time>.jsonl` | `log.usage`（`ELM_LOG_USAGE`） |
+| `elm-service` | `usageLog.directory` を設定したノードだけ | そのフォルダーの `usage-<node>-<UTC time>.jsonl` | `usageLog.directory`（`ELM_USAGELOG_DIRECTORY`） |
 
+- `elm-server` では、`<name>` は `log.usage` のファイル名から拡張子を除いたものだ。既定の `usage.jsonl` なら `usage-<UTC time>.jsonl` になる。
+- `log.usage` の相対パスは、サーバーのデータフォルダー（`dataDirectory`）からのパスになる。
+- `elm-service` では、`<node>` はノード名 `node.name`（`ELM_NODE_NAME`）だ。
 - `elm-service` では、チェーンはノードごとに 1 本。書き込んでいるあいだ、ノードは `usage-<node>.lock` も保持する。
 - 名前の UTC 時刻は `yyyyMMddTHHmmssfffZ` の形で、たとえば `usage-20270125T093000123Z.jsonl` になる。名前を並べ替えると時刻の順になる。時計が戻っても、新しいファイルの名前が最新のファイルより前に来ることはない。
 - 起動のたびと、UTC で日付が変わるたびに、新しいファイルを始める。
@@ -246,7 +263,9 @@ Windows 11 では、Application ログは、そのマシンにサインインす
     ```
 
     ファイルのパスを直接指定すれば、検証する。
-  - ログのファイルの名前をこの形に変えると、削除したときと同じく、フォルダーを指定した検証から外れる。名前を変えても、削除より多くは隠せない。こうして検証から外れるのは、削除したときと同じく、新しいほうのファイルだけである。途中のファイルの名前を変えると、そのあとのファイルとのつながりが切れ、`elm log verify` はそれを誤りとして報告する。
+  - ログのファイルの名前をこの形に変えると、削除したときと同じく、フォルダーを指定した検証から外れる。
+    - 名前を変えても、削除より多くは隠せない。こうして検証から外れるのは、削除したときと同じく、新しいほうのファイルだけである。
+    - 途中のファイルの名前を変えると、そのあとのファイルとのつながりが切れ、`elm log verify` はそれを誤りとして報告する。
 - 時刻 `99991231T235959999Z` より後の名前は付けられない。最新のファイルの名前がこの時刻のとき、プログラムは起動しない。エラーは、利用ログに書き込めないことを伝え、次の文で終わる。
 
   ```text
@@ -288,7 +307,7 @@ stateDiagram-v2
 | `type` | イベントまたは行の種類。 |
 | `ts` | 時刻。Unix 秒で表す。 |
 
-ほかの項目は、種類によって異なる。たとえば、`elm-server` がリースを貸し出したときの行は次のようになる（値は架空のもの）。
+ほかの項目は、種類によって異なる。たとえば、`elm-server` がリースを認めたときの行は次のようになる（値は架空のもの）。
 
 ```json
 {"type":"lease.acquired","ts":1800000000,"lic":"LIC-0042","feat":"pro","n":1,"key":"q3V9xYc0lJm2nRtA8sKdE4fGhUiOpWzX1bN5vC7eY6M","lease":"Xk2bQ9rT4mVn8sLp0wZa1g","host":"ws-12","user":"alice","app":"2.1.0"}
@@ -321,7 +340,7 @@ flowchart LR
 | `chain.start` | 前のファイルのチェーンを続けるファイルの最初の行 | `stream`（`usage`）。`prev`: `file`（前のファイルの名前。このファイルの前にある、ログのいちばん新しいファイル）と `auth`（前のファイルの最後の `auth` 行の SHA-256 を base64url で表したもの）。前のファイルがなければ `prev` ごと省く。そのあとに、後述の鍵の項目が続く。 |
 | `chain.reset` | チェーンを続けられないファイルの最初の行。前のファイルを読めない、前のファイルの最後の 1 MiB に署名がない、または書き込みに失敗した場合に使う | `stream`（`usage`）。`prev`（表の下の注を参照）。そのあとに `reason` と、後述の鍵の項目が続く。 |
 | `key.changed` | `elm-server` だけ。動作中にサーバーライセンスが変わったとき | `license`（新しいサーバーライセンスのファイル）、`key`（JWK で表した新しい公開鍵）。次の署名はまだ古い鍵で作り、それより後の署名は新しい鍵で作る。 |
-| `auth` | 5 つの時点。表の下の注を参照 | `sig`: `elm-log+jws` のトークン。 |
+| `auth` | 6 つの時点。表の下の注を参照 | `sig`: `elm-log+jws` のトークン。 |
 
 `chain.reset` についての注:
 
@@ -337,6 +356,7 @@ flowchart LR
 `auth` についての注: `auth` 行を書くのは次のときだ。
 
 - 各ファイルの冒頭の行のあと。
+- `key.changed` の行の直後。
 - 100 行ごと。
 - 書き込み待ちの行があれば 60 秒ごと。
 - ファイルを閉じる前。
@@ -351,6 +371,7 @@ flowchart LR
 | `the previous file <name> cannot be read` | 前のファイルを開けないか、読めない。 |
 | `no signature was found at the end of the previous file <name>` | 前のファイルの最後の 1 MiB に `auth` 行がない。 |
 | `a write to <name> failed` | ファイル `<name>` に行か署名を書き込めず、次の書き込みでこのファイルを始めた。表の下の注を参照。 |
+| `the broken record <name> was set aside by the operator` | 借用の記録だけ。サーバーを `--set-aside-broken-records` 付きで起動し、ファイル `<name>` を退避した。 |
 
 `a write to <name> failed` についての注:
 
@@ -387,16 +408,16 @@ flowchart LR
 
 | 種類 | 書き込むとき | 項目 |
 | --- | --- | --- |
-| `lease.acquired` | リースを貸し出したとき | `lic`、`feat`、`n`、`key`、`lease`。クライアントが送った場合は `host` と `user`。送られた場合は `app` |
-| `borrow.started` | 借用を貸し出したとき | `lease.acquired` と同じ |
-| `overage` | 貸し出しによって、使用中のシート数がライセンスのシート数を超えたとき | `lic`、`feat`、`n`、`key`、`lease`、`inUse` |
+| `lease.acquired` | リースを認めたとき | `lic`、`feat`、`n`、`key`、`lease`。クライアントが送った場合は `host` と `user`。送られた場合は `app` |
+| `borrow.started` | 借用を認めたとき | `lease.acquired` と同じ |
+| `overage` | リースを認めたことで、使用中のシート数がライセンスのシート数を超えたとき | `lic`、`feat`、`n`、`key`、`lease`、`inUse` |
 | `lease.renewed` | リースを更新したとき | `lic`、`key`、`lease`、`cloneFlagged` |
 | `lease.released` | クライアントがリースを返却したとき、または管理者がリースを強制的に返却したとき | `lic`、`feat`、`n`、`key`、`lease` |
 | `borrow.returned` | クライアントが借用を早期返却したとき | `lic`、`feat`、`n`、`key`、`lease` |
 | `lease.expired` | リースが更新されずに期限切れになったとき | `lic`、`feat`、`n`、`key`、`lease` |
 | `borrow.expired` | 借用が終わったとき | `lic`、`feat`、`n`、`key`、`lease` |
 | `lease.reclaimed` | サーバーの再起動のあと、クライアントがリースを再登録したとき | `lic`、`key`、`lease`、`cloneFlagged` |
-| `lease.denied` | 拒否したリースの取得、リースの更新、リースの再登録、早期返却。60 秒ごとと停止時に件数を書く | `feat`（表の下の注を参照）、`code`、`count` |
+| `lease.denied` | 拒否したリースの取得、リースの更新、リースの再登録、早期返却。クローンとして止めたリースの返却を拒否したものも含む。60 秒ごとと停止時に件数を書く | `feat`（表の下の注を参照）、`code`、`count` |
 | `admin.denied` | 正しいトークンのない管理リクエスト。60 秒ごとと停止時に件数を書く | `code`（`ELM_UNAUTHORIZED`）、`count` |
 | `admin.action` | 正しいトークンのある管理リクエスト | `action`、`target`、`result`（表の下の注を参照） |
 | `server.started` | サーバーが起動したとき | `lic`、`key`（ここではサーバーの鍵 ID。クライアントのものではなく、サーバー自身のインストール鍵のサムプリント）、`borrows`（復元した借用） |
@@ -408,7 +429,7 @@ flowchart LR
 項目についての注:
 
 - `lease.denied` の `feat`:
-  - 早期返却では、リースの機能。
+  - 早期返却と、`ELM_CLONE_DETECTED` で拒否した返却では、リースの機能。
   - リースの取得では、リクエストが求めた機能。サーバーライセンスが付与している場合だけ付く。
 - `admin.action`:
   - `action` は `status`、`leases`、`release`、`reload`、`seal` のいずれか。
@@ -419,12 +440,22 @@ flowchart LR
 
 ### `elm-service` のイベント
 
-リースの行には、`lic`（ライセンス ID）、`prd`（製品の `code`。アプリやライセンスファイルが使う `acme-cad` のような製品 ID で、管理 API での製品の `id` ではない）、`feat`、`n`（シート数）、`key`（デバイスのインストール鍵のサムプリント）、`lease` が入る。`exp` はリースの有効期限で、Unix 秒で表す。`code` にはエラーコードの名前が入る。[エラーコード](error-codes.md)を参照。ライセンスキーは書き込まない。アクティベーション、管理操作、クローン検出は、このログではなく監査ログに入る。
+リースの行には、次の項目が入る。
+
+- `lic`: ライセンス ID。
+- `prd`: 製品の `code`。アプリやライセンスファイルが使う `acme-cad` のような製品 ID だ。管理 API での製品の `id` ではない。
+- `feat`: 機能。
+- `n`: シート数。
+- `key`: デバイスのインストール鍵のサムプリント。
+- `lease`: リース ID。
+- `exp`: リースの有効期限。Unix 秒で表す。
+
+`code` にはエラーコードの名前が入る。[エラーコード](error-codes.md)を参照。ライセンスキーは書き込まない。アクティベーション、管理操作、クローン検出は、このログではなく監査ログに入る。
 
 | 種類 | 書き込むとき | 項目 |
 | --- | --- | --- |
-| `lease.acquired` | リースを貸し出したとき | `lic`、`prd`、`feat`、`n`、`key`、`lease`、`exp`。ポリシーで残す設定なら `host` と `user`。送られた場合は `app` |
-| `borrow.started` | 借用を貸し出したとき | `lease.acquired` と同じ |
+| `lease.acquired` | リースを認めたとき | `lic`、`prd`、`feat`、`n`、`key`、`lease`、`exp`。ポリシーで残す設定なら `host` と `user`。送られた場合は `app` |
+| `borrow.started` | 借用を認めたとき | `lease.acquired` と同じ |
 | `lease.renewed` | リースを更新したとき（最後のトークンをもう一度返す再試行は書かない） | `lic`、`prd`、`feat`、`n`、`key`、`lease`、`exp` |
 | `lease.released` | リースが返却されたとき | `lic`、`prd`、`feat`、`n`、`key`、`lease`、`by`（`device` か `admin`） |
 | `borrow.returned` | 借用が早期返却されたとき、または管理者が借用を解放したとき | `lease.released` と同じ |
@@ -444,10 +475,13 @@ elm log verify <files or folders>... [--product <ID>] [--node <name>] [--stream 
 
 すべてのオプションは [`elm log verify`](elm-cli.md#elm-log-verify) に載せている。利用ログについては次のとおり。
 
-- ログのファイル、またはそれを入れたフォルダーを指定する。ファイルは名前の順に、古いものから検証する。フォルダーを指定すると、その中にあるそのストリームのファイルを指定したことになる。
+- ログのファイル、またはそれを入れたフォルダーを指定する。ファイルは名前の順に、古いものから検証する。
+- フォルダーを指定すると、その中の `usage-<UTC time>.jsonl` という名前のファイルを指定したことになる。`--node` があれば `usage-<node>-<UTC time>.jsonl` だ。次のファイルは、フォルダーを指定しても見つからない。
+  - `--node` のないときの、`elm-service` のファイル。フォルダーにほかの利用ログのファイルがなければ、エラーは `No usage log file was found; for elm-service's files, add --node <name>.` になる。
+  - `log.usage` の名前が `usage` でない `elm-server` のファイル。たとえば `server.jsonl` なら `server-<UTC time>.jsonl` になる。これらのファイルは、パスで指定する。
 - `--product` は、`elm-server` のログでは必要で、`elm-service` のログでは要らない。
-- `--node` は、`elm-service` の利用ログのフォルダーから、そのノードの `usage-<node>-*.jsonl` のファイルを選ぶ。ファイルのパスと一緒には使えない。
-- `--license` は、各ファイルに署名しているはずのサーバーライセンスを指定する。
+- `--node` は、`elm-service` の利用ログのフォルダーから、そのノードの `usage-<node>-<UTC time>.jsonl` のファイルを選ぶ。ファイルのパスと一緒には使えない。
+- `--license` は、各ファイルに署名していなければならないサーバーライセンスを指定する。
   - ファイルが通るのは、その行に署名したサーバーライセンスがすべて、指定したものであるときだけだ。
   - 動いているあいだに別の ID のサーバーライセンスを読み込み直したサーバーは、同じファイルに新しい鍵で書き続ける。そのため、そのファイルは 2 つの ID を持ち、どちらを指定しても通らない。
   - 通らないファイルはエラーになり、メッセージは次のどれかになる。
@@ -514,11 +548,22 @@ No usage log file was found.
 - 一致しない `digest` や行数、`prev` や `n` の途切れ、`key.changed` のあとに古い鍵の署名がないこと。
 - ファイルとファイルのあいだで欠けたファイルや途中で切られたファイル。
   - `chain.reset` で始まるファイルの直前では、消された前のファイルと、前のファイルの名前に変えた別のファイルが、これに当たる（`chain.reset` の行は、前のファイルの名前と、その最初の `auth` 行のハッシュを持つため）。
-  - メッセージは次のどちらかである。`<name>` は最初の行が名指すファイルで、名指していなければ `nothing` になる。
+  - `chain.start` か `chain.reset` で始まるファイルで、最初の行が、直前のファイルとは別のファイルを名指すとき。`<name>` は最初の行が名指すファイルで、名指していなければ `nothing` になる。
 
     ```text
     The file follows '<name>', not '<previous file>': a file is missing.
+    ```
+
+  - `chain.reset` で始まるファイルで、前のファイルの最初の `auth` 行が、`chain.reset` の行が名指すものでないとき。
+
+    ```text
     The file follows another file named '<previous file>': that file was replaced or cut.
+    ```
+
+  - `chain.start` で始まるファイルで、前のファイルの最後の `auth` 行が `chain.start` の行が名指すものでないとき。前のファイルを読めないときや、前のファイルがチェーンの行で始まらないときも、これになる。
+
+    ```text
+    The link to '<previous file>' does not match its last signature: that file was cut or changed.
     ```
 
 - 別のライセンスのもとで、前のファイルの最後の鍵とは違う鍵で続くファイル。
@@ -552,7 +597,7 @@ No usage log file was found.
 - 新しいファイルを始めるのは、次のときだ。
   - 起動のたび。
   - 1 分ごとに動くサーバーのタイマーが、UTC で日付が変わってから最初に動いたとき。
-  - 借用と返却が起きるたびに書いた `borrow.started` と `borrow.returned` の行がファイルに 1,000 行たまってから、そのタイマーが最初に動いたとき。ファイルを始めたときに書き写した行は数えない。
+  - 起きるたびに書いたイベントの行（`borrow.started`、`borrow.returned`、`leases.until`）がファイルに 1,000 行たまってから、そのタイマーが最初に動いたとき。ファイルを始めたときに書き写した行は数えない。
 
 - 新しいファイルをこれらのときに始めるので、日付が変わってから最初の 1 分ほどの借用と返却は前の日のファイルに入ることがあり、1 日にファイルがいくつもできることがある。
 - 新しいファイルでは、チェーンの行とその署名の次に、期限の切れていない借用と、過去 30 日の早期返却を書き写す。そのため、最新のファイルだけで全体の状態が分かる。
@@ -588,7 +633,7 @@ No usage log file was found.
   ```
 
   次の行からは、`chain.reset` で始まる新しいファイルになる。
-- `--set-aside-broken-records` のあとは、次のファイルが `chain.reset` で始まり、その `reason` に退避したファイルの名前が入る。
+- `--set-aside-broken-records` のあとは、次のファイルが `chain.reset` で始まり、その `reason` に退避したファイルの名前が入る。`reason` は `the broken record <name> was set aside by the operator` だ。
 
 #### 最後の `auth` 行より後の行
 
@@ -598,7 +643,7 @@ No usage log file was found.
 
 | 種類 | 書き込むとき | 項目 |
 | --- | --- | --- |
-| `borrow.started` | 借用を貸し出す前と、新しいファイルに期限の切れていない借用を書き写すとき | `lease`、`lic`、`seats`、`borrow`、`fp` |
+| `borrow.started` | 借用を認める前と、新しいファイルに期限の切れていない借用を書き写すとき | `lease`、`lic`、`seats`、`borrow`、`fp` |
 | `borrow.returned` | 早期返却が反映される前と、新しいファイルに過去 30 日の返却を書き写すとき | `id`、`key`、`fp`、`at` |
 | `leases.until` | 新しいファイルを始めるときに、前のライセンスか前の起動で出したリースがまだ有効でありうるときと、読み直したサーバーライセンスが効く前 | `until` |
 | `server.stopped` | ふつうに止める（Ctrl+C、SIGTERM、サービスマネージャーによる停止）ときの最後。リクエストを受けなくなったあと。利用ログの `server.stopped`（`leases` を持つ）とは別の行 | `at` |
@@ -613,7 +658,9 @@ No usage log file was found.
 | `id` | 返却した借用のリース ID。 |
 | `key` | その借用をしたクライアントのインストール鍵のサムプリント。 |
 | `at` | 返却した時刻か、止めた時刻。Unix 秒で表す。 |
-| `until` | 前のライセンスか前の起動でこれまでに出したリースが有効でありうる、最後の時刻。Unix 秒で表す。次の起動のあとのリースの再登録の期間は、すべての機能のシートが先にふたたび埋まらなければ、少なくともこの時刻まで続く。 |
+| `until` | 前のライセンスか前の起動でこれまでに出したリースが有効でありうる、最後の時刻。Unix 秒で表す。表の下の注を参照。 |
+
+次の起動のあとのリースの再登録の期間は、すべての機能のシートが先にふたたび埋まらなければ、`until` の時刻より前には終わらない。いつ終わるかは[起動時の処理](#起動時の処理)にある。
 
 たとえば、早期返却の行は次のようになる（値は架空のもの）。
 
@@ -660,8 +707,10 @@ elm log verify <files or folders>... --product <ID> --stream borrows [--trust <f
 
 ### 記録するもの
 
-- 管理 API の認証済みの呼び出しすべて。参照と拒否も含み、呼び出しのアクションと一緒に記録する。レスポンスを最後まで返せずに終わった呼び出しも記録する。成功した `GET /v1/admin/me` は行を書かない。パーセントエンコードした NUL 文字を持つパスのように、サービスが読む前に Web サーバーが断ったリクエストも、行を書かない（[エラー](administration-api.md#エラー)を参照）。
-- 有効な認証のない呼び出し。件数を数え、1 分ごとに 1 行の `auth.failed` として書く。
+- 管理 API の認証済みの呼び出しすべて。参照と拒否も含み、呼び出しのアクションと一緒に記録する。レスポンスを最後まで返せずに終わった呼び出しも記録する。
+  - 成功した `GET /v1/admin/me` は行を書かない。
+  - パーセントエンコードした NUL 文字を持つパスのように、サービスが読む前に Web サーバーが断ったリクエストも、行を書かない（[パスとメソッド](administration-api.md#パスとメソッド)を参照）。
+- 有効な認証のない呼び出し。件数を数え、1 分ごとに 1 行の `auth.failed` として書く。ロールのクレームがどのロールにも対応しないアクセストークンの呼び出しも、その呼び出し自身の行とは別に、ここに数える。
 - 管理画面のサインイン、サインアウト、セッションの変更。
 - デバイスからのアクティベーション、アクティベーション解除、トライアル、見つかったクローン。トークンの更新と、拒否したデバイスのリクエストは記録しない。
 
@@ -676,12 +725,19 @@ API キーのような秘密は書き込まない。
 | `actorType` | `apikey`、`oidc`、`system`、`installation` のいずれか。 |
 | `actorId` | `apikey` なら API キーの ID。`oidc` なら管理者の ID。`system` なら `setup` か `auth`。`installation` ならデバイスのインストール鍵のサムプリント。 |
 | `action` | アクション。次の表のどれか。 |
-| `target` | アクションの対象。ライセンス、アクティベーション、リースの ID や、利用ログのファイル名など。または `null`。ID は、パスに書かれた形ではなく、サービスが読み取った形で書く。UUID は小文字になる。パスの ID が ID の形でないときと、利用ログのファイル名がノードにないときは `null` になる。 |
+| `target` | アクションの対象、または `null`。表の下の注を参照。 |
 | `result` | `ELM_OK`、または拒否したときのエラーコードの名前（[エラーコード](error-codes.md)を参照）。レスポンスを最後まで返せずに終わった呼び出しについては、表の下の注を参照。 |
 | `ip` | 送信元のアドレス、または `null`。 |
 | `detail` | アクションの詳細を入れた JSON オブジェクト、または `null`。 |
 | `prev` | 前の行のハッシュ（32 バイト）。 |
 | `hash` | この行のハッシュ（32 バイト）。管理 API は、`prev` と `hash` を base64url で返す。 |
+
+`target` についての注:
+
+- ライセンス、アクティベーション、リース、セッションの ID など、アクションの対象の ID か、利用ログのファイル名が入る。
+- 成功した `usagelog.list` と `usagelog.seal` では、レスポンスを返したノードの名前（`node.name`）が入る。
+- ID は、パスに書かれた形ではなく、サービスが読み取った形で書く。UUID は小文字になる。
+- パスの ID が ID の形でないときと、利用ログのファイル名がノードにないときは `null` になる。
 
 `result` についての注:
 
@@ -747,8 +803,14 @@ API キーのような秘密は書き込まない。
 | `lease.list` | `GET /v1/admin/licenses/{id}/leases`。 |
 | `lease.release` | `DELETE /v1/admin/leases/{id}`。`detail` には `licenseId`、`feature`、`seats` が入る。 |
 | `usagelog.list` | `GET /v1/admin/usage-log/files`。 |
-| `usagelog.get` | `GET /v1/admin/usage-log/files/{name}`。ダウンロードを始めた呼び出しの `detail` は `{"sent": ..., "size": ...}` で、レスポンスに書き出したバイト数と、ダウンロードを始めた時点のファイルの長さを表す。最後まで届いたダウンロードでは `sent` と `size` が等しい。途中で終わったダウンロードでは、`sent` は呼び出し元が受け取れた量の上限になる。 |
+| `usagelog.get` | `GET /v1/admin/usage-log/files/{name}`。ダウンロードを始めた呼び出しの `detail` は `{"sent": ..., "size": ...}` だ。表の下の注を参照。 |
 | `usagelog.seal` | `POST /v1/admin/usage-log/seal`。 |
+
+`usagelog.get` の `detail`:
+
+- `sent` は、レスポンスに書き出したバイト数だ。
+- `size` は、ダウンロードを始めた時点のファイルの長さだ。
+- 最後まで届いたダウンロードでは、`sent` と `size` が等しい。途中で終わったダウンロードでは、`sent` は呼び出し元が受け取れた量の上限になる。
 
 権限がなくて拒否した呼び出しは、そのアクション、`result` の `ELM_FORBIDDEN`、`detail` の `{"permission": ...}` で記録する。そのレスポンスを書く前に接続が閉じていたときは、`result` が `ELM_NETWORK_ERROR` になる。`detail` は変わらない。
 

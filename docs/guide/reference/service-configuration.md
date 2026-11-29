@@ -428,6 +428,8 @@ The admin UI's sessions. Set these only with `oidc.webClientId`.
 | `session.idleMinutes` | `ELM_SESSION_IDLEMINUTES` | whole number | `30` | Minutes without a request after which a session ends. 5 to 120. |
 | `session.maxHours` | `ELM_SESSION_MAXHOURS` | whole number | `12` | The longest a session lasts, in hours. 1 to 24. |
 
+A session that gets no more requests ends between `session.idleMinutes` less 60 seconds and `session.idleMinutes` after its last request: the service writes the time of the last request at most once a minute. See [Notes on sessions](administration-api.md#notes-on-sessions).
+
 ## Secrets
 
 A secret is given in an environment variable that holds the value, or in a file that a setting names. The configuration file names the file but never holds the secret itself, and a secret does not belong in a container image. When both are given, the environment variable wins.

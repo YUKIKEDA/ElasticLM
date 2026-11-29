@@ -50,6 +50,13 @@ Exit code 1 means, for example:
   - Activate the server license with the vendor's license key: online with [`elm server activate`](elm-cli.md#elm-server-activate), or offline with [`elm server activate-request`](elm-cli.md#elm-server-activate-request) and [`elm server import`](elm-cli.md#elm-server-import).
 
   [Floating licenses](../explanation/floating-licenses.md#running-elm-server) explains what the server needs from the vendor.
+- A path setting is empty or only white space: `dataDirectory`, `license`, `tls.certificate`, `tls.key`, or an entry of `trust.rootKeys`. The message is one of:
+
+  ```text
+  error: <setting> must not be empty or only white space.
+  error: trust.rootKeys must not hold an empty, white-space-only, or null entry.
+  ```
+
 - The path of the socket file, `admin.sock` in the data folder, is longer than the system allows. The message is:
 
   ```text
@@ -65,6 +72,13 @@ Exit code 1 means, for example:
 
   The server checks this at the same point, after the length of the path.
 - No root public keys are given.
+- `trust.revokedKeyIds` holds an empty entry.
+- The same root public key is given twice. The message is:
+
+  ```text
+  error: The trust settings are not valid: A root key is given more than once.
+  ```
+
 - A `trust.rootKeys` file is larger than 16 KiB, or the file of `tls.certificate` or of `tls.key` is larger than 64 KiB. The message is one of:
 
   ```text
@@ -149,9 +163,12 @@ Exit code 2 means one of these:
 - An unknown argument.
 - `--config` without a path.
 - The configuration file does not exist, cannot be read, is larger than 64 KiB, or is not valid.
-- A value is not valid.
+- A value has the wrong form or is out of its range, such as a `listen` that is not an address, or a `rateLimit.perIp` above 10000.
 - `product` is missing.
+- `log.usage` is empty or names no file.
 - [`admin.listen`](#admin), which is not a setting, has a value.
+
+An empty path in the other path settings, and the trust settings, are not among these: they give exit code 1 (above).
 
 ## How settings are given
 
