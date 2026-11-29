@@ -6,6 +6,25 @@ sidebar_position: 2
 
 このチュートリアルでは、ベンダーが運用する SaaS 型のアクティベーションサービス `elm-service` を動かし、その管理 API で、トライアルとライセンスを持つ製品を作る。そして、自分のマシンでトライアルを始め、そのあとライセンスキーでアクティベーションする小さな .NET のコンソールアプリを書く。アクティベーションは、ライセンスを 1 台のデバイスに紐付ける。紐付いたデバイスは、サービスから受け取ったライセンスファイルを保存する。詳しくは[アクティベーション](../explanation/activation.md)で説明している。ElasticLM を初めて使う人のうち、ターミナルと `dotnet` コマンドを使える人に向けている。このチュートリアルは単独で進められるので、ほかのチュートリアルを先に終えておく必要はない。
 
+動かすプログラムと、そのあいだのリクエストを図に示す。
+
+```mermaid
+sequenceDiagram
+    participant E as elm（1 つ目のターミナル）
+    participant S as elm-service（2 つ目のターミナル）
+    participant A as app（ActivationClient）
+    Note over E: elm key: ルート鍵、署名鍵、signing.cert
+    Note over E: elm-service setup: データベースと最初の API キー
+    Note over S: elm-service --config service.json
+    E->>S: elm admin request: 製品、機能、ポリシー、ライセンス
+    S-->>E: ライセンスキー
+    A->>S: StartTrialAsync
+    S-->>A: トライアルのライセンスファイル（client-data に保存）
+    A->>S: ライセンスキーで ActivateAsync
+    S-->>A: このデバイスに紐付いたライセンスファイル（client-data に保存）
+    A->>A: 保存したファイルを root.pub.pem でオフラインのまま Check
+```
+
 ## 始める前に
 
 次のものが要る。

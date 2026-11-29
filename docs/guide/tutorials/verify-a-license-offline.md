@@ -6,6 +6,19 @@ sidebar_position: 1
 
 In this tutorial you create a vendor's keys, issue a license with them, and write a small .NET console app that checks the license on your machine, with no network. It is for anyone new to ElasticLM who can use a terminal and the `dotnet` command.
 
+The figure shows the files you make with `elm` and what the app reads:
+
+```mermaid
+flowchart LR
+    RK["root.key.pem<br/>root key"] -- "elm key certify" --> SC["signing.cert<br/>key certificate"]
+    SP["signing.pub.pem<br/>signing public key"] -- "elm key certify" --> SC
+    SK["signing.key.pem<br/>signing key"] -- "elm license issue" --> LF["first.elmlic<br/>license file"]
+    SC -- "elm license issue" --> LF
+    RP["root.pub.pem<br/>root public key"] -- "argument of dotnet run" --> APP["app<br/>LicenseVerifier"]
+    LF -- "argument of dotnet run" --> APP
+    APP --> OUT["valid or invalid"]
+```
+
 ## Before you start
 
 You need the .NET 10 SDK: `dotnet --list-sdks` must list a version that starts with `10.`. To check the files you download, you also need the [GitHub CLI](https://cli.github.com/), `gh`; nothing else in this tutorial uses it.

@@ -35,6 +35,18 @@ sidebar_position: 23
 - **サービスの定義に秘密を書かない。** そこには `ELM_` で始まる変数を設定しない。ライセンスキーは、`elm server activate` に聞かれたときに入力する。自分の TLS 証明書を使うなら（[自分の TLS 証明書を使う](use-your-own-tls-certificate.md)）、PEM の証明書と鍵のファイル（`tls.certificate` と `tls.key`）で渡し、鍵のファイルはサービスのアカウントだけが読めるようにする。パスワード付きの PKCS#12 ファイルには `ELM_TLS_PASSWORD` が要るので、ここでは PEM のファイルを使う。
 - **クライアントがポートに届くようにする。** サーバーは、すべての IPv4 アドレスのポート 7070 で待ち受ける。マシンでファイアウォールが動いているなら、そのポートへの TCP の接続を受け入れるようにする。
 
+`elm-service` でアクティベーションするサーバーなら、下の各節は、同じ手順を次の順序で進める。
+
+```mermaid
+flowchart TD
+    U["Linux、macOS: サービスのアカウントとデータフォルダーを作る"] --> I["プログラム、設定、root.pub.pem を置く"]
+    I --> F["elm-server を一度起動する。Linux、macOS: サービスのアカウントで。Windows: New-Service のあと Start-Service"]
+    F --> K["インストール鍵を作り、ライセンスがまだないので止まる"]
+    K --> A["elm server activate。Linux、macOS: サービスのアカウントで"]
+    A --> M["サービスの定義を入れて起動する。Windows: sc.exe failure のあと Start-Service"]
+    M --> R["失敗すると、サービスマネージャーがサーバーをもう一度起動する"]
+```
+
 ## Linux（systemd）
 
 サーバー用のシステムユーザーを作る。同じ名前のグループを付け、ログインに使うシェルは付けない。

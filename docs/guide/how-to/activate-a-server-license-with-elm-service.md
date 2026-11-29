@@ -6,6 +6,38 @@ sidebar_position: 22
 
 This guide is for a vendor who sells floating licenses through `elm-service`, and for the customer's administrator who runs `elm-server`. Instead of issuing the server license by hand, the vendor creates it in the service, and the administrator activates the server with its license key. The server then renews the license from the service: on its own when it can reach the service, or with request and answer files when it cannot. It starts where `elm-service` is running at `http://127.0.0.1:8080` with the settings of [Run the hosted activation service and activate a .NET app online](../tutorials/activate-an-app-online.md); the server is set up here, as in [Run a license server and lease a floating license in a .NET app](../tutorials/use-a-floating-license.md).
 
+The figure shows who sends what in the steps below:
+
+```mermaid
+sequenceDiagram
+    participant V as Vendor (elm)
+    participant S as elm-service
+    participant A as Administrator (elm server)
+    participant R as elm-server
+    V->>S: elm admin request POST /v1/admin/policies, POST /v1/admin/licenses
+    S-->>V: the license key
+    V->>A: the license key
+    Note over R: elm-server --config server.json, the first start: it makes the installation key and stops
+    A->>S: elm server activate with the license key
+    S-->>A: server.elmlic, seq 1
+    Note over R: elm-server --config server.json
+    alt Renew online, with service.url
+        R->>S: renewal, when the file has refreshWindow days left
+        S-->>R: the next file, written to the path of license
+        A->>S: or at once: elm server refresh
+        S-->>A: the next file, written to the path of license
+        A->>R: elm has the running server reload the license
+    else Renew offline, without service.url
+        Note over R: service removed from server.json, and elm-server started again
+        A->>A: elm server refresh-request writes refresh.elmreq
+        A->>V: refresh.elmreq
+        V->>S: elm offline process --in refresh.elmreq
+        S-->>V: refresh.elmresp
+        V->>A: refresh.elmresp
+        A->>R: elm server import writes the next file, and has the running server reload it
+    end
+```
+
 <!-- steps:after page=docs/guide/tutorials/activate-an-app-online.md -->
 
 ## Before you start

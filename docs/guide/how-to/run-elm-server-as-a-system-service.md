@@ -35,6 +35,18 @@ Each section below puts the files in these places. You may choose others, as lon
 - **Keep secrets out of the service definition.** Set no `ELM_` variable there. Type the license key when `elm server activate` asks for it. If you use your own TLS certificate ([Use your own TLS certificate](use-your-own-tls-certificate.md)), give it as a PEM certificate and key file (`tls.certificate` and `tls.key`), and let only the service's account read the key file. A PKCS#12 file with a password needs `ELM_TLS_PASSWORD`, so use PEM files here.
 - **Let the clients reach the port.** The server listens on port 7070 of every IPv4 address. If a firewall runs on the machine, allow incoming TCP connections to that port.
 
+For a server activated through `elm-service`, each section below takes the same steps in this order:
+
+```mermaid
+flowchart TD
+    U["Linux, macOS: create the service's account and the data folder"] --> I["Put the programs, the settings, and root.pub.pem in place"]
+    I --> F["Start elm-server once. Linux, macOS: as the service's account. Windows: New-Service, then Start-Service"]
+    F --> K["It makes its installation key, and stops: no license yet"]
+    K --> A["elm server activate. Linux, macOS: as the service's account"]
+    A --> M["Install the service definition and start it. Windows: sc.exe failure, then Start-Service"]
+    M --> R["The service manager starts the server again after a failure"]
+```
+
 ## Linux (systemd)
 
 Create a system user for the server, with a group of the same name and no shell to log in with:

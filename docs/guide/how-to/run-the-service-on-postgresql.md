@@ -172,6 +172,19 @@ Every node of the service connects to the same database, and holds the same:
 
 Each node has its own `node.name`, so that each writes its own usage log file. Put the nodes behind one load balancer whose address is in `publicUrls` of every node, and set the rate limits per node, as [Limit request rates](limit-request-rates.md#several-nodes-and-restarts) says.
 
+The figure shows the nodes and what they share:
+
+```mermaid
+flowchart LR
+    C["Apps, elm, and the admin UI"] --> LB["Load balancer, whose address is in publicUrls"]
+    LB --> N1["elm-service node, with a node.name of its own"]
+    LB --> N2["elm-service node, with a node.name of its own"]
+    N1 --> DB[("PostgreSQL database")]
+    N2 --> DB
+    SAME["The same on every node: nonce secret, signing key with its certificates and passphrase, trust, and dataProtection.kekFile when the admin UI's sign-in is on"] -.- N1
+    SAME -.- N2
+```
+
 ## Upgrade several nodes
 
 A new version applies its database migrations when it starts, under a lock of PostgreSQL that lets one node migrate while the others wait. After a migration, a node of the older version does not start on the database: it ends with exit code 1 and `The database has schema version <n>, which this elm-service does not know; it is older than the database.` So:

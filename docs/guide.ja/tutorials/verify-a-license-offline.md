@@ -6,6 +6,19 @@ sidebar_position: 1
 
 このチュートリアルでは、ベンダーの鍵を作り、その鍵でライセンスを発行する。そして、そのライセンスを手元のマシンで、ネットワークを使わずに確かめる小さな .NET のコンソールアプリを書く。ElasticLM を初めて使う人のうち、ターミナルと `dotnet` コマンドを使える人に向けている。
 
+`elm` で作るファイルと、アプリが読むものを図に示す。
+
+```mermaid
+flowchart LR
+    RK["root.key.pem<br/>ルート鍵"] -- "elm key certify" --> SC["signing.cert<br/>鍵証明書"]
+    SP["signing.pub.pem<br/>署名鍵の公開鍵"] -- "elm key certify" --> SC
+    SK["signing.key.pem<br/>署名鍵"] -- "elm license issue" --> LF["first.elmlic<br/>ライセンスファイル"]
+    SC -- "elm license issue" --> LF
+    RP["root.pub.pem<br/>ルート公開鍵"] -- "dotnet run の引数" --> APP["app<br/>LicenseVerifier"]
+    LF -- "dotnet run の引数" --> APP
+    APP --> OUT["valid または invalid"]
+```
+
 ## 始める前に
 
 .NET 10 SDK が要る。`dotnet --list-sdks` の一覧に、`10.` で始まるバージョンがなければならない。ダウンロードしたファイルを確かめるには、[GitHub CLI](https://cli.github.com/)（`gh`）も要る。このチュートリアルで `gh` を使うのは、この確認のときだけだ。

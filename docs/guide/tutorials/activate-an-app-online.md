@@ -6,6 +6,25 @@ sidebar_position: 2
 
 In this tutorial you run `elm-service`, the hosted activation service that the vendor runs, create a product with a trial and a license in it through its administration API, and write a small .NET console app that starts a trial on your machine and then activates with the license's key. Activation binds a license to one device, which then keeps a license file from the service; [Activation](../explanation/activation.md) explains it. The tutorial is for anyone new to ElasticLM who can use a terminal and the `dotnet` command, and it stands alone: you do not need to have done another tutorial first.
 
+The figure shows the programs you run and the requests between them:
+
+```mermaid
+sequenceDiagram
+    participant E as elm (first terminal)
+    participant S as elm-service (second terminal)
+    participant A as app (ActivationClient)
+    Note over E: elm key: root key, signing key, signing.cert
+    Note over E: elm-service setup: the database and the first API key
+    Note over S: elm-service --config service.json
+    E->>S: elm admin request: product, feature, policies, license
+    S-->>E: the license key
+    A->>S: StartTrialAsync
+    S-->>A: a trial license file, kept in client-data
+    A->>S: ActivateAsync with the license key
+    S-->>A: a license file bound to this device, kept in client-data
+    A->>A: Check the kept file with root.pub.pem, offline
+```
+
 ## Before you start
 
 You need:

@@ -6,6 +6,19 @@ sidebar_position: 18
 
 This guide is for the vendor's operator who runs `elm-service` on SQLite, on one node, and moves it to a new version. A new version may add database migrations, which it applies when it starts, and there are no migrations back: once a newer version has applied a migration to the database, an older version refuses it. So the guide backs up first, then stops the service, replaces the executable, and starts it again. It starts where `elm-service` is running at `http://127.0.0.1:8080` with the settings of [Run the hosted activation service and activate a .NET app online](../tutorials/activate-an-app-online.md).
 
+The figure shows the order of the steps, and the way back:
+
+```mermaid
+flowchart TD
+    B["elm-service backup: before-upgrade.db"] --> S["Stop the service"]
+    S --> X["Extract the new archive into tools"]
+    X --> T["Start elm-service: it applies the new migrations"]
+    T --> Q["Check that it answers with your data: elm admin request GET /v1/admin/products/…"]
+    Q --> C{"Do you stay on the new version?"}
+    C -- "Yes" --> K["Keep before-upgrade.db until you are sure"]
+    C -- "No" --> G["Stop the service, restore before-upgrade.db if migrations were applied, put the old executable back, and start it"]
+```
+
 <!-- steps:after page=docs/guide/tutorials/activate-an-app-online.md -->
 
 ## Before you start

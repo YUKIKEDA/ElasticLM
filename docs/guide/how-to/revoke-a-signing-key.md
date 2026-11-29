@@ -25,6 +25,15 @@ Revoking the key ID works only where the list reaches, and it stops the legitima
 3. Add the old key ID to `trust.revokedKeyIds` of the license servers you run, and restart each one, since `elm-server` reads the setting only when it starts; tell your customers to do the same on theirs. Do it only once the server has a server license signed by the new key: with a server license signed by a revoked key, `elm-server` does not start.
 4. Ship an app version whose trust store lists the old key ID as revoked. Until a device runs it, the device accepts every license of the old key, forged ones included. Once it runs it, the device refuses an old-key license file it still keeps, also in its grace period: ship it after your devices have refreshed, or have the app refresh when it sees `ELM_KEY_REVOKED`, as below.
 
+The figure shows which step waits for which:
+
+```mermaid
+flowchart TD
+    A["elm-service: switch to the new key and list the old key ID in trust.revokedKeyIds, at one restart"] --> B["Every customer gets a license signed by the new key"]
+    B --> C["Each license server with a server license of the new key: list the old key ID in trust.revokedKeyIds, and restart"]
+    B --> D["Ship an app version that lists the old key ID as revoked: after the devices have refreshed, or with an app that refreshes on ELM_KEY_REVOKED"]
+```
+
 ## A license file that the key signed
 
 To see what the revocation does, issue a license file with the current key now, as a vendor issues a file by hand. This one has no expiry: such a file can be stopped only by revoking its key.

@@ -347,6 +347,23 @@ valid: pro
 
 ## What the client does while the network is down
 
+The figure shows how the kept license file and the client's refresh go as time goes on, with the policy's defaults, counted from the day the service issued the file:
+
+```mermaid
+stateDiagram-v2
+    state "Check: Valid" as V
+    state "Check: Valid, and the client tries to refresh from now on" as D
+    state "Check: Valid with InGracePeriod true" as G
+    state "Check: ELM_EXPIRED" as E
+    [*] --> V: activate
+    V --> D: day 10, the refresh window starts
+    D --> G: day 30, the expiry passes
+    G --> E: day 37, the grace period ends
+    D --> V: a refresh works
+    G --> V: a refresh works
+    E --> V: a refresh works
+```
+
 - **The kept license file keeps working** until its expiry and then for its grace period: 30 and 7 days with the defaults of the policy. `Check` returns `Valid` with `InGracePeriod` `true` during the grace period; after it, `Check` fails with `ELM_EXPIRED`, and the app needs a refresh, which needs the network. [Expiry and grace period](../explanation/license-files-and-verification.md#expiry-and-grace-period) explains the times.
 - **The client refreshes on its own** while the app runs, from the start of the refresh window (20 days before the expiry by default). When a refresh fails, it tries again an hour later, or after the service's `Retry-After` when that is longer (at most a day), and the app keeps working. This needs a client with the service URL. `RefreshAsync` refreshes at once.
 - **`State` and `StateChanged` say how the refresh goes**: `RefreshFailing` after a failure, `Active` again after a refresh that works, `Refused` when the license was revoked, suspended, or expired, and `CloneDetected` when the service saw a copy. The state is that of the running client: a new process starts at `Active` whenever it has a kept activation, so this guide's `check` does not show it.

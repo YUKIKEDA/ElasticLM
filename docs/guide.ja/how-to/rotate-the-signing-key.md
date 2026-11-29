@@ -6,6 +6,24 @@ sidebar_position: 6
 
 このガイドは、`elm-service` を動かしていて、サービスがライセンスファイルに署名する鍵を入れ替えるベンダーに向けている。定期的に入れ替えるときや、鍵の鍵証明書が切れる前に入れ替えるときに使う。鍵が漏れたおそれがあるときは、代わりに[署名鍵を失効させる](revoke-a-signing-key.md)に従う。そのガイドでは、1 回の再起動で鍵を入れ替え、古い鍵を失効させる。アプリが信頼しているのは署名鍵ではなくルート鍵なので、アプリの更新は要らない。古い鍵が署名したライセンスファイルも使えるままだ。このガイドは、`elm-service` が `http://127.0.0.1:8080` で動いていて、ターミナルの環境変数 `ELM_API_KEY` にサービスの API キーが 1 つ入っていて、サービスに機能を持つ製品があり、サービスの署名鍵を証明したルート鍵が手元にある状態から始める。[SaaS 型のアクティベーションサービスを動かして .NET のアプリをオンラインでアクティベーションする](../tutorials/activate-an-app-online.md)で、これをすべて準備できる。古いファイルが使えるままになる理由は[署名鍵を入れ替える](../explanation/trust-chain.md#署名鍵を入れ替える)で説明している。
 
+入れ替えの各手順をどこでするかを図に示す。
+
+```mermaid
+flowchart LR
+    subgraph SM["サービスを動かすマシン"]
+        K["elm key signing create: signing-2.key.pem と signing-2.pub.pem"]
+        J["service.json: signing に signing-2.key.pem と signing-2.cert を指定する"]
+        R["ELM_SIGNING_PASSPHRASE に新しい鍵のパスフレーズを入れて elm-service を再起動する"]
+    end
+    subgraph OM["ルート鍵を持つオフラインのマシン"]
+        C["root.key.pem で elm key certify: signing-2.cert"]
+    end
+    K -- "signing-2.pub.pem を運ぶ" --> C
+    C -- "signing-2.cert を持ち帰る" --> J
+    J --> R
+    R --> D["各デバイスは、次のトークンの更新で、新しい鍵が署名したライセンスファイルを受け取る"]
+```
+
 <!-- steps:after page=docs/guide/tutorials/activate-an-app-online.md -->
 
 ## 始める前に

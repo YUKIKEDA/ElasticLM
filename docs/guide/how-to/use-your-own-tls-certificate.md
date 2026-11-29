@@ -27,6 +27,19 @@ So the self-signed certificate already protects the connection against a party i
 
 Give the server your own certificate when a rule of your organization asks for a certificate from its CA, for example so that its network tools accept the server. Every machine that runs the app must then trust that CA: the app no longer compares the certificate's key with the server license, and relies on the operating system's trust. Whoever can get a certificate from that CA for the server's name can read the traffic, but cannot make leases: leases are signed with the server's installation key.
 
+The figure shows what the steps below set up:
+
+```mermaid
+flowchart LR
+    CA["CA, here the test CA"] -- "signs" --> CERT["certs/server.crt and certs/server.key, for 127.0.0.1 and localhost"]
+    CERT -- "tls in server.json" --> S["elm-server"]
+    subgraph M["Machine that runs the app"]
+        A["app: LicenseClient, which no longer compares the certificate's key with the server license"]
+    end
+    CA -. "trusted where the app runs: the user's trusted root CAs, the login keychain, or SSL_CERT_FILE" .-> M
+    S -- "HTTPS with certs/server.crt" --> A
+```
+
 ## Make a test certificate
 
 In real use, ask your CA for a certificate for the name or address that apps use to reach the server, with the purpose server authentication, and take the certificate and its private key as PEM files. To try the steps first, make a test CA and a certificate that it signs, for `127.0.0.1` and `localhost`, with this small app. It is for trying only.

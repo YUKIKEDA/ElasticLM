@@ -135,6 +135,21 @@ elm admin request POST /v1/admin/audit/verify --url http://127.0.0.1:8080
 
 ## バックアップを復元する
 
+復元の手順を、起動のあとの確認も含めて図に示す。
+
+```mermaid
+flowchart TD
+    A["監査ログを保存する: GET /v1/admin/audit"] --> B["サービスを止める"]
+    B --> C["service.db、service.db-wal、service.db-shm を別の場所に移す"]
+    C --> D["バックアップを service.db にコピーする"]
+    D --> E["コピーのスキーマのバージョンを知っている elm-service を起動する"]
+    E --> F{"ログに Schema versions applied: 1, 2, … が出たか"}
+    F -- "出た: 空のデータベースを作った" --> G["止める"]
+    G --> D
+    F -- "出ない" --> H["知っているライセンスを読み、POST /v1/admin/audit/verify を送る"]
+    H --> I["保存した監査ログにある、バックアップより後の操作をもう一度する"]
+```
+
 バックアップをデータベースの代わりに置くには、次のようにする。
 
 1. 置き換えるデータベースでサービスがまだ動いているうちに、[`GET /v1/admin/audit`](../reference/administration-api.md#get-v1adminaudit) でその監査ログを保存する。バックアップにないことの記録は、これしかない。

@@ -6,6 +6,26 @@ sidebar_position: 3
 
 このチュートリアルでは、顧客が自分のネットワークで動かすライセンスサーバー `elm-server` を動かし、ある機能のシートを 2 つ含むサーバーライセンスを与える。そして、シートのリースを受けて返却し、1 時間だけシートを借用する小さな .NET のコンソールアプリを書く。フローティングライセンスは、アプリをどのマシンで動かすかではなく、アプリのコピーをいくつ同時に動かすかを制限する。詳しくは[フローティングライセンス](../explanation/floating-licenses.md)で説明している。ElasticLM を初めて使う人のうち、ターミナルと `dotnet` コマンドを使える人に向けている。このチュートリアルは単独で進められるので、ほかのチュートリアルを先に終えておく必要はない。
 
+動かすプログラムと、そのあいだのリクエストを図に示す。
+
+```mermaid
+sequenceDiagram
+    participant E as elm（1 つ目のターミナル）
+    participant S as elm-server
+    participant A as app（LicenseClient）
+    Note over S: 1 つ目のターミナルで elm-server --config server.json: インストール鍵のサムプリントを出して止まる
+    E->>E: elm license issue --kind server --bind-key にサムプリントを渡す: server.elmlic
+    Note over S: 2 つ目のターミナルで elm-server --config server.json: server.elmlic を使う
+    Note over S: 起動から 1 分間は新しいリースを断り、アプリは待つ
+    A->>S: AcquireLeaseAsync
+    Note over A,S: 最初のリクエストでは、クライアントがサーバーライセンスも取得し、root.pub.pem で確かめる
+    S-->>A: リース
+    A->>S: ReleaseLeaseAsync
+    A->>S: 1 時間の BorrowLeaseAsync
+    S-->>A: 借用（client-data に保存）
+    E->>S: admin.sock を通して elm server status
+```
+
 ## 始める前に
 
 次のものが要る。
