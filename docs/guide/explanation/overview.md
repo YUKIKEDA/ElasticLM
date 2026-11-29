@@ -64,6 +64,27 @@ The app checks the license file with nothing but the file, the clock, and a **tr
 2. A **key certificate** says "this signing key may sign licenses (or leases, or logs) until this date", signed by the root key.
 3. A **signing key** signs the license tokens. It is the key that `elm-service` or `elm` holds.
 
+The figure shows what signs what, and what the license file carries to the app:
+
+```mermaid
+flowchart LR
+    subgraph Vendor["Vendor"]
+        Root["Root key, kept offline"]
+        SK["Signing key, held by elm-service or elm"]
+    end
+    subgraph LicFile["License file (.elmlic)"]
+        Cert["Key certificate: this signing key may sign licenses until a date"]
+        Tok["License token: product, features, expiry, device"]
+    end
+    subgraph App["App"]
+        TS["Trust store: the vendor's root public keys"]
+    end
+    Root -- "signs" --> Cert
+    SK -- "signs" --> Tok
+    TS -- "checks the root key's signature" --> Cert
+    Cert -- "gives the key that checks" --> Tok
+```
+
 Because the app trusts only the root key, the vendor can replace a signing key without shipping a new app. The [trust chain](trust-chain.md) page explains this in full, and [license files and verification](license-files-and-verification.md) gives the order of checks.
 
 The license is signed, not encrypted. Anyone who holds the file can read it; nobody without the signing key can change it or make a new one.
@@ -85,13 +106,17 @@ flowchart LR
         Billing["Sales and billing system"]
     end
     subgraph Customer["Customer"]
+        File["License file (.elmlic) issued by hand"]
         Srv["elm-server"]
-        App1[".NET app with ElasticLM.Client"]
-        App2["C/C++ app with libelasticlm"]
+        App1[".NET app: ElasticLM.Licensing,<br/>ElasticLM.Client, trust store"]
+        App2["C/C++ app: libelasticlm, trust store"]
         CLI2["elm"]
     end
     Root -. "key certificates" .-> CLI1
-    CLI1 -- "signing key certificate" --> Svc
+    CLI1 -- "signing key and its certificate" --> Svc
+    CLI1 -- "elm license issue" --> File
+    File -- "checked offline" --> App1
+    File -- "checked offline" --> App2
     Svc --- DB
     IdP -- "admin login" --> Svc
     Billing -- "API key" --> Svc
@@ -106,6 +131,7 @@ flowchart LR
 Read the figure like this:
 
 - The vendor uses `elm` with the root key to create a signing key and its key certificate, and gives both to `elm-service`.
+- Without a service, the vendor issues a license file with `elm license issue` and hands it to the customer. The app checks it offline against the root public keys in its trust store, with `ElasticLM.Licensing` or `libelasticlm`. A license file from `elm-service` is checked the same way.
 - `elm-service` keeps products, features, policies, licenses, activations, and leases in SQLite or PostgreSQL. Vendor administrators log in through the vendor's identity provider; the vendor's systems use API keys.
 - Apps talk to `elm-service` to activate a license key, refresh their token, start a trial, or borrow a seat from the cloud.
 - An `elm-server` at the customer is activated by `elm-service` like any other device. It then lends seats to the apps on the customer's network, and the customer's administrator manages it with `elm` from the same machine.

@@ -19,6 +19,16 @@ sidebar_position: 5
 
 `elm-service` が保持するデータのモデルは小さい。ベンダーの販売・課金システムか、管理画面を使う人が、[管理 API](../reference/administration-api.md) を通してこのモデルを作る。
 
+```mermaid
+flowchart LR
+    Product["製品（code）"] -- "複数持つ" --> Feature["機能（code）"]
+    Product -- "複数持つ" --> Policy["ポリシー: ルールの組"]
+    License["ライセンス: 顧客が購入したもの"] -- "1 つに従う" --> Policy
+    License -- "一部を付与する" --> Feature
+    Key["ライセンスキー: サービスは SHA-256 のハッシュだけを保存する"] -- "1 つを指す" --> License
+    Activation["アクティベーション: 1 台のデバイス。インストール鍵のサムプリントで識別する"] -- "1 つを保持する" --> License
+```
+
 - **製品**は、ベンダーが販売するものだ。製品の `code`（英小文字、数字、`-`）は、アプリがアクティベーションのときに指定する値で、ライセンストークンにも入る。
 - **機能**は、製品の一部で、ライセンスが個別に付与できるものだ。機能も `code` で指定し、アプリはこのコードで機能の有無を確かめる。
 - **ポリシー**は、1 つの製品のライセンスに適用するルールの組だ。ライセンスの種類、使えるデバイスの台数、ライセンスファイルの有効期間、デバイスへの紐付け方、シートをフローティングにするかを決める。1 つの製品には、ふつう複数のポリシーを用意する。たとえば「標準、1 台」「サイト、10 台」「トライアル」だ。
@@ -136,11 +146,32 @@ sequenceDiagram
 
 クライアントは、ファイルの有効期限から `refreshWindow` を引いた時刻にタイマーを設定する。既定の値では、ファイルの発行から 10 日後だ。その時刻になると、クライアントは本文に `{seq}` を入れ、プルーフを付けて [`POST /v1/activations/{id}/refresh`](../reference/device-protocol.md#post-v1activationsidrefresh) を送る。アプリが `RefreshAsync` を呼んでもよい。
 
+```mermaid
+sequenceDiagram
+    participant A as アプリ（ActivationClient）
+    participant S as elm-service
+    Note over A: ファイルの有効期限から refreshWindow を引いた時刻にタイマーが発火する。<br/>または、アプリが RefreshAsync を呼ぶ
+    A->>S: POST /v1/activations/{id}/refresh {seq}<br/>ELM-Proof
+    Note over S: プルーフの鍵がアクティベーションの鍵か確かめる。<br/>ライセンスの状態と seq を確かめる。
+    S-->>A: 200 {"activationId", "license"}、seq + 1
+    A->>A: ファイルを検証して保存し、その iat を時刻巻き戻し対策に渡す
+```
+
 サービスは、プルーフの鍵がアクティベーションの鍵と一致するか（一致しなければ `ELM_PROOF_INVALID`）、ライセンスの状態、クローン検出のための `seq`（後述）を確かめる。問題がなければ、`seq` を 1 つ上げた新しいファイルを返す。ポリシーの変更、延長した有効期限、一時停止、失効がデバイスに届くのはこのときだ。クライアントは新しいファイルを受け入れるときに、トークンの `iat` を時刻巻き戻し対策にも渡す。そのため、時計を進めてから戻したユーザーも、動けない状態から抜け出せる。
 
 ## アクティベーション解除
 
 アプリが `DeactivateAsync` を呼ぶと、`{seq}` とプルーフを付けた [`POST /v1/activations/{id}/deactivate`](../reference/device-protocol.md#post-v1activationsiddeactivate) が送られる。サービスは鍵と `seq` を確かめ、アクティベーションの枠を空けて `204` を返す。クライアントはそのあと `activation.json` を削除する。インストール鍵は削除しない。同じフォルダーにある借用中のリース、サーバーのピン、時刻巻き戻し対策の状態が、この鍵を必要とするからだ。
+
+```mermaid
+sequenceDiagram
+    participant A as アプリ（ActivationClient）
+    participant S as elm-service
+    A->>S: POST /v1/activations/{id}/deactivate {seq}<br/>ELM-Proof
+    Note over S: 鍵と seq を確かめ、アクティベーションの枠を空ける
+    S-->>A: 204
+    A->>A: activation.json を削除する。インストール鍵は残す
+```
 
 ベンダーの管理者も、管理画面か管理 API（[`POST /v1/admin/activations/{id}/deactivate`](../reference/administration-api.md#post-v1adminactivationsiddeactivate)）から、どのアクティベーションでもプルーフなしで解除できる。デバイスを紛失したとき、`activation.json` が壊れたとき、クローン検出で止まったデバイスを戻すときは、この方法を使う。
 
@@ -209,6 +240,18 @@ OS のマシン ID を書き換えると、デバイスのフィンガープリ�
 ## シーケンス番号によるクローン検出
 
 仮想マシンをコピーすると、インストール鍵、マシン ID、`activation.json` もコピーされる。そのため、2 つのコピーが同じアクティベーションを持つ。クローンを見つけるために、サービスはマシン ID ではなくシーケンス番号（`seq`）を監視する。この方法は、OAuth のリフレッシュトークンのローテーション（RFC 9700）と同じだ。新しいファイルを発行するたびに `seq` を 1 つ上げ、最後に発行した値と、それを受け取ったリクエストを記録しておく。トークンの更新、アクティベーション解除、再アクティベーションでは、デバイスが最後に受け取った `seq` を毎回送る。先に進めるのは、どちらか一方のコピーだけだ。コピー A がトークンの更新で 5 から 6 に進むと、コピー B は 5 のままになる。B が次にリクエストを送った時点で、別のコピーが先に進んだことが分かる。
+
+```mermaid
+sequenceDiagram
+    participant CA as コピー A
+    participant S as elm-service
+    participant CB as コピー B
+    Note over CA,CB: 両方のコピーが同じアクティベーションを持つ。seq は 5
+    CA->>S: POST /v1/activations/{id}/refresh {seq: 5}
+    S-->>CA: 200 新しいファイル、seq 6
+    CB->>S: POST /v1/activations/{id}/refresh {seq: 5}<br/>retry に A のリクエストは入っていない
+    Note over S: seq が最後に発行した値より遅れている: クローンを検出
+```
 
 トークンの更新、アクティベーション解除、再アクティベーションのたびに、サービスは受け取った `seq` を、最後に発行した値と比べる。リクエストはそれぞれ自分の ID（`jti`）を持ち、リクエストの `retry` のリストには、レスポンスが届かなかった前のリクエストの `jti` が入る（後述）。トークンの更新と再アクティベーションでは、次のように判定する。
 

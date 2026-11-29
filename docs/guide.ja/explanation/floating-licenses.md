@@ -85,6 +85,26 @@ stateDiagram-v2
 
 状態は `LeaseState` の値で、`Held`、`Retrying`、`Reclaiming`、`Lost`、`Released` の 5 つだ。
 
+アプリが返却するまで保持するリースでは、次のリクエストが送られる。それぞれは以下の節で説明する。
+
+```mermaid
+sequenceDiagram
+    participant A as アプリ（LicenseClient）
+    participant S as elm-server または elm-service
+    Note over A,S: オンプレミスでは、クライアントは先にサーバーを確かめる（後述の「サーバーライセンス」を参照）
+    A->>S: POST /v1/leases {feature, version, count}<br/>jwk 付きのプルーフ
+    Note over S: ロックの下でシートを数える
+    S-->>A: 201 リーストークン（seq、exp）
+    Note over A: リースを確かめる。状態は Held
+    loop リース期間の 3 分の 1 ごと
+        A->>S: POST /v1/leases/{id}/renew {seq}<br/>プルーフ
+        S-->>A: 200 新しいリーストークン（seq + 1）
+    end
+    A->>S: DELETE /v1/leases/{id}<br/>プルーフ
+    S-->>A: 204
+    Note over A: 状態は Released
+```
+
 ### 取得
 
 クライアントは、機能、アプリが使うその機能のバージョン、`count` を指定して `POST /v1/leases` を送る。サーバーはまだその鍵を知らないので、プルーフには公開鍵を入れる。サーバーは `201` とリーストークンを返す。`count` は 1 からその機能のシート数までの値でなければならず、範囲外なら `ELM_INVALID_ARGUMENT` が返る。オンプレミスでは、最初の取得のときにサーバーが本物かどうかも確かめる（後述）。両方のプログラムのすべてのリースのルートと、その本文とレスポンスは、[デバイスのプロトコル](../reference/device-protocol.md)にある。
@@ -116,6 +136,20 @@ stateDiagram-v2
 レスポンスが届かないとき、サーバーは、誰も持っていないリースを発行しているかもしれない。そのリースは、期限が切れるまでシートを使う。借用なら、借用の期間のあいだずっと使う。そのあとのリクエストがこのリースを指すことはなく、クライアントはリース ID も知らない。
 
 そこでクライアントは、呼び出しがエラーを返す前に、レスポンスを受け取らなかったリクエストのプルーフ ID（`jti`）を指定して `DELETE /v1/leases/requests/{jti}` を送る。サーバーは、そのリクエストに発行したリースを消す。消すのは、リースが同じインストール鍵に紐付いていて、その後に更新されていないときだけだ。レスポンスが別のリクエストのリースを運んできた場合、そのリースは消えない。この方法で返却した借用は早期返却として数えられ、[早期返却](#早期返却)と同じ上限がかかる。拒否されたら、借用は期限が切れるまでシートを使う。止まったリースは、ほかの返却と同じく `ELM_CLONE_DETECTED` で拒否される。
+
+図は、レスポンスが届かなかった取得の例だ。借用も同じ流れになる。
+
+```mermaid
+sequenceDiagram
+    participant A as アプリ（LicenseClient）
+    participant S as elm-server または elm-service
+    A->>S: POST /v1/leases、jti が J のプルーフ
+    S--xA: 201 リーストークン。途中で失われたか、受け取られなかった
+    A->>S: DELETE /v1/leases/requests/J<br/>jwk 付きのプルーフ
+    Note over S: J に発行したリースを消す。ただし、同じ鍵に紐付いていて、<br/>その後に更新されていないときだけ
+    S-->>A: 204
+    Note over A: 呼び出しは取得のエラーを返す
+```
 
 どちらの場合も、呼び出しは取得や借用のエラーを返し、この返却で `LeaseStateChanged` のイベントは発生しない。返却にも 30 秒の上限があるので、接続を受け付けたまま応えないサーバーへの取得は、60 秒ほどかかることがある。デバイスから出なかった取得や借用には、返却を送らない。サーバーはそれを受け取っていないからだ。接続を拒否されたものが、これにあたる。この場合、呼び出しはすぐに戻る。接続ができるまでのあいだなど、リクエストを少しも書き込まないうちに 30 秒の上限やアプリのキャンセルで終わったものも同じだ。上限で終わった場合、取得は 30 秒ほどで戻る。
 
@@ -154,6 +188,22 @@ stateDiagram-v2
 3. ピンを確かめる。アプリが `ExpectedServerLicenseId`（C では `expected_server_license_id`）を設定していれば、ライセンス ID がその値と一致しなければならない。設定していなければ、クライアントはその URL で最初に受け取ったサーバーライセンスを信頼する。そのライセンス ID と `cnf.jkt` をインストール鍵と同じ場所に保存し、以降の接続のたびに一致を求める。
 4. 以降は、そのサーバーのリースを `cnf.jkt` の鍵で検証する。
 
+```mermaid
+sequenceDiagram
+    participant A as アプリ（LicenseClient）
+    participant S as elm-server
+    A->>S: GET /v1/server/license
+    S-->>A: 200 {"license", "key"}
+    Note over A: サーバーライセンスをルート鍵から検証する。kind: server であること。<br/>鍵のサムプリントが cnf.jkt と一致すること。<br/>ピン: ExpectedServerLicenseId、またはここで最初に受け取ったライセンス
+    alt サムプリントかピンが違う
+        Note over A: ELM_SERVER_PIN_MISMATCH。このサーバーからはリースを受け取らない
+    else すべての確認に通る
+        A->>S: POST /v1/leases
+        S-->>A: 201 サーバーのインストール鍵で署名したリーストークン、<br/>ELM-Server-License: サーバーライセンスのトークン ID
+        Note over A: リースを cnf.jkt の鍵で検証する。<br/>サーバーライセンスの範囲内であること
+    end
+```
+
 トライアルや標準のライセンスで偽のサーバーを動かすことはできない。手順 2 で `kind: server` を求めるからだ。本物のサーバーライセンスを別のマシンにコピーしても使えない。リースは `cnf.jkt` が指す鍵で署名されていなければならず、その鍵はライセンスを受けたサーバーの外に出ないからだ。管理者がその鍵もライセンスと一緒にコピーすれば、サーバーのコピーが動く。それが見つかるのは、`elm-service` からの次のサーバーライセンスの更新のときだけで、手作業で発行したライセンスなら見つからない（[起こりうる問題と対処](#起こりうる問題と対処)）。サーバーがライセンスを更新すると、そのあとのレスポンスの `ELM-Server-License` ヘッダーに新しいトークン ID が入り、クライアントは手順 1〜3 をやり直す。
 
 管理者がサーバーを別のマシンに移すと、鍵が変わる。`ExpectedServerLicenseId` を設定していれば、ライセンス ID が同じである限り、クライアントは新しい鍵を受け入れる。設定していなければ、アプリが `ResetServerPin`（C では `elm_client_reset_server_pin`）を呼ぶまで、ピンの確認で新しいサーバーは拒否される。
@@ -171,7 +221,40 @@ stateDiagram-v2
 - **データフォルダー。** 1 つのフォルダーに、サーバーのインストール鍵、時刻の状態、`elm-service` から受け取ったアクティベーション（`activation.json`）、管理者トークン、ローカルの管理 API のソケットのファイル（同じマシンのプログラムどうしが、ポートの代わりに接続に使うファイル）、ロックファイル `server.lock`、借用の記録、既定では利用ログを置く。データフォルダーは、ローカルのファイルシステムに置く。場所は `dataDirectory` の設定で指定する。指定しなければ、サーバーはその `product` のマシンスコープの鍵のフォルダーを使う。たとえば `%ProgramData%\ElasticLM\<product>\` や `/var/lib/elasticlm/<product>/` だ（[デバイスとプルーフ](devices-and-proofs.md)を参照）。同じマシンでマシンスコープを使う同じ製品のアプリも、このフォルダーを使う。そのため、両者が 1 つのインストール鍵と 1 つの `activation.json` を共有してしまう。保存されたアクティベーションがサーバーライセンスでなければ、`elm server` のアクティベーションのコマンドも、サーバー自身によるライセンスの更新も、`ELM_INVALID_STATE` で止まる。サーバーには専用の `dataDirectory` を指定すること。
 - **利用ログ。** サーバーは、リース、借用、返却、管理操作のすべてと、1 分ごとに数えた拒否の数を、日ごとのファイル `usage-<UTC time>.jsonl` に書き込む。既定の場所はデータフォルダーだ（`log.usage`）。ファイルはブロックごとにサーバーの鍵で署名され、各ファイルは前のファイルとチェーンでつながっている。そのため、書き換えられたファイル、欠けたファイル、途中で切られたファイルを `elm log verify` で見つけられる。ただし、次のものは見つけられない。最新のファイルの削除や、最後の署名のあとでの切り詰め。いちばん古いファイルの削除。サーバーが止まっているあいだの、新しいほうのファイルの削除や、署名の行の直後での最新のファイルの切り詰め（次の起動が、残ったファイルからチェーンを続けるため）。サーバーの鍵を持つ者が書き直したログ（[セキュリティモデル](security-model.md#顧客のライセンスサーバー上)）。書き終えたファイルのコピーがあれば、コピーしたファイルへのこうした改ざんもわかる（[利用ログを検証する](../how-to/verify-the-usage-log.md#書き終えたファイルのコピーを取っておく)）。利用ログは監査や課金の問い合わせのための記録で、シートの数え方はこのログに依存しない。ElasticLM はこのログをベンダーにもほかのどこにも送らない。古いファイルは、削除するまで残る。ベンダーから求められたときは、ベンダーも `elm log verify` でログを検証できる。
 
+利用ログのファイルは、次のように署名され、チェーンでつながる。
+
+```mermaid
+flowchart LR
+    subgraph F1["日ごとのファイル"]
+        L1["行"] --> A1["署名の行（auth）: 1 つ前の署名の行より<br/>あとの行に署名する"]
+    end
+    subgraph F2["次の日ごとのファイル"]
+        C2["最初の行（chain.start）: 前のファイルと、<br/>その最後の署名の行のハッシュを指す"] --> L2["行"] --> A2["署名の行（auth）"]
+    end
+    A1 --> C2
+```
+
 Windows では、`elm-server` に、Windows 10 バージョン 1803 か Windows Server 2019、またはそれ以降が要る（[elm-server の設定](../reference/server-configuration.md)）。
+
+`elm-service` が発行するサーバーライセンスも、ほかのデバイスのライセンスと同じようにアクティベーションし、更新する。
+
+```mermaid
+sequenceDiagram
+    participant Ad as 顧客の管理者
+    participant E as elm（elm server のコマンド）
+    participant Srv as elm-server
+    participant Svc as elm-service
+    Ad->>E: ライセンスキーを指定して elm server activate
+    E->>Svc: POST /v1/activations<br/>サーバーのインストール鍵によるプルーフ
+    Svc-->>E: 201 サーバーライセンス（seq 1）
+    E->>E: サーバーライセンスのファイルを書き込む（--license）
+    Ad->>Srv: サーバーを起動する
+    Note over Srv,Svc: service.url を指定していれば、ファイルがトークンの更新を始める時期に入ったとき
+    Srv->>Svc: POST /v1/activations/{id}/refresh {seq}
+    Svc-->>Srv: 200 新しいサーバーライセンス（seq + 1）
+    Srv->>Srv: ファイルを書き込み、止まらずに読み込む
+    Note over Ad,Svc: service.url がなければ: elm server refresh-request で作ったリクエストファイルを<br/>elm-service に提出し、elm server import で取り込む
+```
 
 `service.url` にベンダーの `elm-service` を指定していれば、サーバーはライセンスをオンラインで更新する。指定していなければ、管理者が `elm server refresh-request` と `elm server import` で更新する（[elm-service でサーバーライセンスをアクティベーションする](../how-to/activate-a-server-license-with-elm-service.md)）。この更新のたびに、サービスは `seq` を使って、コピーされたサーバーマシンを見つけられる。`elm-service` に接続できない間も、サーバーはライセンスの有効期限に猶予期間を足した時点まではシートを貸し出し続け、それを過ぎると新しい取得とリースの更新を拒否する。手作業で発行したサーバーライセンスは、サービスを通じて更新されることがないので、コピーされたサーバーは検出されない。コピーが動く期間を限るのは、ライセンスの有効期限だ。有効期限のないサーバーライセンスを手作業で発行するとき、`elm` は警告を 2 つ出す（[`elm license issue`](../reference/elm-cli.md#elm-license-issue)）。更新するには、ベンダーが新しいファイルを発行し、管理者がそれを `elm server reload` で読み込ませる（[サーバーライセンスを更新する](../how-to/renew-a-server-license.md)）。手作業で発行したファイルには `seq` がないので、サーバーはそのファイルを置き換える前のファイルと比べない。そのため、与えるものを減らす更新のあとでも、管理者は古いファイルを、その期限が切れるまではもう一度読み込ませることができる。サーバーのシートを減らせるようにしておく必要があるベンダーは、期限を短くしてファイルを発行するか、サーバーを `elm-service` でアクティベーションする。
 
@@ -214,6 +297,30 @@ sequenceDiagram
 借用は、アプリがネットワークから離れて使える長いリースだ。たとえば出張に持っていくノート PC で使う。アプリは期間を指定して `BorrowLeaseAsync`（C では `elm_client_borrow_lease`）を呼ぶ。トークンには `brw: true` が入る。
 
 借用はリースの更新をせず、`exp` まで有効だ。クライアントは借用を、その検証に必要なものと一緒に、インストール鍵と同じ場所に保存する（[クライアントが保存するファイル](../reference/formats.md#クライアントが保存するファイル)を参照）。アプリの再起動後は、`GetBorrowedLeases` がサーバーに問い合わせずにこれらのファイルを読み、もう一度確かめる。ファイルを保存できなければ、借用は `ELM_INTERNAL_ERROR` で失敗し、クライアントはサーバーにその借用の返却を頼む（[レスポンスが届かなかったとき](#レスポンスが届かなかったとき)を参照）。この返却は早期返却として数えられ、サーバーが拒否したら、シートは借用の期限まで使用中のままになる。借用の期限が切れてもイベントは発生せず、状態は `Held` のままなので、アプリは借用に頼る前に、`ExpiresAt`（C では `elm_lease_expires_at`）を現在時刻と比べる必要がある。クライアントを破棄しても、借用は返却されない。リクエストにはマシンフィンガープリントが必要だ（ないと `400` と `ELM_FINGERPRINT_UNAVAILABLE` になる）。
+
+`elm-server` から借用し、早期返却する流れは次のとおりだ。
+
+```mermaid
+sequenceDiagram
+    participant A as アプリ（LicenseClient）
+    participant S as elm-server
+    A->>S: POST /v1/leases {feature, version, count, borrow, fingerprints}<br/>jwk 付きのプルーフ
+    S->>S: 借用を借用の記録に書き込む
+    S-->>A: 201 brw: true のリーストークン
+    A->>A: インストール鍵と同じ場所に保存する
+    Note over A: ネットワークから離れているあいだは、GetBorrowedLeases が保存したファイルを<br/>読んで確かめる。借用はリースの更新をしない
+    opt 早期返却
+        A->>S: DELETE /v1/leases/{id}<br/>jwk 付きのプルーフ
+        alt 上限の範囲内で、サーバーライセンスが影響のある形で変わっていない
+            S->>S: 返却を借用の記録に書き込む
+            S-->>A: 204
+            A->>A: 保存した借用を削除する。状態は Released
+        else それ以外
+            S-->>A: 409 ELM_RETURN_NOT_ALLOWED
+            Note over A: 借用は保存されたまま、exp まで有効
+        end
+    end
+```
 
 ### 3 つの上限
 

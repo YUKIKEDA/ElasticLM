@@ -139,6 +139,17 @@ The service issues node-locked tokens with a short life and refreshes them onlin
 - `refreshWindow` (default 20 days) sets `refresh`: the client starts to refresh when less than this remains.
 - `gracePeriod` (default 7 days) sets `grace`.
 
+With the defaults, one token goes through these times:
+
+```mermaid
+flowchart LR
+    I["Day 0: the token is issued (iat)"] -- "valid" --> R["Day 10: the client starts to refresh<br/>(exp minus refresh)"]
+    R -- "valid; a failed refresh is tried again every hour" --> E["Day 30: exp<br/>(tokenLifetime after iat)"]
+    E -- "valid, InGracePeriod; still tried every hour" --> G["Day 37: exp plus grace"]
+    G --> X["ELM_EXPIRED until a refresh succeeds"]
+    R -. "a refresh succeeds: a new token" .-> I
+```
+
 With the defaults, a device starts refreshing 10 days after it received its token. If the service cannot be reached, the app keeps working while the token is inside its expiry and grace period, and the client tries again every hour. With the defaults, a device that cannot refresh keeps working for up to 37 days after its last refresh (30 days of token lifetime plus 7 days of grace) and then stops with `ELM_EXPIRED` until it refreshes.
 
 The grace period exists so that a short network outage near the expiry does not stop users. The verifier reports it (`InGracePeriod`), so the app can warn the user that it needs to connect. A trial license always has a grace period of `0`.
@@ -166,7 +177,15 @@ An unbound license has neither `cnf` nor `fp` and passes on any machine. Use it 
 
 A licensee could set the device clock back to keep using an expired token. The clock guard detects this:
 
-1. For every token that passes steps 1 to 6, the guard records the later of the current time and the token's `iat` as the "last time seen".
+```mermaid
+flowchart TD
+    T["A token passed steps 1 to 6"] --> L["Last time seen: the later of the kept state and the token's iat.<br/>A state that is missing or unreadable, or whose signature fails, counts as none"]
+    L --> C{"Is the clock earlier than<br/>the last time seen minus the allowed skew?"}
+    C -- yes --> CT["ELM_CLOCK_TAMPERED"]
+    C -- no --> W["Keep the later of the clock and the last time seen"]
+```
+
+1. For every token that passes steps 1 to 6, unless step 2 below finds the clock set back, the guard records the later of the current time and the token's `iat` as the "last time seen".
 2. If the current time is earlier than the last time seen minus the allowed skew, the clock has been set back, and the result is `ELM_CLOCK_TAMPERED`.
 3. The state is kept in a file (`FileClockGuard` in .NET; in C, the file `clock` in the installation's folder unless `clock_guard_path` names another). When an installation key is available, the state is signed with it, and a state whose signature fails is treated as missing. Where each client keeps the state is in [Files the client keeps](../reference/formats.md#files-the-client-keeps).
 4. A state that is missing, edited, or unreadable falls back to the `iat` of the token being verified. The token's `iat` comes from the signer's clock, so whatever happens to the state, the clock can never be set back before the token was issued.

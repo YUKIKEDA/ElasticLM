@@ -136,6 +136,19 @@ The service's signing key status in the administration API returns the key ID, t
 
 ### Replacing a signing key
 
+```mermaid
+sequenceDiagram
+    participant V as Vendor (elm)
+    participant S as elm-service
+    participant D as Device (app)
+    V->>V: elm key signing create, then elm key certify with the root key
+    V->>S: New signing key file and certificate files, then a restart
+    Note over S: Signs with the new key from the restart on
+    Note over D: Before its next refresh, the device's file signed by the old key<br/>keeps verifying, as long as the old key ID is not revoked
+    D->>S: POST /v1/activations/{id}/refresh
+    S-->>D: License file signed by the new key, with its certificate
+```
+
 1. Create a new signing key and certify it with the root key.
 2. Replace the signing key file and its certificate files given to `elm-service`, and restart it. The service reads one signing key at start, so the new key signs from the restart on.
 3. Tokens already signed by the old key keep verifying, even after the old certificate's period ends, because each license file carries the old certificate and the issue-time rule applies. This lasts as long as the old key is not on the revoked list.
@@ -146,6 +159,14 @@ No app update is needed, because the app trusts the root key, not the signing ke
 ### Replacing a root key
 
 A root key change does need an app update, and the order matters:
+
+```mermaid
+flowchart LR
+    N["New root key"] --> A["1 Ship an app version whose trust store<br/>holds the old and the new root public key"]
+    A --> B["2 Wait until the apps in use<br/>carry the new root"]
+    B --> C["3 Certify signing keys<br/>with the new root"]
+    N -. "used to certify first, skipping 1 and 2" .-> E["Apps that do not know it<br/>refuse the new licenses: ELM_UNTRUSTED_KEY"]
+```
 
 1. Ship an app version whose trust store holds both the old and the new root public key.
 2. Wait until the apps in use carry the new root.
@@ -159,7 +180,17 @@ A leaked signing key lets the thief sign any license that the chain accepts. Bec
 
 The answer is the list of revoked key IDs in the trust store. When a key ID is on that list, the verifier rejects any license or cloud lease token signed by that key with `ELM_KEY_REVOKED` before it reads the payload, and it ignores certificates for that key. A certificate signed by a revoked root key ID is ignored too.
 
-What protects apps is only the trust store built into them. The vendor's response to a leak:
+What protects apps is only the trust store built into them. The figure shows where a revoked key ID must go, and what each place stops:
+
+```mermaid
+flowchart LR
+    ID["Leaked signing key ID"]
+    ID -- "app update: revoked key IDs in the trust store" --> App["App: refuses license and cloud lease tokens<br/>signed by that key, with ELM_KEY_REVOKED"]
+    ID -- "trust.revokedKeyIds" --> Svc["elm-service: refuses to start with that key"]
+    ID -- "trust.revokedKeyIds" --> Srv["elm-server: refuses a server license signed by it"]
+```
+
+The vendor's response to a leak:
 
 1. Replace the signing key as described above.
 2. Issue the legitimate licenses again with the new key. Devices that refresh online move to new-key tokens at their next refresh. Licensees who received license files by hand need new files. A server activated with `elm-service` gets a new-key server license at its next refresh, online or by refresh files; a server license issued by hand with `elm` must be issued again.

@@ -64,6 +64,27 @@ ElasticLM のほかの機能は、すべて 1 つの仕組みの上に成り立�
 2. **鍵証明書**は、「この署名鍵は、この日までライセンス（またはリース、ログ）に署名してよい」という内容をルート鍵で署名したものだ。
 3. **署名鍵**は、ライセンストークンに署名する。`elm-service` や `elm` が持つのはこの鍵だ。
 
+図は、どの鍵が何に署名するかと、ライセンスファイルがアプリに何を運ぶかを示す。
+
+```mermaid
+flowchart LR
+    subgraph Vendor["ベンダー"]
+        Root["ルート鍵（オフラインで保管）"]
+        SK["署名鍵（elm-service か elm が持つ）"]
+    end
+    subgraph LicFile["ライセンスファイル（.elmlic）"]
+        Cert["鍵証明書: この署名鍵は、ある日までライセンスに署名してよい"]
+        Tok["ライセンストークン: 製品、機能、有効期限、デバイス"]
+    end
+    subgraph App["アプリ"]
+        TS["トラストストア: ベンダーのルート公開鍵"]
+    end
+    Root -- "署名する" --> Cert
+    SK -- "署名する" --> Tok
+    TS -- "ルート鍵の署名を確かめる" --> Cert
+    Cert -- "検証に使う鍵を渡す" --> Tok
+```
+
 アプリが信頼するのはルート鍵だけなので、ベンダーはアプリを出し直さずに署名鍵を入れ替えられる。詳しくは[トラストチェーン](trust-chain.md)で説明する。検証の順序は[ライセンスファイルと検証](license-files-and-verification.md)にある。
 
 ライセンスは署名してあるだけで、暗号化はしていない。ファイルを持っていれば誰でも中身を読めるが、署名鍵がなければ中身を変えることも、新しく作ることもできない。
@@ -85,13 +106,17 @@ flowchart LR
         Billing["販売・課金システム"]
     end
     subgraph Customer["顧客"]
+        File["手作業で発行したライセンスファイル（.elmlic）"]
         Srv["elm-server"]
-        App1["ElasticLM.Client を組み込んだ .NET アプリ"]
-        App2["libelasticlm を組み込んだ C/C++ アプリ"]
+        App1[".NET アプリ: ElasticLM.Licensing、<br/>ElasticLM.Client、トラストストア"]
+        App2["C/C++ アプリ: libelasticlm、トラストストア"]
         CLI2["elm"]
     end
     Root -. "鍵証明書" .-> CLI1
-    CLI1 -- "署名鍵の鍵証明書" --> Svc
+    CLI1 -- "署名鍵とその鍵証明書" --> Svc
+    CLI1 -- "elm license issue" --> File
+    File -- "オフラインで検証" --> App1
+    File -- "オフラインで検証" --> App2
     Svc --- DB
     IdP -- "管理者のログイン" --> Svc
     Billing -- "API キー" --> Svc
@@ -106,6 +131,7 @@ flowchart LR
 図の読み方は次のとおり。
 
 - ベンダーは `elm` とルート鍵で署名鍵とその鍵証明書を作り、両方を `elm-service` に渡す。
+- サービスを使わないときは、ベンダーが `elm license issue` でライセンスファイルを発行し、顧客に渡す。アプリは、`ElasticLM.Licensing` か `libelasticlm` を使い、トラストストアにあるルート公開鍵でこのファイルをオフラインで検証する。`elm-service` が発行したライセンスファイルも、同じように検証する。
 - `elm-service` は、製品、機能、ポリシー、ライセンス、アクティベーション、リースを SQLite か PostgreSQL に保存する。ベンダーの管理者はベンダーの ID プロバイダーでログインし、ベンダーのシステムは API キーを使う。
 - アプリは、ライセンスキーをアクティベーションするとき、トークンを更新するとき、トライアルを始めるとき、クラウドからシートを借りるときに `elm-service` と通信する。
 - 顧客側の `elm-server` は、ほかのデバイスと同じように `elm-service` でアクティベーションする。そのあとは顧客のネットワーク上のアプリにシートを貸し出す。顧客の管理者は、同じマシンから `elm` でサーバーを管理する。
