@@ -122,7 +122,7 @@ stateDiagram-v2
 | 設定 | 値 | 既定 | 決めること |
 | --- | --- | --- | --- |
 | `licenseKind` | `standard`、`trial`、`server` | `standard` | トークンの種類。`server` は `elm-server` 用（[フローティングライセンス](floating-licenses.md)を参照） |
-| `binding` | `unbound`、`nodeLocked` | `nodeLocked` | ライセンスをデバイスに紐付けるか。`unbound` のライセンスはアクティベーションをせず、ファイルは管理 API から発行する（[`POST /v1/admin/licenses/{id}/file`](../reference/administration-api.md#post-v1adminlicensesidfile)） |
+| `binding` | `unbound`、`nodeLocked` | `nodeLocked` | ライセンスをデバイスに紐付けるか（注 1） |
 | `maxActivations` | 1〜100,000 | 1 | 同時にアクティベーションを保持できるデバイスの台数。ライセンスごとに別の値を設定できる |
 | `deactivationLimit` | 0〜100,000、またはなし | なし（無制限） | デバイスがこのライセンスのアクティベーション解除をできる回数の合計 |
 | `expirationBasis` | `fromIssue`、`fromFirstActivation` | `fromIssue` | ライセンスの `duration` を、作成時から数えるか、最初のアクティベーションから数えるか |
@@ -131,7 +131,7 @@ stateDiagram-v2
 | `refreshWindow` | 秒 | 20 日 | ファイルの有効期限までの残りがこれより短くなると、アプリがトークンの更新をする |
 | `gracePeriod` | 秒 | 7 日 | ファイルの有効期限が切れたあと、アプリが動き続けられる期間 |
 | `fingerprintMatching` | `ignore`、`any`、`all` | `any` | マシンフィンガープリントの照合方法（[デバイスとプルーフ](devices-and-proofs.md)を参照） |
-| `cloneStrategy` | `deny`、`flag` | `deny` | クローンを検出したときの動作（後述）。クラウドのフローティングのポリシーは、クローンされたリースにもこれを適用する。サーバーライセンス用のポリシーは、これをサーバーライセンスに書き込むこともする（[再試行とクローン](floating-licenses.md#再試行とクローン)） |
+| `cloneStrategy` | `deny`、`flag` | `deny` | クローンを検出したときの動作（後述。注 2） |
 | `floating` | `none`、`onPremises`、`cloud` | `none` | シートをリースとして貸し出すか。貸し出すなら、顧客の `elm-server` と `elm-service` のどちらが貸し出すか |
 | `leaseDuration` | 2 分〜24 時間（秒で指定） | 10 分 | 1 つのリースの有効期間。この期間内にリースの更新が必要になる |
 | `overage` | パーセント、またはなし | なし | 購入したシート数を超えて貸し出せるシートの数 |
@@ -141,6 +141,13 @@ stateDiagram-v2
 | `clientInfoStrategy` | `none`、`hostAndUser` | `none` | アプリが送るホスト名と OS のユーザー名をサービスが保存するか |
 | `trialDuration` | 秒 | 14 日 | `trial` のポリシーでのトライアルの期間 |
 | `trialDailyLimit` | 1〜100,000 | 1,000 | 製品がどの 24 時間をとっても出せるトライアルの数。ポリシーが製品のトライアルのポリシーであるあいだだけ使う |
+
+注:
+
+1. `unbound` のライセンスはアクティベーションをせず、ファイルは管理 API から発行する（[`POST /v1/admin/licenses/{id}/file`](../reference/administration-api.md#post-v1adminlicensesidfile)）。
+2. アクティベーション以外での `cloneStrategy`（[再試行とクローン](floating-licenses.md#再試行とクローン)）:
+   - クラウドのフローティングのポリシーは、クローンされたリースにもこれを適用する。
+   - サーバーライセンス用のポリシーは、これをサーバーライセンスにも書き込む。
 
 フローティングの設定は[フローティングライセンス](floating-licenses.md)で説明している。製品でトライアルを提供するには、製品の `trialPolicyId` に `trial` のポリシーを 1 つ指定する（後述の「トライアル」を参照）。
 
@@ -220,7 +227,7 @@ sequenceDiagram
 
 ## トークンの更新
 
-クライアントは、ファイルの有効期限から `refreshWindow` を引いた時刻にタイマーを設定する。既定の値では、ファイルの発行から 10 日後だ。
+クライアントは、ファイルの有効期限から、そのファイルが持つ、トークンの更新を始める期間を引いた時刻にタイマーを設定する。既定の値では、ファイルの発行から 10 日後だ。
 
 その時刻になると、クライアントは本文に `{seq}` を入れ、プルーフを付けて [`POST /v1/activations/{id}/refresh`](../reference/device-protocol.md#post-v1activationsidrefresh) を送る。アプリが `RefreshAsync` を呼んでもよい。
 
@@ -228,7 +235,7 @@ sequenceDiagram
 sequenceDiagram
     participant A as アプリ（ActivationClient）
     participant S as elm-service
-    Note over A: ファイルの有効期限から refreshWindow を引いた時刻にタイマーが発火する。<br/>または、アプリが RefreshAsync を呼ぶ
+    Note over A: ファイルの有効期限から、そのファイルが持つ、トークンの更新を始める期間を引いた時刻にタイマーが発火する。<br/>または、アプリが RefreshAsync を呼ぶ
     A->>S: POST /v1/activations/{id}/refresh {seq}<br/>ELM-Proof
     Note over S: プルーフの鍵がアクティベーションの鍵か確かめる。<br/>ライセンスの状態と seq を確かめる。
     S-->>A: 200 {"activationId", "license"}、seq + 1
@@ -520,9 +527,15 @@ flowchart TD
 | `ELM_PROOF_INVALID`（鍵が変わった） | 残す | `RefreshFailing`。以後、トークンを自動では更新しない |
 | ネットワークのエラー、`5xx`、`429` | 残す | `RefreshFailing` |
 | 成功のレスポンスだが保存できない（検証に通らない、または書き込めない） | 残す。リクエストの `jti` は `retry` に残る | `RefreshFailing` |
-| 成功のレスポンスだが、ライセンスファイルがこのリクエストへのレスポンスでない。別のアクティベーションのもの、`seq` が大きくないもの、`areq` が別のリクエストを指すもの（`ELM_REQUEST_MISMATCH`） | 残す。リクエストの `jti` は `retry` に残る | `RefreshFailing` |
+| 成功のレスポンスだが、ライセンスファイルがこのリクエストへのレスポンスでない（`ELM_REQUEST_MISMATCH`） | 残す。リクエストの `jti` は `retry` に残る | `RefreshFailing` |
 
 最後の 2 行の場合、サービスはそのリクエストで、すでに `seq` を進めていることがある。そのため、次のリクエストでは、クローンでなく再試行と判定されるように、その `jti` を指定する必要がある。
+
+最後の行で、ライセンスファイルがこのリクエストへのレスポンスでないのは、次のどれかに当たるときだ。
+
+- 別のアクティベーションのファイル
+- `seq` が大きくないファイル
+- `areq` が別のリクエストを指すファイル
 
 保存したファイルは、有効期限に猶予期間を足した時点まで使える。アプリは状態の変化を `StateChanged` イベントで知る。
 
@@ -537,11 +550,20 @@ flowchart TD
   - サービスは、アクティベーションごとに最新のオフラインのレスポンスしか保存しない。そのため、古いリクエストは 2 つ遅れていると判定され、`deny` ならアクティベーションが止まる。
   - ユーザーは、新しいリクエストファイルを作ったら古いものを捨てる必要がある。待機中のリクエストが置き換わったときは、アプリに通知が届く（`Replaced`）。
   - 1 台のデバイスでオンラインとオフラインのトークンの更新を混ぜるときも、同じ注意が必要だ。
-- **`activation.json` が壊れた場合、アクティベーションが止まった場合。**
-  - ファイルが壊れていると、`Check` は `ELM_MALFORMED` を返す。もう一度アクティベーションしても最後の `seq` を送れないので、クローンに見える。
+- **`activation.json` が壊れた場合。**
+  - `Check` は `ELM_MALFORMED` を返す。オフラインのリクエストの作成とインポートも同じだ。
+  - オンラインでもう一度アクティベーションしても、最後の `seq` を送れないので、クローンに見える。
+  - 管理者が古いアクティベーションを解除し、そのあとユーザーがオンラインでもう一度アクティベーションする。
+- **アクティベーションが止まった場合。**
   - `deny` で `ELM_CLONE_DETECTED` になったあとは、遅れているほうのコピーは自力では戻れない。
-  - どちらの場合も、管理者が古いアクティベーションを解除し、ユーザーがもう一度アクティベーションする。
-  - その前に、監査ログで `activation.clone` の行を確認する。この行には、鍵のサムプリント、送られた `seq`、最後に発行した `seq` が記録されている。
+  - デバイスは、止まったアクティベーションを保存したままだ。これを捨てるまでは、オンラインでもリクエストファイルでも、もう一度アクティベーションしようとすると `ELM_INVALID_STATE` で断られる。
+  - まず、監査ログで `activation.clone` の行を確認する。この行には、鍵のサムプリント、送られた `seq`、最後に発行した `seq` が記録されている。
+  - 次に、管理者が止まったアクティベーションを解除する。
+  - そのあと、デバイスが保存しているアクティベーションを、次のどれかの方法で捨てる。
+    - オンラインなら、アプリがアクティベーションを解除する（`DeactivateAsync`、C では `elm_activation_deactivate`）。サービスにはもうそのアクティベーションがないので、解除できたものとして扱われ、保存したファイルが消える。
+    - オンラインなら、アプリがトークンを更新してもよい（`RefreshAsync`、C では `elm_activation_refresh`）。サービスが `ELM_ACTIVATION_NOT_FOUND` を返し、保存したファイルが消える。
+    - ネットワークがなければ、アプリがアクティベーション解除のプルーフを作り（`CreateDeactivationProofAsync`、C では `elm_activation_create_deactivation_proof`）、保存したアクティベーションを消す。そのあと、そのプルーフを忘れさせる（`ForgetDeactivationProofAsync`、C では `elm_activation_forget_deactivation_proof`）。サービスにはもうそのアクティベーションがないので、プルーフをサービスに渡す必要はない。
+  - そのあと、ユーザーがもう一度アクティベーションする。
 - **製品が上限に達すると、トライアルが止まる。**
   - 製品が出すトライアルは、どの 24 時間をとっても `trialDailyLimit` 件までだ。
   - 求め続ける人は枠を使い切れる。その人が求め続けるあいだ、新しいトライアルは断られる。

@@ -2,9 +2,9 @@ English | [日本語](README.ja.md)
 
 # ElasticLM
 
-A software licensing platform for .NET and C/C++ applications. Vendors issue signed licenses. Apps verify them offline, activate them through a hosted service, or borrow floating (concurrent) seats from an on-premises license server. Every part is NativeAOT-compatible and ships as a single binary. All cryptography comes from .NET's own libraries.
+A software licensing platform for .NET and C/C++ applications. Vendors issue signed licenses. Apps verify them offline, activate them through a hosted service, or lease floating (concurrent) seats from an on-premises license server. Every part is NativeAOT-compatible, and each executable ships as a single binary. All cryptography comes from .NET's own libraries.
 
-> **Status:** 1.0 is not released yet. The commands and APIs below are those of the `main` branch.
+> **Status:** During the trial, ElasticLM is distributed as GitHub prereleases on the [Releases page](https://github.com/YUKIKEDA/ElasticLM/releases).
 
 ## What it does
 
@@ -37,6 +37,8 @@ Builds are made for `win-x64`, `win-arm64`, `linux-x64`, `linux-arm64`, `linux-m
 
 ## Try it
 
+Get `elm` from the newest release marked "Pre-release" on the [Releases page](https://github.com/YUKIKEDA/ElasticLM/releases): the archive `elm-<version>-<RID>` for your system. Check it first as [Checking a download](SECURITY.md#checking-a-download) describes. The tutorial [Issue a license and verify it in a .NET app](docs/guide/tutorials/verify-a-license-offline.md) gives each step.
+
 With `elm` on your path, create a root key, a signing key certified by it, and a license. Then verify the license.
 
 `elm` encrypts each private key with a passphrase. It reads the passphrase from `ELM_KEY_PASSPHRASE`, or asks for it when the variable is not set.
@@ -54,7 +56,9 @@ The root key only certifies signing keys. Keep `root.key.pem` offline. Your app 
 
 ## Documentation
 
-The user documentation is in [`docs/guide/`](docs/guide/README.md), and in Japanese in [`docs/guide.ja/`](docs/guide.ja/README.md). It explains how ElasticLM works, how its parts trust each other, and what it protects against. From 1.0 it is also published as a site.
+The user documentation is in [`docs/guide/`](docs/guide/README.md), and in Japanese in [`docs/guide.ja/`](docs/guide.ja/README.md). It explains how ElasticLM works, how its parts trust each other, and what it protects against.
+
+Each prerelease also includes the documentation as `elasticlm-docs-<version>.zip`, which describes that prerelease.
 
 Security reports go through [`SECURITY.md`](SECURITY.md).
 

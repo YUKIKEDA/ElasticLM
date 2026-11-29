@@ -201,13 +201,17 @@ flowchart TD
 6. **発行時刻。** `iat` が「現在時刻＋許容するずれ」より後なら `ELM_CLOCK_TAMPERED` になる。
 7. **時刻巻き戻し対策。** 時計が戻されていれば（後述）、`ELM_CLOCK_TAMPERED` になる。
 8. **種類。** ライセンスの `kind` が要件の求める種類と違えば `ELM_WRONG_KIND` になる。
-   - 検証側の `AcceptTrialAsStandard` オプションがオンの間は、`standard` を求める要件でも `trial` のライセンスを受け付ける。このオプションは既定でオンだ。
-   - オフにすると、標準のライセンスを求める場面ではトライアルを拒否する。
+   - 検証側の `AcceptTrialAsStandard` オプションがオンの間は、`standard` を求める要件でも `trial` のライセンスを受け付ける。このオプションは既定でオンだ。C では逆の意味のオプション `reject_trial_as_standard` があり、既定は 0 だ。
+   - `AcceptTrialAsStandard` をオフにすると（C では `reject_trial_as_standard` を 1 にすると）、標準のライセンスを求める場面ではトライアルを拒否する。
    - `server` のライセンスを受け付けるのは `server` を求める要件だけで、`server` を求める要件もほかの種類は受け付けない。
 9. **製品。** `prd` が要件の製品 ID と違えば `ELM_WRONG_PRODUCT` になる。
 10. **マシン。**
     - トークンに `cnf` があれば、要件のインストール識別情報が同じ鍵のサムプリントを持っていなければならない。違えば `ELM_WRONG_INSTALLATION` になる。
-    - 次に、`fpm` が `ignore` でなければ、`fp` をマシンのフィンガープリントと比べる。
+    - 次に、`fp` をマシンのフィンガープリントと比べる。ただし、次の場合は比べない。
+      - トークンに `fp` がないとき
+      - `fpm` が `ignore` のとき
+      - クライアントが、接続先の `elm-server` のサーバーライセンスを確かめるとき。そのライセンスのフィンガープリントは、サーバーのマシンのものだ。
+    - `fp` を比べるときは、次のようになる。
       - マシンからフィンガープリントが 1 つも得られなければ `ELM_FINGERPRINT_UNAVAILABLE` になる。
       - `fpm` の示す比べ方で一致しなければ `ELM_FINGERPRINT_MISMATCH` になる。
 11. **有効期限。**
@@ -391,7 +395,7 @@ C では、`elm_verifier_verify` がエラーコードを返し、成功すれ�
 | `ELM_UNTRUSTED_KEY`、`ELM_CERTIFICATE_EXPIRED`、`ELM_KEY_REVOKED` | トラストチェーンの問題 | [トラストチェーン](trust-chain.md)を参照 |
 | `ELM_BAD_SIGNATURE` | 署名の後でトークンが書き換えられた | ファイルを取り直す。書き換えたファイルが検証に通ることはない |
 | `ELM_CLOCK_TAMPERED` | 時計が発行時刻か、最後に確認した時刻より遅れている | 時計を合わせる。オンラインでトークンを更新して記録をリセットする |
-| `ELM_WRONG_KIND` | ライセンスの `kind` が要件の求める種類と違う。たとえば、サーバーライセンスが必要な場面でトライアルを使った、`AcceptTrialAsStandard` がオフなのに標準のライセンスが必要な場面でトライアルを使った | アプリが求める種類と `AcceptTrialAsStandard` オプションを確かめる。正しい種類のライセンスを発行する |
+| `ELM_WRONG_KIND` | ライセンスの `kind` が要件の求める種類と違う。たとえば、サーバーライセンスが必要な場面でトライアルを使った、`AcceptTrialAsStandard` がオフなのに標準のライセンスが必要な場面でトライアルを使った | アプリが求める種類と `AcceptTrialAsStandard` オプション（C では `reject_trial_as_standard`）を確かめる。正しい種類のライセンスを発行する |
 | `ELM_WRONG_PRODUCT` | 別の製品のファイルである | アプリが渡す製品 ID と製品の `code` を見比べる |
 | `ELM_WRONG_INSTALLATION` | 別のデバイス向けに作ったファイルである。またはアプリがインストール識別情報を渡していない | このデバイスでアクティベーションする。インストール識別情報を渡す |
 | `ELM_FINGERPRINT_MISMATCH` | OS の再インストールや VM の移動などで、マシンのフィンガープリントが変わった | 今のフィンガープリントを持つトークンをデバイスに受け取らせる（表の下を参照） |
