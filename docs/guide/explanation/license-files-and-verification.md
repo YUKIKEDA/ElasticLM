@@ -201,13 +201,17 @@ flowchart TD
 6. **Issue time.** If `iat` is later than the current time plus the allowed skew, the result is `ELM_CLOCK_TAMPERED`.
 7. **Clock guard.** If the clock has been set back (see below), the result is `ELM_CLOCK_TAMPERED`.
 8. **Kind.** The license's `kind` must be the one the requirement asks for, or the result is `ELM_WRONG_KIND`.
-   - A `standard` requirement also accepts a `trial` license while the verifier's `AcceptTrialAsStandard` option is on, which is the default.
-   - With that option off, a trial is refused where a standard license is required.
+   - A `standard` requirement also accepts a `trial` license while the verifier's `AcceptTrialAsStandard` option is on, which is the default. In C, the opposite option `reject_trial_as_standard` is 0 by default.
+   - With `AcceptTrialAsStandard` off (C: `reject_trial_as_standard` set to 1), a trial is refused where a standard license is required.
    - A `server` license is accepted only by a `server` requirement, and a `server` requirement accepts nothing else.
 9. **Product.** `prd` must equal the requirement's product ID, or the result is `ELM_WRONG_PRODUCT`.
 10. **Machine.**
     - If the token has `cnf`, the requirement's installation identity must have the same key thumbprint, or the result is `ELM_WRONG_INSTALLATION`.
-    - Then, unless `fpm` is `ignore`, `fp` is compared with the machine's fingerprints:
+    - Then `fp` is compared with the machine's fingerprints, except in these cases:
+      - The token has no `fp`.
+      - `fpm` is `ignore`.
+      - A client checks the server license of the `elm-server` it connects to. That license's fingerprints are those of the server's machine.
+    - When `fp` is compared:
       - If the machine yields no fingerprint at all, the result is `ELM_FINGERPRINT_UNAVAILABLE`.
       - If they do not match as `fpm` says, it is `ELM_FINGERPRINT_MISMATCH`.
 11. **Expiry.**
@@ -391,7 +395,7 @@ The verifier does not decide what the app does.
 | `ELM_UNTRUSTED_KEY`, `ELM_CERTIFICATE_EXPIRED`, `ELM_KEY_REVOKED` | A trust chain problem | See [the trust chain](trust-chain.md) |
 | `ELM_BAD_SIGNATURE` | The token was edited after signing | Get the file again; an edited file never verifies |
 | `ELM_CLOCK_TAMPERED` | The clock is behind the issue time or behind the last time seen | Correct the clock; refresh online to reset the record |
-| `ELM_WRONG_KIND` | The license's `kind` is not the one the requirement asks for: for example a trial where a server license is required, or a trial where a standard license is required and `AcceptTrialAsStandard` is off | Check the kind the app requires and the `AcceptTrialAsStandard` option; issue a license of the right kind |
+| `ELM_WRONG_KIND` | The license's `kind` is not the one the requirement asks for: for example a trial where a server license is required, or a trial where a standard license is required and `AcceptTrialAsStandard` is off | Check the kind the app requires and the `AcceptTrialAsStandard` option (C: `reject_trial_as_standard`); issue a license of the right kind |
 | `ELM_WRONG_PRODUCT` | The file is for another product | Check the product ID the app passes against the product's `code` |
 | `ELM_WRONG_INSTALLATION` | The file was made for another device, or the app passed no installation identity | Activate this device; pass the installation identity |
 | `ELM_FINGERPRINT_MISMATCH` | The machine's fingerprints changed, for example after the OS was reinstalled or the VM was moved | Give the device a token with its current fingerprints (see below) |

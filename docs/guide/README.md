@@ -4,7 +4,12 @@ ElasticLM lets the vendor of a .NET or C/C++ application issue licenses, check t
 
 > **Status:** During the trial, ElasticLM is distributed as GitHub prereleases on the [Releases page](https://github.com/YUKIKEDA/ElasticLM/releases).
 >
-> Each prerelease includes this documentation as `elasticlm-docs-<version>.zip`. Extract it and open `index.html` to read the pages that describe that prerelease. [All pages](#all-pages) lists every page.
+> Each prerelease includes this documentation as `elasticlm-docs-<version>.zip`, with the pages that describe that prerelease. Extract it, then open one of these files:
+>
+> - `index.html` for the English pages.
+> - `ja/index.html` for the Japanese pages.
+>
+> [All pages](#all-pages) lists every page.
 
 ## How the documentation is organized
 
@@ -72,7 +77,7 @@ Your app embeds the root public keys and checks licenses, activations, or leases
    - [Activate a device without a network](how-to/activate-a-device-without-a-network.md): offline activation and refresh.
    - [Deactivate a device](how-to/deactivate-a-device.md): deactivation.
 8. [Revoke a signing key](how-to/revoke-a-signing-key.md): a how-to guide for what your app's trust store must list when the vendor revokes a signing key.
-9. [License files and verification](explanation/license-files-and-verification.md)
+9. [License files and verification](explanation/license-files-and-verification.md): what a license file carries and what your app checks.
 10. [Devices and proofs](explanation/devices-and-proofs.md): the installation key that identifies a device.
 11. Whichever your product uses:
     - [Activation](explanation/activation.md)
@@ -197,5 +202,5 @@ Explanation:
 
 - Reporting a vulnerability, and checking the files you download: [SECURITY.md](https://github.com/YUKIKEDA/ElasticLM/blob/main/SECURITY.md).
 - The `elm-service` container image:
-  - Building and checking it: [docs/container.md](https://github.com/YUKIKEDA/ElasticLM/blob/main/docs/container.md). The image is published from the first release that is not a prerelease.
+  - Building and checking it: [docs/container.md](https://github.com/YUKIKEDA/ElasticLM/blob/main/docs/container.md). A prerelease pushes no image.
   - Running it: [Run the service in a container](how-to/run-the-service-in-a-container.md).

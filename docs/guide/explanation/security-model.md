@@ -290,8 +290,8 @@ NuGet packages are signed again by nuget.org, which changes their bytes. Check a
 ### The container image
 
 - The container image `ghcr.io/yukikeda/elm-service` is pushed only by a release that is not a prerelease, such as `v1.0.0`. A prerelease such as `v1.0.0-rc.1` pushes no image.
-- The command to verify the image is added to `SECURITY.md` with the first release that pushes it.
-- Pull the image by the digest you verified, not by a tag such as `latest`, which can be moved to another image.
+- The release workflow attests the digest of the image it pushes. Neither `SECURITY.md` nor this site gives a command to check that attestation.
+- Pull the image by its digest, not by a tag such as `latest`, which can be moved to another image.
 - Trust only that image name, not a label that claims this repository.
 
 ### What stands behind a release
@@ -366,7 +366,12 @@ These are accepted: ElasticLM does not stop them. Other pages mention them in a 
   - An app checks each lease on its own: its feature, its seat count, its length, and its end must be inside the server license. Its end must also come no later than the feature's own end. But the app does not know the other leases.
   - The vendor cannot see how many leases are in use. A renewal of the server license does not report them, and the usage log can be rewritten.
   - Once the vendor stops renewing the server license, the leases end after its expiry plus grace period (30 and 7 days by default).
-- **A copied server machine** is found only at the next renewal of its server license from `elm-service`, up to 30 days later by default. A copy of a server whose license was issued by hand is never found; only that license's expiry ends it.
+- **A copied server machine** is found only when both copies have renewed the server license from `elm-service` since the copy was made. The copy that renews second sends a sequence number older than the service's.
+  - A server that renews online (`service.url`) renews at its file's expiry minus the file's refresh window: by default about 10 days after its previous renewal (the policy's `tokenLifetime` of 30 days less its `refreshWindow` of 20 days).
+  - So such a copy is found at the first renewal after it was made: by default from soon after the copy up to about 10 days later.
+  - While a copy cannot reach the service, it is not found. It is found at its first renewal once it reaches the service again. If it never does, its license ends at its expiry plus grace period.
+  - A server without `service.url` renews with request files. The copy is found when the administrator brings the service a renewal request that the second copy made after the copy.
+  - A copy of a server whose license was issued by hand is never found. Only that license's expiry, or the revocation of the signing key that signed it, ends its use.
 - **The administrator loads an older server license file again.**
   - The server checks a file loaded by hand as at a start. But it does not compare it with the file it replaces: a file issued with `elm license issue` has no sequence number.
   - After a renewal that grants fewer seats or features, an older file that has not expired keeps granting the old ones.
@@ -443,11 +448,11 @@ These are accepted: ElasticLM does not stop them. Other pages mention them in a 
 
   The attestations still look correct. Publishing the site still needs the owner's approval, and checking a download does not rely on this site.
 - **An attestation shows only which workflow built which commit.** A bad commit that the owner merged is attested correctly. Code review and CI protect the code itself.
-- **Image tags on GHCR can be moved.** Pull images by verified digest.
+- **Image tags on GHCR can be moved.** Pull images by digest.
 - **Vulnerabilities in the container base image** stay until the next ElasticLM release. Users of the single-binary `elm-service` get the OS's library updates.
 - **Dependabot does not warn about npm dependencies**, because it cannot read the lock files pnpm 12 writes.
   - CI's `pnpm audit` stands in, so an advisory published between pull requests waits for the next one.
-  - Three reviewed advisories in the site's build tools are accepted, because the affected functions are never called.
+  - Advisories in the site's build tools that were reviewed and whose affected functions are never called are accepted.
 - **This site shares its web origin with the owner's other GitHub Pages sites.** A compromised dependency of one of them could change these pages for a reader who opens it. This is one more reason the verify command is also in `SECURITY.md`.
 
 ## What each role must do

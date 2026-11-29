@@ -4,7 +4,12 @@ ElasticLM を使うと、.NET や C/C++ アプリのベンダーは、ライセ�
 
 > **状況:** 試験公開のあいだ、ElasticLM は [Releases のページ](https://github.com/YUKIKEDA/ElasticLM/releases)で GitHub のプレリリースとして配布する。
 >
-> 各プレリリースには、このドキュメントが `elasticlm-docs-<版>.zip` として入っている。展開して `index.html` を開けば、そのプレリリースの内容を説明するページを読める。全部のページは[ページの一覧](#ページの一覧)に挙げる。
+> 各プレリリースには、そのプレリリースを説明するこのドキュメントが `elasticlm-docs-<version>.zip` として入っている。展開して、次のどちらかのファイルを開く。
+>
+> - `index.html`: 英語のページ。
+> - `ja/index.html`: 日本語のページ。
+>
+> 全部のページは[ページの一覧](#ページの一覧)に挙げる。
 
 ## ドキュメントの構成
 
@@ -72,7 +77,7 @@ ElasticLM を使うと、.NET や C/C++ アプリのベンダーは、ライセ�
    - [ネットワークにつながらないデバイスをアクティベーションする](how-to/activate-a-device-without-a-network.md): オフラインのアクティベーションとトークンの更新。
    - [デバイスのアクティベーションを解除する](how-to/deactivate-a-device.md): アクティベーション解除。
 8. [署名鍵を失効させる](how-to/revoke-a-signing-key.md): ベンダーが署名鍵を失効させたときに、アプリのトラストストアに何を載せるかについてのハウツーガイド。
-9. [ライセンスファイルと検証](explanation/license-files-and-verification.md)
+9. [ライセンスファイルと検証](explanation/license-files-and-verification.md): ライセンスファイルが何を持ち、アプリが何を確かめるか。
 10. [デバイスとプルーフ](explanation/devices-and-proofs.md): デバイスを識別するインストール鍵。
 11. 次のうち、製品で使うほう:
     - [アクティベーション](explanation/activation.md)
@@ -197,5 +202,5 @@ ElasticLM がなぜこう作られているのかは、[設計上の選択](expl
 
 - 脆弱性の報告と、ダウンロードしたファイルの確かめ方: [SECURITY.md](https://github.com/YUKIKEDA/ElasticLM/blob/main/SECURITY.md)。
 - `elm-service` のコンテナイメージ:
-  - ビルドのしかたと確かめ方: [docs/container.md](https://github.com/YUKIKEDA/ElasticLM/blob/main/docs/container.md)。イメージは、プレリリースでない最初のリリースから公開する。
+  - ビルドのしかたと確かめ方: [docs/container.md](https://github.com/YUKIKEDA/ElasticLM/blob/main/docs/container.md)。プレリリースはイメージを push しない。
   - 動かし方: [サービスをコンテナで動かす](how-to/run-the-service-in-a-container.md)。

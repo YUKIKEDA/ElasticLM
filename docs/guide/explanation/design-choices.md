@@ -74,7 +74,7 @@ flowchart LR
 - PASETO v4.public, which needs Ed25519, missing from .NET 10's base class library.
 - A custom format, about 5% smaller at the cost of every existing tool.
 
-**Later.** The `alg` field and the 16 KiB token size limit leave room for post-quantum ML-DSA signatures. .NET 10 does not yet support them on every platform.
+**Room for other algorithms.** The `alg` field and the 16 KiB token size limit leave room for post-quantum ML-DSA signatures. .NET 10 does not support them on every platform.
 
 ## A root key that only certifies signing keys
 
@@ -243,15 +243,17 @@ For the record's files, lines, and how to verify it, see [Logs](../reference/log
 
 ## No high-availability pair for elm-server
 
-**Choice.** v1 has no redundant `elm-server` setup. The operating system's service manager restarts the server.
+**Choice.** ElasticLM has no redundant `elm-server` setup. The operating system's service manager restarts the server.
 
 **Reason.**
 
-- Clients renew every third of the lease time. So when the server stops, every lease has at least two thirds of its length left: about 6 minutes 40 seconds with the default 10 minutes.
-- `elm-server` aims to listen within 1 second of starting (on a Linux test machine it took about 0.1 s), and reclaim then restores the state.
-- Only a machine that stays down for more than about 6 minutes 40 seconds stops the apps.
+- Clients renew every third of the lease time. So when the server stops, every lease has from two thirds to all of its length left: from about 6 minutes 40 seconds to 10 minutes with the default 10 minutes.
+- `elm-server` aims to listen within 1 second of starting. On GitHub Actions' Linux runner (`ubuntu-latest`) it took from about 0.1 to 0.35 seconds.
+- Reclaim then restores the state.
+- A failed renewal is retried at most every 60 seconds, so a machine that stays down for more than about 5 minutes 40 seconds can stop apps.
+- One that stays down for more than 10 minutes stops every app that holds only normal leases. Borrowed leases last until their own end.
 
-**Rejected.** A cluster of servers that must agree, or independent servers that split the seats between them. Both are heavy for v1.
+**Rejected.** A cluster of servers that must agree, or independent servers that split the seats between them. Both are heavy to build and to run.
 
 ## Limiting what a server's own key can do
 
@@ -269,7 +271,7 @@ For the record's files, lines, and how to verify it, see [Logs](../reference/log
 **Reason.**
 
 - A server whose key has been taken can sign leases only inside the server license's bounds.
-- A copied server is found at its next refresh.
+- A copied server is found once both copies have refreshed.
 - The bounds hold for each lease, not for their number. With the key, leases can be signed for more seats than the server license grants. This lasts until the vendor stops renewing the server license and its expiry plus grace period pass ([the security model](security-model.md#on-the-customers-license-server)).
 
 **Rejected.** A long-lived server license, which would let a taken key or a copied server be used for good.
@@ -277,8 +279,9 @@ For the record's files, lines, and how to verify it, see [Logs](../reference/log
 **Cost.**
 
 - A server that cannot refresh stops lending when its server license's grace period ends.
-- A copied server is found only at its next refresh, which can be up to 30 days away with the defaults.
-- A server license issued by hand with `elm` is never refreshed, so only its expiry ends a copy's use.
+- A copied server is found only when both copies have refreshed since the copy was made.
+- With online refresh and the defaults, that is from soon after the copy up to about 10 days later ([the security model](security-model.md#on-the-customers-license-server)).
+- A server license issued by hand with `elm` is never refreshed. Only its expiry, or the revocation of the signing key that signed it, ends a copy's use.
 
 ## The administration API of elm-server listens on a socket file, not a port
 
@@ -312,7 +315,7 @@ For the record's files, lines, and how to verify it, see [Logs](../reference/log
 - `libelasticlm` is the .NET client published as a NativeAOT shared library with a C ABI.
 - The SQLite engine is built into `elm-service`.
 
-**Reason.** A single binary is easy to install, copy, and check against its published hash. On a Linux x64 build, the sizes are about:
+**Reason.** A single binary is easy to install, copy, and check against its published hash. The sizes of the `linux-x64` builds, measured on GitHub Actions' Linux runner (`ubuntu-latest`), are about:
 
 | Binary | Size |
 | --- | --- |
@@ -321,11 +324,11 @@ For the record's files, lines, and how to verify it, see [Logs](../reference/log
 | `elm` | 8 MB |
 | `libelasticlm` | 7 MB |
 
-Verifying one license file takes about 0.1 ms.
+On the same runner, verifying one license file took from about 0.09 to 0.11 ms.
 
 **Rejected.**
 
-- Targeting .NET 8 as well: its support ends in November 2026, and NativeAOT support in .NET 10 is further along.
+- Targeting .NET 8 as well: its support period ends two years before that of .NET 10, and NativeAOT support in .NET 10 is further along.
 - Writing parts in another language, such as a client or a key library in Rust:
   - a server that loads a library written in another language cannot be a single binary;
   - every string and buffer that crosses the boundary needs agreed rules for termination and freeing.
@@ -337,7 +340,7 @@ Verifying one license file takes about 0.1 ms.
 
 - The Linux builds need glibc 2.28 or later, and the macOS builds macOS 12.0 or later.
 - On Windows, `elm-server` and the `elm server` commands need Windows 10 version 1803 or Windows Server 2019, or later, because of [the socket file of the administration API](#the-administration-api-of-elm-server-listens-on-a-socket-file-not-a-port).
-- The executables and `libelasticlm` carry no Authenticode or Developer ID signature in v1 (the `osx-arm64` files carry only the ad-hoc signature that the linker adds). You check them with the published `SHA256SUMS` and the build provenance attestations instead.
+- The executables and `libelasticlm` carry no Authenticode or Developer ID signature (the `osx-arm64` files carry only the ad-hoc signature that the linker adds). You check them with the published `SHA256SUMS` and the build provenance attestations instead.
 
 ## Cryptography from the base class library only
 
@@ -345,7 +348,7 @@ Verifying one license file takes about 0.1 ms.
 
 **Reason.** Every cryptography package is code and a supply chain that the vendor's app must trust. The base class library is maintained with the runtime and is already in every .NET app.
 
-**Cost.** Algorithms the base class library lacks are out of reach: that ruled out Ed25519 and, for now, ML-DSA.
+**Cost.** Algorithms the base class library lacks are out of reach: that rules out Ed25519, and ML-DSA where .NET 10 does not support it.
 
 ## elm-service storage: SQLite or PostgreSQL
 
@@ -392,7 +395,7 @@ sequenceDiagram
 
 - No token is in the browser, so script injected into the page has nothing to steal.
 - RFC 10017 strongly recommends this pattern for business apps.
-- Of the options compared in one prototype, Preact fit the aims best (56 packages, 6,771 bytes with brotli). Only using no framework was smaller, at the cost of writing state and rendering by hand.
+- Preact is small, and it saves writing state handling and rendering by hand.
 
 **Rejected.**
 
@@ -409,6 +412,6 @@ sequenceDiagram
 | Installation key as identity | A copy made by a device administrator (or, with the default user scope, the device's user) is the same device. | Use `deny` where copying matters; know that offline-only copies are not found. |
 | Leases in memory on `elm-server` | New users can wait up to one lease time after a restart, or, after a restart that follows a replacement by a server license with a shorter lease time, until the earlier license's leases have ended. | Run the server under a service manager; pick `leaseDuration` with both waits in mind. |
 | Server license with an expiry | A server that cannot refresh stops lending. | Let the server refresh online, or carry refresh files in time. |
-| No Authenticode or Developer ID signature in v1 | The operating system cannot name the publisher. | Check downloads against `SHA256SUMS` and their attestations. |
+| No Authenticode or Developer ID signature | The operating system cannot name the publisher. | Check downloads against `SHA256SUMS` and their attestations. |
 
 The [security model](security-model.md) lists every accepted threat in one place.
