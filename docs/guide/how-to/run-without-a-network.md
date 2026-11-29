@@ -6,7 +6,7 @@ sidebar_position: 14
 
 This guide is for a developer whose app activates online with `elm-service` and must keep working when the network or the service is down.
 
-The app keeps the license file of its activation in its data folder. It checks the file at each start with no network, and refreshes it online now and then. [Activation](../explanation/activation.md) explains the refresh.
+The app keeps the license file of its activation in its data folder. It checks the file at each start with no network, and refreshes it online now and then. [Refresh](../explanation/activation.md#refresh) explains the refresh.
 
 The guide starts where:
 
@@ -20,7 +20,12 @@ The guide starts where:
 
 ## Before you start
 
-Type the commands in the folder of the tutorial, with its `tools` folder on your `PATH`. The steps below use these files of the tutorial folder:
+Type the commands in the folder of the tutorial, with its `tools` folder on your `PATH`. In a new terminal, add it again:
+
+- In PowerShell on Windows, type `$env:PATH = "$PWD/tools;$env:PATH"`.
+- In Bash or zsh, type `export PATH="$PWD/tools:$PATH"`.
+
+The steps below use these files of the tutorial folder:
 
 - The root public key `root.pub.pem`.
 - The folder `packages` with the two ElasticLM packages.
@@ -31,7 +36,7 @@ Check two things first:
 - If the service is stopped, start it again in a second terminal, as in [Start the service](../tutorials/activate-an-app-online.md#start-the-service).
 - If `ELM_API_KEY` is not set, for example because you closed the terminal:
   1. Make a new API key with `elm-service setup --config service.json`.
-  2. Read it into `ELM_API_KEY` as in [Set up the service](../tutorials/activate-an-app-online.md#set-up-the-service).
+  2. Read it into `ELM_API_KEY` as in [The first API key](../tutorials/activate-an-app-online.md#the-first-api-key).
 
 The examples use the values of the tutorial: the product `acme-cad`, its feature `pro`, and the service at `http://127.0.0.1:8080`. Replace them with your own.
 
@@ -449,6 +454,7 @@ When a refresh fails, the app keeps working. The client tries again an hour late
 
 | State | When |
 | --- | --- |
+| `None` | When no activation is kept, such as after a deactivation, or after a refresh that got `ELM_ACTIVATION_NOT_FOUND`. |
 | `RefreshFailing` | After a failure. |
 | `Active` | Again after a refresh that works. |
 | `Refused` | When the license was revoked, suspended, or expired. |

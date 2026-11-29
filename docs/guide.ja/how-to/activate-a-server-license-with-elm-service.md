@@ -57,7 +57,7 @@ sequenceDiagram
 - サービスが止まっていたら、[サービスを起動する](../tutorials/activate-an-app-online.md#サービスを起動する)のとおりに、2 つ目のターミナルでもう一度起動する。
 - `ELM_API_KEY` が設定されていなければ、次のようにする。
   1. `elm-service setup --config service.json` で新しい API キーを作る。
-  2. [サービスを準備する](../tutorials/activate-an-app-online.md#サービスを準備する)のとおりに、それを `ELM_API_KEY` に読み込む。
+  2. [最初の API キー](../tutorials/activate-an-app-online.md#最初の-api-キー)のとおりに、それを `ELM_API_KEY` に読み込む。
 
   `elm-service setup` は、サービスが動いているときも含め、実行するたびに新しいキーを作る。前に作ったキーも有効なままだ。
 - 製品 `acme-cad` の ID が要る。下では `<product-id>` と書く。チュートリアルで製品を作ったときに表示された ID だ。
@@ -74,7 +74,7 @@ sequenceDiagram
 サーバーは自分の秘密鍵を、チュートリアルのフォルダーの中のフォルダーに置く（[サーバーが受け付けるフォルダー](../reference/server-configuration.md#サーバーが受け付けるフォルダー)）。そのため、フォルダーには次の決まりがある。
 
 - ホームフォルダー（Windows ではユーザーフォルダー）の中になければならない。
-- Linux と macOS では、グループやほかのユーザーが書き込めてもならない。そのフォルダーで `chmod go-w .` と打てば、確実に書き込めなくなる。
+- Linux と macOS では、グループやほかのユーザーが書き込めるフォルダーであってはならない。そのフォルダーで `chmod go-w .` と打てば、書き込めないようにできる。
 
 サーバーは、このフォルダーの中の `server-data` にソケットのファイルも置く。ソケットのファイルのパスには上限がある（[データフォルダー](../reference/server-configuration.md#データフォルダー)）。そのため、チュートリアルのフォルダーの絶対パスは、次の長さまででなければならない。
 
@@ -104,7 +104,7 @@ error: The path of the administration socket …
 サーバーライセンスは、`licenseKind` が `server` のポリシーから作る。このようなポリシーの設定は次のとおりだ。
 
 - `binding` は既定の `nodeLocked` でなければならない。各ライセンスファイルは、サーバーのインストール鍵に紐付く。
-- `floating` の `onPremises` は、顧客の `elm-server` がシートを貸し出すことを表す。
+- `floating` を `cloud` にしてはならない。下のポリシーは `onPremises` を指定している。サービスはこれを受け付け、既定の `none` と同じに扱う。顧客の `elm-server` がシートをリースするのは、`licenseKind` が `server` だからだ。
 
 ほかの設定は既定のままでよい。
 
@@ -371,9 +371,10 @@ request: refresh.elmreq
 ```
 
 4. 管理者は `refresh.elmreq` をベンダーに送る。
-5. ベンダーは `elm offline process` でそれに応える。[ネットワークにつながらないデバイスをアクティベーションする](activate-a-device-without-a-network.md)での、アプリのオフラインのリクエストと同じだ。`elm` がリクエストを送る先は、`ELM_API_KEY` で変わる。
+5. ベンダーは `elm offline process` でそれに応える。[ネットワークにつながらないデバイスをアクティベーションする](activate-a-device-without-a-network.md)での、アプリのオフラインのリクエストと同じだ。`elm` がリクエストを送る先は、見つかった資格情報で変わる。
    - `ELM_API_KEY` が設定されていれば、管理 API に送る。管理 API はそれを監査ログに書く。
-   - 設定されていなければ、サービスのデバイス用の公開エンドポイントに送る。
+   - 設定されていなくても、このサービスへの `elm admin login` のサインインが保存されていれば、やはり管理 API に送る。
+   - どちらもなければ、サービスのデバイス用の公開エンドポイントに送る。
 
 <!-- steps:run -->
 ```shell

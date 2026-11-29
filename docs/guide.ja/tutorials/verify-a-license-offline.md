@@ -25,6 +25,7 @@ flowchart LR
 
 - .NET 10 SDK。`dotnet --list-sdks` の一覧に、`10.` で始まるバージョンがなければならない。
 - ダウンロードしたファイルを確かめるための [GitHub CLI](https://cli.github.com/)（`gh`）。このチュートリアルで `gh` を使うのは、この確認のときだけだ。
+  - GitHub にサインインしていないと `gh` が表示したときは、先に `gh auth login` を実行する。
 
 このチュートリアル用に、空のフォルダーを作る。そのフォルダーでターミナルを開く。このページのコマンドはすべてそこで打つ。
 
@@ -40,7 +41,23 @@ flowchart LR
      - 名前が `-symbols` で終わるアーカイブにはデバッグシンボルしか入っていないので、そうでないほうを取る。
    - アプリが使うパッケージ `ElasticLM.Licensing.<version>.nupkg`。隣にある `ElasticLM.Licensing.<version>.snupkg` は、パッケージのデバッグシンボルなので要らない。
    - ファイルのハッシュの一覧 `SHA256SUMS`。
-3. 展開したり使ったりする前に、チュートリアルのフォルダーにあるアーカイブとパッケージを、`SECURITY.md` の [Checking a download](https://github.com/YUKIKEDA/ElasticLM/blob/main/SECURITY.md#checking-a-download) のとおりに確かめる。この節には、ダウンロードしたプログラムを macOS で動かす方法と、プログラムに必要な Linux と macOS のバージョンも書いてある。
+3. 展開したり使ったりする前に、チュートリアルのフォルダーにあるアーカイブとパッケージを、`SECURITY.md` の [Checking a download](https://github.com/YUKIKEDA/ElasticLM/blob/main/SECURITY.md#checking-a-download) のとおりに確かめる。この節には、プログラムに必要な Linux と macOS のバージョンも書いてある。
+4. macOS では、続けて、この節のとおりにアーカイブから quarantine 属性を外す。
+
+   ```shell
+   xattr -d com.apple.quarantine elm-<version>-<RID>.tar.gz
+   ```
+
+   これが要る理由は次のとおりだ。
+   - Web ブラウザーは、ダウンロードしたファイルにこの属性を付ける。
+   - そのようなアーカイブから `tar` が展開したファイルにも、すべて同じ属性が付く。
+   - 属性が付いていて公証（notarization）を受けていないファイルを、Gatekeeper は開かない。
+
+   `gh release download` と `curl` は属性を付けない。その場合、`xattr` は次の文で終わる行を表示し、外すものはない。
+
+   ```text
+   No such xattr: com.apple.quarantine
+   ```
 
 ### ファイルを置く
 
@@ -365,7 +382,7 @@ error: A root key is not a P-256 public key in PEM.
 
 ルート鍵と署名鍵を作り、署名鍵を証明し、ライセンスを発行して、.NET のアプリでオフラインで検証した。
 
-実際の製品では、`root.key.pem` をオフラインに置く。この鍵は署名鍵を証明するためだけに使い、これを持つ人は誰でも、アプリが受け入れるライセンスを作れるからだ。その方法は[ルート鍵を安全に保管する](../how-to/keep-the-root-key-safe.md)にある。
+実際の製品では、`root.key.pem` をオフラインに置く。この鍵は署名鍵を証明するためだけに使い、鍵のファイルとそのパスフレーズを持つ人は誰でも、アプリが受け入れるライセンスを作れるからだ。その方法は[ルート鍵を安全に保管する](../how-to/keep-the-root-key-safe.md)にある。
 
 ほかのチュートリアルは、ここから先に進む。
 

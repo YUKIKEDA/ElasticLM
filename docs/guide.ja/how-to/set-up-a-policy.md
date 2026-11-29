@@ -31,7 +31,7 @@ sidebar_position: 1
 - サービスが止まっていたら、[サービスを起動する](../tutorials/activate-an-app-online.md#サービスを起動する)のとおりに、2 つ目のターミナルでもう一度起動する。
 - ターミナルを閉じたなどの理由で `ELM_API_KEY` が設定されていなければ、次のようにする。
   1. `elm-service setup --config service.json` で新しい API キーを作る。
-  2. [サービスを準備する](../tutorials/activate-an-app-online.md#サービスを準備する)のとおりに、それを `ELM_API_KEY` に読み込む。
+  2. [最初の API キー](../tutorials/activate-an-app-online.md#最初の-api-キー)のとおりに、それを `ELM_API_KEY` に読み込む。
 
   `elm-service setup` は、サービスが動いているときも含め、実行するたびに新しいキーを作る。前に作ったキーも有効なままだ。
 
@@ -59,9 +59,15 @@ elm admin request GET /v1/admin/products --url http://127.0.0.1:8080
 | ネットワークにつながらないときなど、ライセンスファイルの期限が切れたあと、アプリが動き続けられる期間 | `gracePeriod` | 7 日 |
 | 1 つのライセンスファイルの有効期間と、アプリがそれを更新する時期 | `tokenLifetime`、`refreshWindow` | 30 日、期限の 20 日前 |
 | デバイスがライセンスのアクティベーションを解除できる回数の合計 | `deactivationLimit` | 無制限 |
-| デバイスごとにアクティベーションする（ノードロック）か、その時点でアプリを動かしているデバイスにサービスがシートを貸し出す（クラウドのフローティング）か | `floating` | `none`: ノードロック |
+| デバイスごとにアクティベーションするか、その時点でアプリを動かしているデバイスにサービスがシートをリースするか | `floating` | `none` |
 
 時間は秒で指定する。
+
+`floating` の値は次のとおりだ。
+
+- `none`: デバイスごとにアクティベーションする（ノードロック）。
+- `cloud`: サービスがシートをリースする（クラウドのフローティング）。[クラウドのフローティングのポリシーを作る](#クラウドのフローティングのポリシーを作る)のとおりだ。
+- `onPremises`: サービスは受け付けるが、`none` と同じに扱う。`elm-server` のサーバーライセンスは、[elm-service でサーバーライセンスをアクティベーションする](activate-a-server-license-with-elm-service.md)のとおり、`licenseKind` が `server` のポリシーから作る。
 
 - すべての設定は[ポリシーの設定](../explanation/activation.md#ポリシーの設定)に挙げている。
 - それぞれの範囲は [`POST /v1/admin/policies`](../reference/administration-api.md#post-v1adminpolicies) にある。

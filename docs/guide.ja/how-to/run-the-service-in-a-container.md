@@ -21,16 +21,20 @@ sidebar_position: 19
 
 - コマンドは、Docker のある Linux ホストで、チュートリアルのフォルダーで、その `tools` フォルダーを `PATH` に足した状態で打つ。
 - チュートリアルを Windows や macOS で進めたときは、`tools` にチュートリアルの Linux 用のアーカイブ（`-linux-x64.tar.gz` か `-linux-arm64.tar.gz`）が要る。同じリリースからダウンロードして確かめ、チュートリアルがアーカイブを扱ったのと同じように、Linux ホストで `tools` に展開する。
+- 仮想マシンや WSL で進めるときは、チュートリアルのフォルダーを、その鍵やファイルと一緒にそこへコピーし、[サービスを起動する](../tutorials/activate-an-app-online.md#サービスを起動する)のとおりに、そこのターミナルで `ELM_SIGNING_PASSPHRASE` を設定する。
 - 下のコンテナはホストのポート 8090 で待ち受けるので、チュートリアルのサービスはポート 8080 で動かしたままでよい。
 
 ### イメージを用意する
 
 コマンドでは、イメージを `elm-service` という名前で使う。
 
-- イメージはまだ公開されていない。最初のリリースまでは、`CONTRIBUTING.md` の [Build the container image](https://github.com/YUKIKEDA/ElasticLM/blob/main/CONTRIBUTING.md#build-the-container-image) のとおりにイメージをビルドする。そうすると、イメージにこの名前が付く。
-- イメージが公開されたら、`ghcr.io/yukikeda/elm-service` からダイジェストを指定して取得し、この名前を付ける。ダイジェストはリリースに示してある。ダイジェストは、タグと違って別のイメージに付け替えられない。
-  1. `docker pull ghcr.io/yukikeda/elm-service@sha256:<digest>`
-  2. `docker tag ghcr.io/yukikeda/elm-service@sha256:<digest> elm-service`
+- `v1.0.0-rc.1` のようなプレリリースは、イメージを push しない。プレリリースを使うときは、`CONTRIBUTING.md` の [Build the container image](https://github.com/YUKIKEDA/ElasticLM/blob/main/CONTRIBUTING.md#build-the-container-image) のとおりにイメージをビルドする。そうすると、イメージにこの名前が付く。
+- `v1.0.0` のようにサフィックスのないリリースは、イメージを `ghcr.io/yukikeda/elm-service` に push し、バージョン（`1.0.0`）と `latest` のタグを付ける。
+  1. 最初の 1 回は、バージョンを指定して取得する: `docker pull ghcr.io/yukikeda/elm-service:<version>`。出力の `Digest:` の行に、ダイジェストが表示される。
+  2. そのダイジェストを指定して、この名前を付ける: `docker tag ghcr.io/yukikeda/elm-service@sha256:<digest> elm-service`。
+  3. あとで取得し直すときは、ダイジェストを指定する: `docker pull ghcr.io/yukikeda/elm-service@sha256:<digest>`。
+
+  タグは別のイメージに付け替えられるが、ダイジェストは付け替えられない。ダイジェストを指定すれば、あとの取得も最初と同じイメージになる。
 
 <!-- steps:prebuilt name=image -->
 
@@ -152,7 +156,7 @@ docker run --rm -v elm-config:/config:ro -v elm-data:/data elm-service setup --c
 
 チュートリアルと同じように、1 行目に新しい API キーが表示される。`elm-data` のデータベースは新しいので、チュートリアルのキーはそこでは使えない。
 
-[サービスを準備する](../tutorials/activate-an-app-online.md#サービスを準備する)と同じ方法で、キーを `ELM_API_KEY` に読み込む。
+[最初の API キー](../tutorials/activate-an-app-online.md#最初の-api-キー)と同じ方法で、キーを `ELM_API_KEY` に読み込む。
 
 ## サービスを起動する
 
@@ -212,7 +216,7 @@ docker run --rm -v elm-config:/config:ro -v elm-data:/data elm-service backup --
 次の行か、別のバージョン番号の行が表示される。
 
 ```text
-backup: /data/backup-1.db, schema version 10
+backup: /data/backup-1.db, schema version 13
 ```
 
 2 つのコンテナが SQLite のデータベースを共有できるのは、このガイドのように同じホストのボリュームを通すときだけだ。ネットワークファイルシステム上のボリュームでは、SQLite のロックが効かない。
@@ -244,7 +248,8 @@ docker cp elm-service:/data/backup-1.db backup-1.db
 
 このガイドの設定では、`elm-service` が書き込むのは `/data` だけだ。そのため、イメージはルートファイルシステムを読み取り専用にしても動き（`docker run --read-only`）、`/tmp` には何もマウントしなくてよい。
 
-- リリースのワークフローは、この形で `setup` を実行し、サービスを起動して確かめている（`docs/container.md` の [How it is built](https://github.com/YUKIKEDA/ElasticLM/blob/main/docs/container.md#how-it-is-built)）。
+- リリースのワークフローは、この形で `setup` を実行し、サービスを起動して確かめている。
+- その確かめ方は、`docs/container.md` の [How it is built](https://github.com/YUKIKEDA/ElasticLM/blob/main/docs/container.md#how-it-is-built) で説明している。
 - 使うときは、`setup` とサービスの `docker run` の行に `--read-only` を足す。このガイドのコマンドには、このオプションを付けていない。
 
 ## 関連するページ

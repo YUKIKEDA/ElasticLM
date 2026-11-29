@@ -37,7 +37,10 @@ flowchart TD
 
 ## Before you start
 
-Type the commands in the folder of the tutorial, with its `tools` folder on your `PATH`.
+Type the commands in the folder of the tutorial, with its `tools` folder on your `PATH`. In a new terminal, add it again:
+
+- In PowerShell on Windows, type `$env:PATH = "$PWD/tools;$env:PATH"`.
+- In Bash or zsh, type `export PATH="$PWD/tools:$PATH"`.
 
 The app below also uses these files of the tutorial folder:
 
@@ -50,7 +53,7 @@ If the service or the API key is missing:
 - **The service is stopped:** start it again in a second terminal, as in [Start the service](../tutorials/activate-an-app-online.md#start-the-service).
 - **`ELM_API_KEY` is not set**, for example because you closed the terminal:
   1. Make a new API key with `elm-service setup --config service.json`.
-  2. Read it into `ELM_API_KEY` as in [Set up the service](../tutorials/activate-an-app-online.md#set-up-the-service).
+  2. Read it into `ELM_API_KEY` as in [The first API key](../tutorials/activate-an-app-online.md#the-first-api-key).
 
   `elm-service setup` makes a new key each time it runs, also while the service runs. The keys it made before stay valid.
 
@@ -352,6 +355,11 @@ dotnet run --project offline-app -- root.pub.pem device-data import second.elmre
 activated: pro
 ```
 
+The client makes the proof without asking the service, so it does not know whether the license has reached its `deactivationLimit`. Before a real device makes a proof, an administrator can compare these two:
+
+- the `deactivations` of the license, in [`GET /v1/admin/licenses/{id}`](../reference/administration-api.md#get-v1adminlicensesid)
+- the `deactivationLimit` of its policy
+
 The command `deactivate-proof` calls `CreateDeactivationProofAsync`, and writes the proof that it returns to a file, as `request` writes a request file:
 
 <!-- steps:run -->
@@ -396,6 +404,17 @@ deactivated
 ```
 
 The service frees the activation and counts one deactivation of the license, as for the app's own deactivation.
+
+When the license has reached its `deactivationLimit`, `elm offline process` ends with exit code 1 and a line like this one, for a policy with `deactivationLimit` 3:
+
+```text
+error: ELM_DEACTIVATION_LIMIT: The license has reached its limit of 3 deactivations.
+```
+
+The device has already removed its license file, while the service still counts the activation. Then:
+
+1. An administrator deactivates the activation, as in [Deactivate as the administrator](#deactivate-as-the-administrator). That deactivation does not count against the limit.
+2. The app forgets the proof, as below.
 
 The app cannot know when this happened. So it must ask the user, and only then call `ForgetDeactivationProofAsync`, as the command `forget` does:
 
@@ -469,8 +488,10 @@ elm admin request POST /v1/admin/activations/<moving-activation-id>/deactivate -
 The service answers with no body, so `elm` prints nothing.
 
 - The place is free at once.
-- The license file on the device stays valid until it expires, since the device is not told. [Deactivation](../explanation/activation.md#deactivation) explains this.
-- The device's next refresh is refused.
+- The device is not told at once.
+- A device that refreshes online gets `ELM_ACTIVATION_NOT_FOUND` at its next refresh, and the client then removes the license file. [Refresh](../explanation/activation.md#refresh) explains when the client refreshes.
+- A refresh request of a device without a network ends with `ELM_ACTIVATION_NOT_FOUND`.
+- A device whose refresh never reaches the service keeps working until its license file expires, and for its grace period after.
 
 The admin UI's page of a license lists its activations and deactivates them too.
 

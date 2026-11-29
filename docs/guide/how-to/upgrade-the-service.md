@@ -23,7 +23,9 @@ flowchart TD
     T --> Q["Check that it answers with your data: elm admin request GET /v1/admin/products/…"]
     Q --> C{"Do you stay on the new version?"}
     C -- "Yes" --> K["Keep before-upgrade.db until you are sure"]
-    C -- "No" --> G["Stop the service, restore before-upgrade.db if migrations were applied, put the old executable back, and start it"]
+    C -- "No" --> M{"Did the new version apply migrations?"}
+    M -- "No" --> G["Stop the service, put the old executable back, and start it"]
+    M -- "Yes" --> R["Save the audit log, stop the service, put the old executable back, restore before-upgrade.db, and start it"]
 ```
 
 <!-- steps:after page=docs/guide/tutorials/activate-an-app-online.md -->
@@ -37,7 +39,7 @@ If the service or the API key is missing:
 - **The service is stopped:** start it again in a second terminal, as in [Start the service](../tutorials/activate-an-app-online.md#start-the-service).
 - **`ELM_API_KEY` is not set**, for example because you closed the terminal:
   1. Make a new API key with `elm-service setup --config service.json`.
-  2. Read it into `ELM_API_KEY` as in [Set up the service](../tutorials/activate-an-app-online.md#set-up-the-service).
+  2. Read it into `ELM_API_KEY` as in [The first API key](../tutorials/activate-an-app-online.md#the-first-api-key).
 
   `elm-service setup` makes a new key each time it runs, also while the service runs. The keys it made before stay valid.
 
@@ -58,6 +60,8 @@ This guide replaces `elm-service` only. The `elm` tool of the same release comes
 
 ## Back up the database
 
+`elm-service backup` never overwrites a file. If `before-upgrade.db` is there from an earlier upgrade, rename it first, for example to a name with the version that made it. Otherwise `backup` ends with exit code 1 and `The backup file 'before-upgrade.db' exists.`
+
 Copy the database while the service still runs the old version:
 
 <!-- steps:run capture=schema-version pattern="schema version ([0-9]+)" -->
@@ -68,7 +72,7 @@ elm-service backup --config service.json --out before-upgrade.db
 `elm-service backup` prints the backup's file and its schema version, such as:
 
 ```text
-backup: before-upgrade.db, schema version 10
+backup: before-upgrade.db, schema version 13
 ```
 
 Keep this file until you are sure that you stay on the new version. It is the only way back.
@@ -104,7 +108,7 @@ What the log shows:
 
   ```text
   info: elm-service[3]
-        Schema versions applied: 11
+        Schema versions applied: 14
   ```
 
 - **No new migrations:** the log has no such line.
@@ -125,14 +129,17 @@ elm admin request GET /v1/admin/products/<product-id> --url http://127.0.0.1:808
 
 ### With several nodes
 
-SQLite serves one node only. With PostgreSQL and several nodes, move every node to the new version before the service is used again. A node of the older version does not start on a database that the new version migrated.
+SQLite serves one node only. With PostgreSQL and several nodes:
+
+- Back up the database with PostgreSQL's own `pg_dump`. `elm-service backup` copies SQLite only: on PostgreSQL it ends with exit code 2 and `Use pg_dump to back up a PostgreSQL database.`
+- Move every node to the new version before the service is used again. A node of the older version does not start on a database that the new version migrated.
 
 ## Go back to the old version
 
 There are no migrations back. An older version does not start on a database to which a newer version applied a migration that the older one does not know. It ends with exit code 1 and a line such as:
 
 ```text
-The database has schema version 11, which this elm-service does not know; it is older than the database.
+The database has schema version 14, which this elm-service does not know; it is older than the database.
 ```
 
 An upgrade without migrations leaves the database as the older version knows it. The older version starts on it as before.
@@ -145,12 +152,15 @@ To go back without migrations:
 2. Put the old version's executable back into `tools`.
 3. Start it.
 
-To go back after migrations:
+To go back after migrations, follow [Restore a backup](back-up-and-restore-the-service.md#restore-a-backup) with `before-upgrade.db` where it names `backup.db`:
 
-1. Stop the service.
-2. Restore `before-upgrade.db` as in [Restore a backup](back-up-and-restore-the-service.md#restore-a-backup).
+1. While the new version still runs, save its audit log, as in step 1 of the restore.
+2. Stop the service.
 3. Put the old version's executable back into `tools`.
-4. Start it.
+4. Put `before-upgrade.db` in the place of `service.db`, as in steps 3 and 4 of the restore.
+5. Start the old version, and check it and do again what the saved audit log shows, as in steps 5 to 7 of the restore.
+
+Put the old executable back before the start. The restore's start runs the `elm-service` in `tools`: if that is still the new version, it applies its migrations to the restored file again.
 
 Everything since the backup is then gone. [What a restore takes back](back-up-and-restore-the-service.md#what-a-restore-takes-back) lists it.
 

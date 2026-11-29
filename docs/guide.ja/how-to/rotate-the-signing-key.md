@@ -8,7 +8,7 @@ sidebar_position: 6
 
 鍵が漏れたおそれがあるときは、代わりに[署名鍵を失効させる](revoke-a-signing-key.md)に従う。そのガイドでは、1 回の再起動で鍵を入れ替え、古い鍵を失効させる。
 
-アプリが信頼しているのは署名鍵ではなくルート鍵なので、アプリの更新は要らない。古い鍵が署名したライセンスファイルも使えるままだ。古いファイルが使えるままになる理由は[署名鍵を入れ替える](../explanation/trust-chain.md#署名鍵を入れ替える)で説明している。
+アプリが信頼しているのは署名鍵ではなくルート鍵なので、アプリの更新は要らない。古い鍵が署名したライセンスファイルも使えるままだ。古いファイルが使えるままになる理由は、[署名鍵を入れ替える](../explanation/trust-chain.md#署名鍵を入れ替える)の節で説明している。
 
 このガイドは、次の状態から始める。
 
@@ -53,7 +53,7 @@ flowchart LR
 - サービスが止まっていたら、[サービスを起動する](../tutorials/activate-an-app-online.md#サービスを起動する)のとおりに、2 つ目のターミナルでもう一度起動する。
 - ターミナルを閉じたなどの理由で `ELM_API_KEY` が設定されていなければ、次のようにする。
   1. `elm-service setup --config service.json` で新しい API キーを作る。
-  2. [サービスを準備する](../tutorials/activate-an-app-online.md#サービスを準備する)のとおりに、それを `ELM_API_KEY` に読み込む。
+  2. [最初の API キー](../tutorials/activate-an-app-online.md#最初の-api-キー)のとおりに、それを `ELM_API_KEY` に読み込む。
 
   `elm-service setup` は、サービスが動いているときも含め、実行するたびに新しいキーを作る。前に作ったキーも有効なままだ。
 
@@ -295,7 +295,7 @@ static int Refused(LicenseError error)
 
 ### デバイスをアクティベーションする
 
-ライセンスキーを使って、データフォルダー `rotation-data` をアクティベーションする。下の 3 つのコマンドが、それぞれ 1 つの手順をする。
+ライセンスキーを使って、データフォルダー `rotation-data` をアクティベーションする。下の 3 つのコマンドで、手順を 1 つずつ進める。
 
 1. アプリがリクエストを作る（`request` は `CreateActivationRequestAsync` を呼ぶ）。
 2. `elm offline process` がそれを提出する。
@@ -329,7 +329,7 @@ activated: pro
 sequence: 1
 ```
 
-このライセンスファイルには、今の署名鍵が署名した。
+このライセンスファイルは、今の署名鍵が署名したものだ。
 
 レスポンスを取り込んだので、`rotation.elmreq` を削除する。リクエストファイルにはライセンスキーが入っている。
 
@@ -340,12 +340,12 @@ sequence: 1
 - 新しいファイル名で作る。こうすると、サービスを再起動するまで、今の鍵のファイルはそのまま残る。
 - 新しい鍵には、ルート鍵とも、漏れたおそれのあるどの鍵とも違う新しいパスフレーズを付ける。チュートリアルですべての鍵に同じパスフレーズを使ったのは、手順を短くするためだけだ。
 
-1. ターミナルから `ELM_KEY_PASSPHRASE` を消す。こうすると `elm` は、変数にあるパスフレーズを使わずに、新しいパスフレーズを尋ねる。
+1. ターミナルから `ELM_KEY_PASSPHRASE` を消す。こうすると `elm` は、変数にあるパスフレーズを使わずに、新しいパスフレーズを尋ねる。下のコマンドは、変数が設定されていないときも何も表示しない。
 
    - PowerShell では次のように打つ。
 
      ```powershell
-     Remove-Item Env:ELM_KEY_PASSPHRASE
+     Remove-Item Env:ELM_KEY_PASSPHRASE -ErrorAction SilentlyContinue
      ```
 
    - Bash か zsh では次のように打つ。
@@ -443,7 +443,7 @@ uses: license, lease
 2. サービスを止める。2 つ目のターミナルで Ctrl+C を押す。サービスが止まっているあいだは、次のようになる。
 
    - オンラインでアクティベーションやトークンの更新をするアプリは `ELM_NETWORK_ERROR` を受け取る。
-   - 自分からトークンを更新するクライアントは、1 時間後にもう一度試す。
+   - 自動でトークンの更新をするクライアントは、1 時間後にもう一度試す。
    - デバイスが保存しているライセンスファイルは使えるままだ。
 
 3. [サービスを起動する](../tutorials/activate-an-app-online.md#サービスを起動する)と同じ方法で、新しい鍵のパスフレーズを `ELM_SIGNING_PASSPHRASE` に読み込む。
@@ -530,7 +530,7 @@ The settings file 'service.json' is not valid:
 
 1. 古い `signing` の設定を戻す。
 2. `ELM_SIGNING_PASSPHRASE` を、古い鍵のパスフレーズにする。
-3. サービスをもう一度起動し直す。
+3. サービスを再起動する。
 
 ## 使われている鍵を確かめる
 
@@ -561,7 +561,7 @@ elm admin request GET /v1/admin/signing-key --url http://127.0.0.1:8080
 - オンラインのデバイスは、自分でトークンを更新する。
 - ネットワークにつながらないデバイスは、ここでのように更新のファイルを運んだときに移る。
 
-`rotation-data` のデバイスのトークンを更新する。下の 3 つのコマンドが、それぞれ 1 つの手順をする。
+`rotation-data` のデバイスで、トークンの更新をする。下の 3 つのコマンドで、手順を 1 つずつ進める。
 
 1. アプリが更新のリクエストを作る（`refresh` は `CreateRefreshRequestAsync` を呼ぶ）。
 2. `elm offline process` がそれを提出する。
@@ -621,10 +621,18 @@ sequence: 2
    elm key certify --root root.key.pem --public signing-2.pub.pem --use license,lease --out signing-2-renewed.cert
    ```
 
-2. 新しいファイルを `signing.certificates` に足す: `["signing-2.cert", "signing-2-renewed.cert"]`。この設定に指定できるファイルは 1〜4 個だ。
+2. 新しいファイルを `signing.certificates` に足して、`["signing-2.cert", "signing-2-renewed.cert"]` にする。この設定に指定できるファイルは 1〜4 個だ。
 3. 古い鍵証明書が切れる前に、サービスを再起動する。
 
-`--not-before` で開始日時を未来にした鍵証明書は、前もって `signing.certificates` に入れておける。ただし、サービスがその鍵証明書を数えるのは、開始日時のあとに起動したときだけだ。そのため、新しい鍵証明書の開始日時のあと、古い鍵証明書が切れる前に、サービスをもう一度起動し直す。
+`--not-before` で開始日時を未来にした鍵証明書は、前もって `signing.certificates` に入れておける。開始日時を過ぎると、サービスは再起動しなくてもその鍵証明書で署名する。
+
+サービスが知らせる期限は、起動したときに、その時点で有効な鍵証明書から読んだものだ。
+
+- `GET /v1/admin/signing-key` の `expiresAt` と `expiresSoon`
+- ログの行 `service.started` が示す期限
+- 鍵証明書がもうすぐ切れるという、ログの警告
+
+そのため、これらが新しい鍵証明書に従うように、新しい鍵証明書の開始日時を過ぎたら、サービスを再起動する。
 
 ## 関連するページ
 

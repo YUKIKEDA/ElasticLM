@@ -66,7 +66,11 @@ The same code can call for different things in different operations. `ELM_LICENS
 
 Decide by both.
 
-For `ELM_RATE_LIMITED`, the `RetryAfter` tells the cases apart. Every rate limit of `elm-service` sends a `RetryAfter` of 1 second, except one: when a product has given all its trials of the last 24 hours, the service sends the time until it can give a trial again (at least 1 second, up to a day). When that time is exactly 1 second, the first row of the table below applies: try again after the wait.
+For `ELM_RATE_LIMITED`, the `RetryAfter` tells the cases apart:
+
+- Every rate limit of `elm-service` sends a `RetryAfter` of 1 second, but one.
+- That one is the limit of trials: when a product has given all its trials of the last 24 hours, the service sends the time until it can give a trial again. That time is from 1 second to a day.
+- When that time is exactly 1 second, the first row of the table below applies: try again after the wait.
 
 | Operation | Code | What the app does |
 | --- | --- | --- |
@@ -82,9 +86,9 @@ For `ELM_RATE_LIMITED`, the `RetryAfter` tells the cases apart. Every rate limit
 | Check | [`ELM_CLOCK_TAMPERED`](../reference/error-codes.md) | The clock is earlier than a time the client saw: ask the user to correct the clock, or refresh online. |
 | Check | [`ELM_FEATURE_NOT_LICENSED`](../reference/error-codes.md), [`ELM_FEATURE_EXPIRED`](../reference/error-codes.md) | Leave the feature out. |
 | Check | [`ELM_WRONG_INSTALLATION`](../reference/error-codes.md), [`ELM_FINGERPRINT_MISMATCH`](../reference/error-codes.md) | The kept file is not this installation's, or the machine changed too much: deactivate with `DeactivateAsync`, then activate again. |
-| Check | [`ELM_WRONG_KIND`](../reference/error-codes.md) | The kept file is of another kind than the app asked for, such as a trial checked as `Standard`: pass the kind the app activated. |
+| Check | [`ELM_WRONG_KIND`](../reference/error-codes.md) | The kept file is of another kind than the app asked for, such as a standard license checked as `Trial`: pass the kind the app activated. |
 | Refresh | [`ELM_NETWORK_ERROR`](../reference/error-codes.md), [`ELM_RATE_LIMITED`](../reference/error-codes.md) | Keep working with the kept file; the client tries again on its own. |
-| Refresh | [`ELM_LICENSE_SUSPENDED`](../reference/error-codes.md), [`ELM_LICENSE_REVOKED`](../reference/error-codes.md), [`ELM_EXPIRED`](../reference/error-codes.md) | The kept file works until it ends; ask the user to contact the vendor. |
+| Refresh | [`ELM_LICENSE_SUSPENDED`](../reference/error-codes.md), [`ELM_LICENSE_REVOKED`](../reference/error-codes.md), [`ELM_EXPIRED`](../reference/error-codes.md) | The kept file works until its expiry and then for its grace period; ask the user to contact the vendor. |
 | Refresh | [`ELM_ACTIVATION_NOT_FOUND`](../reference/error-codes.md) | The vendor removed the activation, and the client removed the kept file: ask the user to activate again. |
 | Refresh | [`ELM_INVALID_STATE`](../reference/error-codes.md) | No activation is kept: ask the user to activate. The message names the other cases. |
 | Any | [`ELM_INTERNAL_ERROR`](../reference/error-codes.md) | There are three cases, and the message says which. See [The three cases of `ELM_INTERNAL_ERROR`](#the-three-cases-of-elm_internal_error) below. |
@@ -92,11 +96,12 @@ For `ELM_RATE_LIMITED`, the `RetryAfter` tells the cases apart. Every rate limit
 
 [Error codes](../reference/error-codes.md) lists every case of each code.
 
-### Two more cases of `ELM_INVALID_STATE`
+### Three more cases of `ELM_INVALID_STATE`
 
-`ELM_INVALID_STATE` also comes back in two cases that the table does not list. The message says which:
+`ELM_INVALID_STATE` also comes back in three cases that the table does not list. The message says which:
 
 - **The app calls a method that needs a service URL on a client without one**, such as `RefreshAsync`. This is a mistake in the app's code.
+- **A deactivation proof is kept**, when the app activates or starts a trial. The device was deactivated without a network, and the proof has not reached the service yet. Pass the proof to the service and forget it first, as in [Deactivate a device without a network](deactivate-a-device.md#deactivate-a-device-without-a-network).
 - **16 requests in a row got no answer.** This needs the vendor's administrator.
 
 ### The three cases of `ELM_INTERNAL_ERROR`
@@ -130,7 +135,12 @@ A request proof was refused (<route>): <reason>
 
 ## Create the app
 
-The app below activates, checks, and refreshes, and prints for each failure what an app would do, from the table above. Create it in the folder `resilient`, and add the `ElasticLM.Client` package to it from `packages`:
+The app below activates, checks, and refreshes, and prints for each failure what an app would do, from the table above.
+
+- Its `check` asks for the default kind, `Standard`, which also accepts a trial. So the app has no branch for `ELM_WRONG_KIND`.
+- A code that the app has no branch for prints `tell the vendor`.
+
+Create it in the folder `resilient`, and add the `ElasticLM.Client` package to it from `packages`:
 
 <!-- steps:run -->
 ```shell
@@ -394,16 +404,26 @@ Neither attempt kept an activation in `errors-data`. The client made its install
 `LicenseClient`, the client of a floating license, reports failures the same way. `AcquireLeaseAsync` and `BorrowLeaseAsync` return `LeaseResult`:
 
 - `Acquired`,
-- or `Failed` with a `LicenseError` and a `RetryAfter`.
+- or `Failed` with a `LicenseError` and an optional `RetryAfter`.
 
 The client does not wait by itself. Decide by the code:
 
 | Code | What it means | What the app does |
 | --- | --- | --- |
-| `ELM_SERVER_RECOVERING` | A server sends it for one lease time after it starts (10 minutes by default). | Wait `RetryAfter` and ask again, as the app of [Run a license server and lease a floating license in a .NET app](../tutorials/use-a-floating-license.md) does. |
+| `ELM_NETWORK_ERROR` | The server cannot be reached. | Try again later. |
+| `ELM_RATE_LIMITED` | The server got too many requests from this address. `RetryAfter` is 1 second. | Wait `RetryAfter` and ask again. |
+| `ELM_SERVER_RECOVERING` | The server has just started and reclaims the leases of its earlier run. See the notes below. | Wait `RetryAfter` and ask again, as the app of [Run a license server and lease a floating license in a .NET app](../tutorials/use-a-floating-license.md) does. |
 | `ELM_NO_SEATS` | Every seat is in use. | Tell the user, or try again later. |
 | `ELM_FEATURE_EXPIRED`, `ELM_FEATURE_VERSION_NOT_LICENSED` | The license does not cover the feature now, or not this version of it. | Asking again does not help. Tell the user that the license needs renewing. |
 | `ELM_EXPIRED` | The license has ended. Or, when its message names the feature, the feature expires in that very second. | Asking again does not help. Tell the user that the license needs renewing. |
+| Any other code | [Error codes](../reference/error-codes.md) lists each case. | Show the user the code and the message, to pass on to the server's administrator. |
+
+How long `ELM_SERVER_RECOVERING` lasts:
+
+- It starts when the server starts.
+- It lasts one lease time of the server license (10 minutes by default), or longer when the record of borrows says that a lease of an earlier run can still be valid later: then until that time.
+- It ends sooner, even right after the start, once the reclaimed leases and the borrows of the record fill every seat of every feature.
+- `RetryAfter` is the time until the longest end, rounded up to whole seconds.
 
 A lease that the client already holds is renewed on its own. Its state and `LastError` say when that fails. [Floating licenses](../explanation/floating-licenses.md) explains the lease's states.
 

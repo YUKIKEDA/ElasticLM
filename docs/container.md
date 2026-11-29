@@ -1,8 +1,8 @@
 # The elm-service container image
 
-`ghcr.io/yukikeda/elm-service` is the hosted activation service as a container image. Nothing has been
-published yet: the first image comes with the first release that is not a prerelease, such as `v1.0.0`; a prerelease
-such as `v1.0.0-rc.1` pushes no image.
+`ghcr.io/yukikeda/elm-service` is the hosted activation service as a container image. A release without a suffix,
+such as `v1.0.0`, pushes it, tagged with the version (`1.0.0`) and `latest`. A prerelease, such as `v1.0.0-rc.1`,
+pushes no image.
 
 This file is for the people who build and check the image. To run it, read
 [Run the service in a container](https://github.com/YUKIKEDA/ElasticLM/blob/main/docs/guide/how-to/run-the-service-in-a-container.md)
@@ -28,5 +28,5 @@ build one platform on your machine, follow
 
 ## Checking the image
 
-The release workflow attests the image's index digest. The command to check it from the registry is tried with the first
-release and then written here and in `SECURITY.md`.
+The release workflow attests the index digest of each image it pushes, and pushes the attestation to the registry. A
+prerelease pushes no image, so it has no such attestation.

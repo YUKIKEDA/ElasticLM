@@ -13,7 +13,7 @@ The root key needs care because of two risks:
 
 Both cases need an app update to recover from.
 
-You start with these files, which [Issue a license and verify it in a .NET app](../tutorials/verify-a-license-offline.md) creates:
+You start with these files, which [Issue a license and verify it in a .NET app](../tutorials/verify-a-license-offline.md) creates, as does [Issue a license and verify it in a C app](../tutorials/verify-a-license-in-c.md):
 
 - A root key `root.key.pem`.
 - Its public key `root.pub.pem`.
@@ -23,7 +23,12 @@ You start with these files, which [Issue a license and verify it in a .NET app](
 
 ## Before you start
 
-Type the commands in the folder of the tutorial, with its `tools` folder on your `PATH`. Replace the file names with your own.
+Open a terminal in the folder of the tutorial, and add its `tools` folder to your `PATH` there, as in the tutorial:
+
+- In PowerShell on Windows, type `$env:PATH = "$PWD/tools;$env:PATH"`.
+- In Bash or zsh, type `export PATH="$PWD/tools:$PATH"`.
+
+Type the commands of this page in that terminal. Replace the file names with your own.
 
 In the outputs below, the key IDs and the dates are fake. On your machine they are different.
 
@@ -112,7 +117,7 @@ flowchart TD
 ```
 
 1. Remove `ELM_KEY_PASSPHRASE` from the terminal, so that `elm` asks for the passphrase and the check shows that you still know it.
-   - In PowerShell, type `Remove-Item Env:ELM_KEY_PASSPHRASE`.
+   - In PowerShell, type `Remove-Item Env:ELM_KEY_PASSPHRASE -ErrorAction SilentlyContinue`. Without `-ErrorAction SilentlyContinue`, PowerShell prints an error when the variable is not set.
    - In Bash or zsh, type `unset ELM_KEY_PASSPHRASE`.
 2. Certify the signing key's public key with the copy. In the command below:
    - Pass the path of the copy to `--root` instead of `root.key.pem`.
@@ -148,7 +153,7 @@ uses: license
    `elm` cannot tell a root key from another private key. If you pass the file of a signing key, it certifies with that key, and `root key ID:` shows that key's ID instead. When the IDs differ, the file is not the root key.
 4. Delete `check.cert`, whatever the comparison showed. Nothing uses it: the signing key already has its own certificate.
 5. Repeat steps 2–4 with the other copy.
-6. Once both copies pass this check, delete `root.key.pem` from every machine that has a network, such as the one you created it on. From then on, the key lives only on the offline machine or the removable media.
+6. Once both copies pass this check, delete `root.key.pem` from every machine that has a network and holds a copy of it. From then on, the key lives only on the offline machine or the removable media.
 
 ### If the check fails
 

@@ -22,14 +22,17 @@ It runs on a Linux host with Docker. On Windows or macOS, follow it in a Linux v
 
 ## Before you start
 
-Type the commands in the folder of the tutorial, with its `tools` folder on your `PATH`, on a Linux host with Docker. If you followed the tutorial on Windows or macOS, download the tutorial's archives for Linux, and extract them into `tools` there.
+Type the commands in the folder of the tutorial, with its `tools` folder on your `PATH`, on a Linux host with Docker:
+
+- If you followed the tutorial on Windows or macOS, download the tutorial's archives for Linux, and extract them into `tools` there.
+- In a virtual machine or WSL, copy the tutorial folder there with its keys and files, and set `ELM_SIGNING_PASSPHRASE` in its terminal as in [Start the service](../tutorials/activate-an-app-online.md#start-the-service).
 
 Check two things first:
 
 - If the service is stopped, start it again in a second terminal, as in [Start the service](../tutorials/activate-an-app-online.md#start-the-service).
 - If `ELM_API_KEY` is not set, for example because you closed the terminal:
   1. Make a new API key with `elm-service setup --config service.json`.
-  2. Read it into `ELM_API_KEY` as in [Set up the service](../tutorials/activate-an-app-online.md#set-up-the-service).
+  2. Read it into `ELM_API_KEY` as in [The first API key](../tutorials/activate-an-app-online.md#the-first-api-key).
 
   Do it before OIDC is on: afterwards `setup` makes keys for the new owner below.
 
@@ -191,11 +194,19 @@ docker exec elm-keycloak bash -c 'for i in $(seq 120); do exec 3<>/dev/tcp/127.0
 - While Keycloak starts, the last line prints `Connection refused` once a second. That is expected.
 - The last line waits until Keycloak answers for the realm, which takes about half a minute.
 
-The service reads the IdP's settings only when a sign-in first needs them. Before Keycloak answers, a sign-in fails with this message, and the next one tries again:
+Before Keycloak answers, a sign-in fails, and the next one tries again:
 
-```text
-The identity provider cannot be reached.
-```
+- The admin UI shows a page with this message. The service reads the IdP's settings only when a sign-in first needs them.
+
+  ```text
+  The identity provider cannot be reached.
+  ```
+
+- `elm admin login` ends with exit code 3 and a line that starts with this text:
+
+  ```text
+  error: http://127.0.0.1:8180/realms/elm/.well-known/openid-configuration cannot be reached:
+  ```
 
 ## Turn OIDC on in the service
 
@@ -367,7 +378,7 @@ Never type a code that you did not ask for yourself: someone who sends you a cod
 
 ## Sign in to the admin UI
 
-This guide has not been tried in a browser. [Plain http and Secure cookies](#plain-http-and-secure-cookies) says which browsers can sign in here.
+Over plain `http`, whether a browser can sign in here depends on the browser: [Plain http and Secure cookies](#plain-http-and-secure-cookies) says why.
 
 Open `http://127.0.0.1:8080/` in a browser, and sign in as `alice`.
 

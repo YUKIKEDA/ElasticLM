@@ -23,6 +23,8 @@ sidebar_position: 20
 ## 始める前に
 
 - コマンドは、チュートリアルのフォルダーで、その `tools` フォルダーを `PATH` に足した状態で打つ。
+- チュートリアルを Windows や macOS で進めたときは、`tools` にチュートリアルの Linux 用のアーカイブ（`-linux-x64.tar.gz` か `-linux-arm64.tar.gz`）が要る。同じリリースからダウンロードして確かめ、チュートリアルがアーカイブを扱ったのと同じように、Linux ホストで `tools` に展開する。
+- 仮想マシンや WSL で進めるときは、チュートリアルのフォルダーを、その鍵やファイルと一緒にそこへコピーし、[サービスを起動する](../tutorials/activate-an-app-online.md#サービスを起動する)のとおりに、そこのターミナルで `ELM_SIGNING_PASSPHRASE` を設定する。
 - サービスは、[サービスを起動する](../tutorials/activate-an-app-online.md#サービスを起動する)のとおりに 2 つ目のターミナルで動かし、そのターミナルで `ELM_SIGNING_PASSPHRASE` を設定しておく。
 - `elm-service` は PostgreSQL 15 から 18 で動く。
 
@@ -127,10 +129,10 @@ Host=127.0.0.1;Port=5432;Database=elm;Username=elm;Password=try-only-elm
 Host=db.example.com;Port=5432;Database=elm;Username=elm;Password=example-password;SSL Mode=VerifyFull;Root Certificate=/etc/elm-service/db-ca.pem
 ```
 
-そのようなサーバーでは、次のときに `setup` とサービスは終了コード 2 で止まる。
+次のときに、`setup` とサービスは終了コード 2 で止まる。
 
-- `SSL Mode` が `VerifyFull`、`VerifyCA`、`Disable` のどれでもない。
-- `Root Certificate` が存在しないファイルを指す。
+- ほかのマシンのサーバーで、`SSL Mode` が `VerifyFull`、`VerifyCA`、`Disable` のどれでもない。
+- ループバックアドレスも含めてどのサーバーでも、`Root Certificate`、`SSL Certificate`、`SSL Key` のどれかが存在しないファイルを指す。
 
 モードごとに何を確かめるかと、`Root Certificate` がないときに Npgsql が CA をどこで探すかは、[ネットワーク越しの PostgreSQL](../reference/service-configuration.md#ネットワーク越しの-postgresql)にある。
 
@@ -145,7 +147,7 @@ elm-service setup --config service.json
 
 `setup` は `elm` にテーブルを作り、1 行目に新しい API キーを表示する。
 
-2. [サービスを準備する](../tutorials/activate-an-app-online.md#サービスを準備する)のとおりに、キーを `ELM_API_KEY` に読み込む。チュートリアルのキーは SQLite のデータベースにあるので、ここでは使えない。
+2. [最初の API キー](../tutorials/activate-an-app-online.md#最初の-api-キー)のとおりに、キーを `ELM_API_KEY` に読み込む。チュートリアルのキーは SQLite のデータベースにあるので、ここでは使えない。
 3. 2 つ目のターミナルで Ctrl+C を押し、そこでサービスをもう一度起動する。そのターミナルには `ELM_SIGNING_PASSPHRASE` がまだ設定されている。
 
 <!-- steps:background ready=http://127.0.0.1:8080/health -->
