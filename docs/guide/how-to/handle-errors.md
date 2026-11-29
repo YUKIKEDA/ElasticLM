@@ -64,12 +64,14 @@ The same code can call for different things in different operations. `ELM_LICENS
 - from an activation, that the key is wrong;
 - from `Check`, that nothing is activated yet.
 
-Decide by both:
+Decide by both.
+
+For `ELM_RATE_LIMITED`, the `RetryAfter` tells the cases apart. Every rate limit of `elm-service` sends 1 second, except one: when a product has given all its trials of the last 24 hours, the service sends the time until it can give a trial again, up to a day.
 
 | Operation | Code | What the app does |
 | --- | --- | --- |
-| Activate, start a trial | [`ELM_NETWORK_ERROR`](../reference/error-codes.md), [`ELM_RATE_LIMITED`](../reference/error-codes.md) | Try again later; wait at least `RetryAfter` when it is set. |
-| Start a trial | [`ELM_RATE_LIMITED`](../reference/error-codes.md) with a `RetryAfter` longer than a few seconds | The product has given all its trials of the last 24 hours, and the wait can be up to a day. Do not try again in a loop: show the user when to try again, or offer to buy a license. |
+| Activate, start a trial | [`ELM_NETWORK_ERROR`](../reference/error-codes.md), or [`ELM_RATE_LIMITED`](../reference/error-codes.md) with a `RetryAfter` of 1 second | Try again later. Wait at least `RetryAfter` when it is set. |
+| Start a trial | [`ELM_RATE_LIMITED`](../reference/error-codes.md) with a `RetryAfter` longer than 1 second | The product has given all its trials of the last 24 hours, and the wait can be up to a day. Do not try again in a loop: show the user when to try again, or offer to buy a license. |
 | Activate | [`ELM_LICENSE_NOT_FOUND`](../reference/error-codes.md), [`ELM_WRONG_PRODUCT`](../reference/error-codes.md), [`ELM_LICENSE_SUSPENDED`](../reference/error-codes.md), [`ELM_LICENSE_REVOKED`](../reference/error-codes.md), [`ELM_EXPIRED`](../reference/error-codes.md) | Ask the user for another license key, or to contact the vendor. |
 | Activate | [`ELM_ACTIVATION_LIMIT`](../reference/error-codes.md) | Ask the user to deactivate the license on another device first. |
 | Start a trial | [`ELM_TRIAL_USED`](../reference/error-codes.md) | Offer to buy a license. |
@@ -105,14 +107,22 @@ The message says which case it is:
 | --- | --- |
 | The client cannot write its data folder. | Check the folder's permissions and the free disk space. |
 | The service failed. | Tell the vendor. |
-| The answer to a failed request named no error code that the client accepts from a server. The message ends with "without a known error code" (it says "server" for the service too). | Check that the URL reaches the server or service itself, and not a proxy or another program. Check that the client library is not older than it. If both hold, tell the vendor, with the message. |
+| The answer to a failed request named no error code that the client accepts from a server. | See below. |
+
+When the answer named no known error code:
+
+- The message ends with "without a known error code". It says "server" for the service too.
+- What to do:
+  1. Check that the URL reaches the server or service itself, and not a proxy or another program.
+  2. Check that the client library is not older than the server or service.
+  3. If both hold, tell the vendor, with the message.
 
 ### When a request proof is refused
 
-The message of `ELM_PROOF_INVALID` does not say which check failed. The operational log of the server or the service has this line for it:
+The message of `ELM_PROOF_INVALID` does not say which check failed. The operational log of the server or the service says it, in a line that starts with `A request proof was refused`. The line has this form, with the request's route and the check that failed:
 
 ```text
-A request proof was refused
+A request proof was refused (<route>): <reason>
 ```
 
 - For `elm-server`, ask the server's administrator for that line in its [operational log](../reference/logs.md#operational-log).
@@ -393,7 +403,7 @@ The client does not wait by itself. Decide by the code:
 | `ELM_SERVER_RECOVERING` | A server sends it for one lease time after it starts (10 minutes by default). | Wait `RetryAfter` and ask again, as the app of [Run a license server and lease a floating license in a .NET app](../tutorials/use-a-floating-license.md) does. |
 | `ELM_NO_SEATS` | Every seat is in use. | Tell the user, or try again later. |
 | `ELM_FEATURE_EXPIRED`, `ELM_FEATURE_VERSION_NOT_LICENSED` | The license does not cover the feature now, or not this version of it. | Asking again does not help. Tell the user that the license needs renewing. |
-| `ELM_EXPIRED` | The license has ended. When its message names the feature, the feature expires in that very second. | Asking again does not help. Tell the user that the license needs renewing. |
+| `ELM_EXPIRED` | The license has ended. Or, when its message names the feature, the feature expires in that very second. | Asking again does not help. Tell the user that the license needs renewing. |
 
 A lease that the client already holds is renewed on its own. Its state and `LastError` say when that fails. [Floating licenses](../explanation/floating-licenses.md) explains the lease's states.
 

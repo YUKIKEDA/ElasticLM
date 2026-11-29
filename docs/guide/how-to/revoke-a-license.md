@@ -80,13 +80,15 @@ elm admin request GET /v1/admin/products --url http://127.0.0.1:8080
 
 In the outputs below, the IDs, the license key, and the times are fake. On your machine they are different every time.
 
-Here the device and the connected computer are the same machine.
-
 ## Prepare a license to revoke
 
 To see what revocation does, this section creates a license and activates a device with it. It uses the offline exchange of [Activate a device without a network](activate-a-device-without-a-network.md), and that guide's app.
 
+In that exchange, the device makes a request file, and `elm offline process` hands it in to `elm-service` from a connected computer: a computer that reaches the service. Here the device and the connected computer are the same machine.
+
 To revoke a license you already have, find its `id` with [`GET /v1/admin/licenses`](../reference/administration-api.md#get-v1adminlicenses), and skip to [Revoke the license](#revoke-the-license).
+
+Steps 1 and 2 each write a file, then run the command below it.
 
 1. Create a policy. It has only a name, so it takes the defaults:
 
@@ -124,7 +126,7 @@ dotnet new console -o offline-app
 dotnet add offline-app package ElasticLM.Client --prerelease --source packages
 ```
 
-`dotnet add` also keeps a copy of the packages in NuGet's global packages folder:
+**Note:** `dotnet add` also keeps a copy of the packages in NuGet's global packages folder:
 
 - `dotnet nuget locals global-packages --list` shows where it is, also when the environment variable `NUGET_PACKAGES` moves it.
 - That folder holds the packages of every project on this machine. Once you have tried ElasticLM, delete only its folders `elasticlm.licensing` and `elasticlm.client` there.
@@ -326,6 +328,17 @@ expires: 2026-02-14 09:30:00Z
 `<revoke-license-id>` below is that ID, the `id` of the license.
 
 6. Delete `customer.elmreq` now that its answer is imported: a request file holds the license key.
+   - In PowerShell, type:
+
+     ```powershell
+     Remove-Item customer.elmreq
+     ```
+
+   - In Bash or zsh, type:
+
+     ```shell
+     rm customer.elmreq
+     ```
 
 ## Revoke the license
 
@@ -392,6 +405,18 @@ Delete `new-device.elmreq` and `customer-refresh.elmreq`:
 - no answer will come for them;
 - they hold the license key.
 
+In PowerShell, type:
+
+```powershell
+Remove-Item new-device.elmreq, customer-refresh.elmreq
+```
+
+In Bash or zsh, type:
+
+```shell
+rm new-device.elmreq customer-refresh.elmreq
+```
+
 ### Apps that work online
 
 - An app that activates or refreshes online gets the same code from `ActivateAsync` or `RefreshAsync`.
@@ -411,7 +436,7 @@ Delete `new-device.elmreq` and `customer-refresh.elmreq`:
     - an unbound license file that the service issued with [`POST /v1/admin/licenses/{id}/file`](../reference/administration-api.md#post-v1adminlicensesidfile).
   - A file without an expiry can be stopped only by revoking the key that signed it. That stops every other file of that key too; see [Revoke a signing key](revoke-a-signing-key.md).
 
-### Codes on this page
+## Codes on this page
 
 | Code | What happened | What to do |
 | --- | --- | --- |

@@ -4,7 +4,15 @@ sidebar_position: 16
 
 # Limit request rates
 
-This guide is for the vendor's operator who runs `elm-service`. The service refuses requests that come faster than its rate limits allow, so that one caller cannot keep it busy for everyone else. The guide sets the four limits in the settings file, shows what the service does with a value it does not accept, and shows what a caller sees when it is refused. It starts where `elm-service` is running at `http://127.0.0.1:8080` with the settings of [Run the hosted activation service and activate a .NET app online](../tutorials/activate-an-app-online.md).
+This guide is for the vendor's operator who runs `elm-service`.
+
+The service refuses requests that come faster than its rate limits allow, so that one caller cannot keep it busy for everyone else. The guide:
+
+- Sets the four limits in the settings file.
+- Shows what the service does with a value it does not accept.
+- Shows what a caller sees when it is refused.
+
+It starts where `elm-service` is running at `http://127.0.0.1:8080` with the settings of [Run the hosted activation service and activate a .NET app online](../tutorials/activate-an-app-online.md).
 
 <!-- steps:after page=docs/guide/tutorials/activate-an-app-online.md -->
 
@@ -33,11 +41,17 @@ The figure shows which limits a request counts against:
 flowchart TD
     R[A request] --> D{Is it to a device endpoint?}
     D -- yes --> CI["clientPerIp: per source, before the proof is checked"]
-    CI --> CK["clientPerKey: per installation key"]
+    CI --> V{"Does it carry a proof, or an offline file, whose signature verified?"}
+    V -- yes --> CK["clientPerKey: per installation key of the proof or the file"]
+    V -- "no, such as GET /v1/nonce" --> N[No other limit]
     D -- no --> PI["perIp: per source, before the caller is authenticated"]
     PI --> A{"Is it an administration API request with an API key or of a signed-in administrator?"}
     A -- yes --> PK["perKey: per API key or administrator"]
 ```
+
+- `clientPerKey` counts a device request only after its proof has verified, by the proof's installation key. An offline file counts by the installation key that signed it.
+- `GET /v1/nonce` carries no proof, so it counts only against `clientPerIp`.
+- An offline file that an administrator sends through the administration API does not count against `clientPerKey`.
 
 - Each `rateLimit` value is a whole number from 1 to 10000.
 - Keep `perKey` at or below `perIp`. An API key's requests from one source count against both, so for such a key a larger `perKey` never takes effect.
@@ -177,6 +191,7 @@ What a caller does then depends on how it calls the service:
 - A script that calls the administration API directly waits for the `Retry-After` time and sends the request again.
 - A script that uses `elm admin request` does not see the header, since `elm` does not print it. It sees exit code 1 and `ELM_RATE_LIMITED` on standard error, and waits at least one second.
 - In an app, `ActivationClient` returns `ActivationResult.Failed` with the error `ELM_RATE_LIMITED` and its `RetryAfter`. It does not send the request again by itself.
+  - In the background refresh, the client tries again an hour later, or after `RetryAfter` when that is longer (at most 24 hours). With `Retry-After: 1`, that is an hour later.
 
 [Handle errors](handle-errors.md) shows an app that tells its user to try later, and prints:
 
@@ -185,8 +200,6 @@ retry later: ELM_RATE_LIMITED
 retry after: 1 s
 reason: Too many requests with this installation key.
 ```
-
-In the background refresh, the client tries again an hour later.
 
 ## Behind a proxy
 

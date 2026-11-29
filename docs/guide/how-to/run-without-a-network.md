@@ -309,11 +309,12 @@ The app has three commands:
 
 After a success, each prints its result and the expiry of the kept license file.
 
-After a failure, it prints:
+After a failure, it prints, in this order:
 
 1. What the app does, on one line that is the same on every system, such as `keeps working: ELM_NETWORK_ERROR`.
-2. The reason, which may hold the system's own words.
-3. For `refresh`, the client's state.
+2. The wait, as `retry after:` and the seconds, when the answer gives one (`RetryAfter`).
+3. The reason, which may hold the system's own words.
+4. For `refresh`, the client's state.
 
 `check` gives the client no service URL, to show that it reaches no service. A real app gives the URL also when it only checks, so that the client refreshes in the background.
 

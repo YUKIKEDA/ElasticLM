@@ -126,14 +126,14 @@ It is the `signing key` that the service's line `service.started` names, and the
 
 ### Create and certify the new key
 
-Create a new signing key and certify it, as in [Create the new signing key](rotate-the-signing-key.md#create-the-new-signing-key). In short:
+Create a new signing key and certify it, as in [Create the new signing key](rotate-the-signing-key.md#create-the-new-signing-key). That page has the steps. In short:
 
-1. Remove `ELM_KEY_PASSPHRASE` from the terminal first, so that `elm` asks.
-2. Give the new key a new passphrase, which differs from the root key's and from the leaked key's.
-3. Create the key on the machine that runs the service.
-4. Run `elm key certify` on the offline machine that holds the root key:
-   - carry the new public key there;
-   - carry back only the certificate.
+- Remove `ELM_KEY_PASSPHRASE` from the terminal first, so that `elm` asks.
+- Give the new key a new passphrase, which differs from the root key's and from the leaked key's.
+- Create the key on the machine that runs the service.
+- Run `elm key certify` on the offline machine that holds the root key:
+  - carry the new public key there;
+  - carry back only the certificate.
 
 Never bring the root key to the machine that runs the service.
 

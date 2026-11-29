@@ -4,7 +4,13 @@ sidebar_position: 4
 
 # Issue a license and verify it in a C app
 
-In this tutorial you create a vendor's keys, issue a license with them, and write a small C program that links `libelasticlm`, the ElasticLM library for C, and checks the license on your machine, with no network. It is for anyone new to ElasticLM who can use a terminal and build a C program. [Issue a license and verify it in a .NET app](verify-a-license-offline.md) does the same in .NET.
+This tutorial is for anyone new to ElasticLM who can use a terminal and build a C program. In it you check a license in a C program on your machine, with no network. [Issue a license and verify it in a .NET app](verify-a-license-offline.md) does the same in .NET.
+
+In this tutorial you:
+
+- Create a vendor's keys.
+- Issue a license with them.
+- Write a small C program that links `libelasticlm`, the ElasticLM library for C, and checks the license.
 
 The figure shows the files you make with `elm` and what the program reads:
 
@@ -29,24 +35,22 @@ You need a C compiler:
 
 To check the files you download, you also need the [GitHub CLI](https://cli.github.com/), `gh`. Nothing else in this tutorial uses it.
 
+### Create the tutorial folder
+
+Create an empty folder for this tutorial.
+
 ### Open a terminal
 
 - **On Windows:**
   1. Open "x64 Native Tools Command Prompt" from the Start menu.
   2. Type `powershell` in it.
-  3. Type every command of this page in that PowerShell.
+  3. The Native Tools prompt opens in another folder. So in its PowerShell, type `cd` and the path of the tutorial folder.
+  4. Type every command of this page in that PowerShell.
 
   The prompt sets up the compiler `cl` for 64-bit x64 programs, and PowerShell keeps that setup.
   - Do not use "Developer Command Prompt": it builds 32-bit x86 programs, which cannot link the x64 library.
   - On a Windows ARM64 machine, open "ARM64 Native Tools Command Prompt" instead, and take the `win-arm64` archives below.
-- **On Linux and macOS:** use any terminal.
-
-### Create the tutorial folder
-
-1. Create an empty folder for this tutorial.
-2. Open a terminal in that folder. Type every command of this page there.
-
-   The Native Tools prompt opens in another folder. So on Windows, type `cd` and the path of the tutorial folder in its PowerShell first.
+- **On Linux and macOS:** open any terminal in the tutorial folder, and type every command of this page there.
 
 ### Download the files
 
@@ -81,7 +85,7 @@ You download the `elm` tool and the library from a GitHub prerelease.
    - `tar` gives it to every file it extracts from such an archive.
    - Gatekeeper does not open a file that carries it and is not notarized.
 
-   `gh release download` and `curl` do not put it. Then `xattr` prints this line, and there is nothing to remove:
+   `gh release download` and `curl` do not put it. In that case, `xattr` prints this line, and there is nothing to remove:
 
    ```text
    No such xattr: com.apple.quarantine
@@ -98,7 +102,9 @@ You download the `elm` tool and the library from a GitHub prerelease.
      tar -xzf elm-<version>-<RID>.tar.gz -C tools
      ```
 
-   `tools` then holds `elm` (`elm.exe` on Windows), the command-line tool that creates keys and issues licenses, and `LICENSE`.
+   `tools` then holds:
+   - `elm` (`elm.exe` on Windows), the command-line tool that creates keys and issues licenses.
+   - `LICENSE`.
 
 <!-- steps:prebuilt name=elm -->
 
@@ -408,10 +414,9 @@ cc -std=c11 -o app/app app/app.c -L app -lelasticlm '-Wl,-rpath,@executable_path
 
 ### What the library needs
 
-[C API](../reference/c-api.md) lists the files, options, and search paths of each system, and what the library needs at run time:
+[C API](../reference/c-api.md) lists the files, options, and search paths of each system, and what the library needs at run time. On Linux, it needs glibc 2.28 or newer (musl for `linux-musl-x64`) and OpenSSL.
 
-- On Linux, glibc 2.28 or newer (musl for `linux-musl-x64`) and OpenSSL.
-- The CA certificates that the page also names are for HTTPS only, which this program does not use.
+The C API page also names CA certificates, but they are for HTTPS only, which this program does not use.
 
 ## Run the app
 
@@ -449,10 +454,11 @@ The program may also print an `error:` line:
 
 ### If the program does not start
 
-If the program does not start at all, it did not find the library.
+If the program does not start at all:
 
+- **What you see:** on Windows, PowerShell prints nothing, and `$LASTEXITCODE` is `-1073741515` (`0xC0000135`, a DLL that is not found).
+- **Cause:** the program did not find the library.
 - **What to do:** check that `elasticlm.dll`, `libelasticlm.so`, or `libelasticlm.dylib` is in `app`, beside the program.
-- **On Windows**, PowerShell then prints nothing, and `$LASTEXITCODE` is `-1073741515` (`0xC0000135`, a DLL that is not found).
 
 ## What you made
 

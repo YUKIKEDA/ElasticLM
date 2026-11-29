@@ -4,7 +4,17 @@ sidebar_position: 2
 
 # SaaS 型のアクティベーションサービスを動かして .NET のアプリをオンラインでアクティベーションする
 
-このチュートリアルでは、ベンダーが運用する SaaS 型のアクティベーションサービス `elm-service` を動かし、その管理 API で、トライアルとライセンスを持つ製品を作る。そして、自分のマシンでトライアルを始め、そのあとライセンスキーでアクティベーションする小さな .NET のコンソールアプリを書く。アクティベーションは、ライセンスを 1 台のデバイスに紐付ける。紐付いたデバイスは、サービスから受け取ったライセンスファイルを保存する。詳しくは[アクティベーション](../explanation/activation.md)で説明している。ElasticLM を初めて使う人のうち、ターミナルと `dotnet` コマンドを使える人に向けている。このチュートリアルは単独で進められるので、ほかのチュートリアルを先に終えておく必要はない。
+このチュートリアルは、ElasticLM を初めて使う人のうち、ターミナルと `dotnet` コマンドを使える人に向けている。ベンダーが運用する SaaS 型のアクティベーションサービス `elm-service` を動かし、それを使って .NET のアプリをアクティベーションする。
+
+アクティベーションは、ライセンスを 1 台のデバイスに紐付ける。紐付いたデバイスは、サービスから受け取ったライセンスファイルを保存する。詳しくは[アクティベーション](../explanation/activation.md)で説明している。
+
+このチュートリアルでは、次のことをする。
+
+- `elm-service` を動かす。
+- その管理 API で、トライアルとライセンスを持つ製品を作る。
+- 自分のマシンでトライアルを始め、そのあとライセンスキーでアクティベーションする小さな .NET のコンソールアプリを書く。
+
+ほかに用意するものはない。このチュートリアルは単独で進められるので、ほかのチュートリアルを先に終えておく必要はない。
 
 動かすプログラムと、そのあいだのリクエストを図に示す。
 
@@ -30,34 +40,77 @@ sequenceDiagram
 次のものが要る。
 
 - .NET 10 SDK。`dotnet --list-sdks` の一覧に、`10.` で始まるバージョンがなければならない。
-- マシンのポート 8080 が空いていること。サービスはこのポートで待ち受ける。ポートが空いていれば、PowerShell の `Get-NetTCPConnection -LocalPort 8080 -ErrorAction SilentlyContinue` も、Linux と macOS の `lsof -i :8080` も、何も表示しない。
+- マシンのポート 8080 が空いていること。サービスはこのポートで待ち受ける。ポートが空いていれば、次のコマンドは何も表示しない。
+  - PowerShell では `Get-NetTCPConnection -LocalPort 8080 -ErrorAction SilentlyContinue`
+  - Linux と macOS では `lsof -i :8080`
 - ダウンロードしたファイルを確かめるための [GitHub CLI](https://cli.github.com/)（`gh`）。このチュートリアルで `gh` を使うのは、この確認のときだけだ。
 - Windows では PowerShell 7.1 以降。このチュートリアルでは、秘密の値を表示せずに読み込むために使う。バージョンは `$PSVersionTable.PSVersion` で表示できる。
 
-このチュートリアル用に、空のフォルダーを作る。そのフォルダーでターミナルを開き、このページのコマンドはすべてそこで打つ。
+このチュートリアル用に、空のフォルダーを作る。そのフォルダーでターミナルを開く。このページのコマンドはすべてそこで打つ。
 
-`elm` ツール、`elm-service`、`ElasticLM.Licensing` と `ElasticLM.Client` のパッケージは、GitHub のプレリリースからダウンロードする。[Releases のページ](https://github.com/YUKIKEDA/ElasticLM/releases)を開き、「Pre-release」のラベルが付いたリリースのうち、いちばん新しいものを使う。GitHub が「Latest」のラベルを付けるのはプレリリースでないリリースだけなので、そのラベルを目安にしない。
+### ファイルをダウンロードする
 
-リリースの Assets から、次のファイルをチュートリアルのフォルダーに保存する。
+`elm` ツール、`elm-service`、`ElasticLM.Licensing` と `ElasticLM.Client` のパッケージは、GitHub のプレリリースからダウンロードする。
 
-- 自分のシステムに合うアーカイブ `elm-<version>-<RID>` と `elm-service-<version>-<RID>`。`<RID>` は `win-x64`、`win-arm64`、`linux-x64`、`linux-arm64`、`linux-musl-x64`、`osx-arm64`、`osx-x64` のどれかだ。Windows 用は `.zip` ファイル、それ以外は `.tar.gz` ファイルになっている。名前が `-symbols` で終わるアーカイブにはデバッグシンボルしか入っていないので、そうでないほうを取る。
-- `ElasticLM.Client.<version>.nupkg` と `ElasticLM.Licensing.<version>.nupkg`。アプリは `ElasticLM.Client` を使い、`ElasticLM.Client` は `ElasticLM.Licensing` に依存するので、両方が要る。同じ名前の `.snupkg` ファイルは、パッケージのデバッグシンボルなので要らない。
-- ファイルのハッシュの一覧 `SHA256SUMS`。
+1. [Releases のページ](https://github.com/YUKIKEDA/ElasticLM/releases)を開き、「Pre-release」のラベルが付いたリリースのうち、いちばん新しいものを使う。GitHub が「Latest」のラベルを付けるのはプレリリースでないリリースだけなので、そのラベルを目安にしない。
+2. リリースの Assets から、次のファイルをチュートリアルのフォルダーに保存する。
+   - 自分のシステムに合うアーカイブ `elm-<version>-<RID>` と `elm-service-<version>-<RID>`。
+     - `<RID>` は `win-x64`、`win-arm64`、`linux-x64`、`linux-arm64`、`linux-musl-x64`、`osx-arm64`、`osx-x64` のどれかだ。
+     - Windows 用は `.zip` ファイル、それ以外は `.tar.gz` ファイルになっている。
+     - 名前が `-symbols` で終わるアーカイブにはデバッグシンボルしか入っていないので、そうでないほうを取る。
+   - `ElasticLM.Client.<version>.nupkg` と `ElasticLM.Licensing.<version>.nupkg`。
+     - アプリは `ElasticLM.Client` を使い、`ElasticLM.Client` は `ElasticLM.Licensing` に依存するので、両方が要る。
+     - 同じ名前の `.snupkg` ファイルは、パッケージのデバッグシンボルなので要らない。
+   - ファイルのハッシュの一覧 `SHA256SUMS`。
+3. 展開したり使ったりする前に、チュートリアルのフォルダーにあるアーカイブとパッケージを、`SECURITY.md` の [Checking a download](https://github.com/YUKIKEDA/ElasticLM/blob/main/SECURITY.md#checking-a-download) のとおりに確かめる。この節には、ダウンロードしたプログラムを macOS で動かす方法と、プログラムに必要な Linux と macOS のバージョンも書いてある。
 
-展開したり使ったりする前に、チュートリアルのフォルダーにあるアーカイブとパッケージを、`SECURITY.md` の [Checking a download](https://github.com/YUKIKEDA/ElasticLM/blob/main/SECURITY.md#checking-a-download) のとおりに確かめる。この節には、ダウンロードしたプログラムを macOS で動かす方法と、プログラムに必要な Linux と macOS のバージョンも書いてある。
+### ファイルを置く
 
-2 つのアーカイブを `tools` という名前のフォルダーに展開する。Windows の PowerShell では `Expand-Archive elm-<version>-<RID>.zip -DestinationPath tools` と打ってから `Expand-Archive elm-service-<version>-<RID>.zip -DestinationPath tools -Force` と打つ。どちらのアーカイブにも同じ `LICENSE` ファイルが入っていて、`-Force` を付けると 2 つ目で上書きできる。Linux と macOS では `mkdir -p tools` と打ってから、`tar -xzf elm-<version>-<RID>.tar.gz -C tools` と `tar -xzf elm-service-<version>-<RID>.tar.gz -C tools` を打つ。これで `tools` には `elm` と `elm-service`（Windows では `elm.exe` と `elm-service.exe`）が入る。`elm` は鍵を作り、サービスの管理 API を呼び出すコマンドラインツールで、`elm-service` はサービスそのものだ。
+1. 2 つのアーカイブを `tools` という名前のフォルダーに展開する。
+   - Windows の PowerShell では次のように打つ。
+
+     ```powershell
+     Expand-Archive elm-<version>-<RID>.zip -DestinationPath tools
+     Expand-Archive elm-service-<version>-<RID>.zip -DestinationPath tools -Force
+     ```
+
+     どちらのアーカイブにも同じ `LICENSE` ファイルが入っていて、`-Force` を付けると 2 つ目で上書きできる。
+   - Linux と macOS では次のように打つ。
+
+     ```shell
+     mkdir -p tools
+     tar -xzf elm-<version>-<RID>.tar.gz -C tools
+     tar -xzf elm-service-<version>-<RID>.tar.gz -C tools
+     ```
+
+   これで `tools` には `elm` と `elm-service`（Windows では `elm.exe` と `elm-service.exe`）が入る。
+   - `elm` は、鍵を作り、サービスの管理 API を呼び出すコマンドラインツールだ。
+   - `elm-service` は、サービスそのものだ。
 
 <!-- steps:prebuilt name=elm -->
 <!-- steps:prebuilt name=elm-service -->
 
-`elm` と `elm-service` というコマンドで `tools` の中のプログラムが動くように、このターミナルで `tools` フォルダーを `PATH` に足す。Windows の PowerShell では `$env:PATH = "$PWD/tools;$env:PATH"` と打ち、Bash か zsh では `export PATH="$PWD/tools:$PATH"` と打つ。
+2. `elm` と `elm-service` というコマンドで `tools` の中のプログラムが動くように、このターミナルで `tools` フォルダーを `PATH` に足す。
+   - Windows の PowerShell では `$env:PATH = "$PWD/tools;$env:PATH"` と打つ。
+   - Bash か zsh では `export PATH="$PWD/tools:$PATH"` と打つ。
+3. 2 つのパッケージを `packages` という名前のフォルダーに移す。
+   - PowerShell では次のように打つ。
 
-2 つのパッケージを `packages` という名前のフォルダーに移す。PowerShell では `New-Item -ItemType Directory packages | Out-Null` と打ってから `Move-Item ElasticLM.*.nupkg packages` と打つ。Bash か zsh では `mkdir -p packages` と打ってから `mv ElasticLM.*.nupkg packages/` と打つ。
+     ```powershell
+     New-Item -ItemType Directory packages | Out-Null
+     Move-Item ElasticLM.*.nupkg packages
+     ```
+
+   - Bash か zsh では次のように打つ。
+
+     ```shell
+     mkdir -p packages
+     mv ElasticLM.*.nupkg packages/
+     ```
 
 <!-- steps:prebuilt name=packages -->
 
-チュートリアルのフォルダーに、次の内容で `nuget.config` という名前のファイルを作る。このファイルがあると、アプリは名前が `ElasticLM.` で始まるパッケージを `packages` からだけ取り、ほかのパッケージはすべて nuget.org から取る。パス `packages` は、`nuget.config` があるフォルダーからの相対パスだ。このチュートリアルで使う ElasticLM のパッケージは GitHub のプレリリースのもので、nuget.org に同じ名前のパッケージがあっても、それは ElasticLM のものではない。このパッケージソースの対応付けによって、そのようなパッケージは決して使われない。
+4. チュートリアルのフォルダーに、次の内容で `nuget.config` という名前のファイルを作る。
 
 <!-- steps:file path=nuget.config -->
 ```xml
@@ -79,11 +132,39 @@ sequenceDiagram
 </configuration>
 ```
 
+このファイルの働きは次のとおりだ。
+
+- アプリは、名前が `ElasticLM.` で始まるパッケージを `packages` からだけ取り、ほかのパッケージはすべて nuget.org から取る。
+- パス `packages` は、`nuget.config` があるフォルダーからの相対パスだ。
+- このチュートリアルで使う ElasticLM のパッケージは GitHub のプレリリースのものだ。nuget.org に同じ名前のパッケージがあっても、それは ElasticLM のものではない。このパッケージソースの対応付けによって、そのようなパッケージは決して使われない。
+
 ## 鍵を作る
 
-鍵は 2 つ要る。アプリが信頼するルート鍵と、サービスが発行するライセンスファイルに署名する署名鍵だ。署名鍵が署名したものをアプリが受け入れるように、ルート鍵が署名鍵を証明する。
+鍵は 2 つ要る。
 
-`elm` は、それぞれの秘密鍵をパスフレーズで暗号化したファイルに保存する。鍵を作るときは、12 文字以上の新しいパスフレーズを尋ね、もう一度入力させる。あとのコマンドがその鍵を使うときは、そのパスフレーズをまた尋ねる。入力中は何も表示されない。このチュートリアルでは、2 つの鍵に同じパスフレーズを使う。環境変数 `ELM_KEY_PASSPHRASE` が設定されていれば、`elm` はパスフレーズをそこから取り、尋ねない。そのため、下の出力にあるパスフレーズを尋ねる行は表示されない。このターミナルで設定するには、PowerShell では `$env:ELM_KEY_PASSPHRASE = '<passphrase>'`、Bash か zsh では `export ELM_KEY_PASSPHRASE='<passphrase>'` と打つ。これはスクリプトや、誰も入力できないターミナルのためのものだ。実際の運用では、スクリプトにパスフレーズを書いておかない。詳しくは、`elm` のリファレンスの[パスフレーズ](../reference/elm-cli.md#パスフレーズ)を参照。
+- アプリが信頼するルート鍵。
+- サービスが発行するライセンスファイルに署名する署名鍵。
+
+署名鍵が署名したものをアプリが受け入れるように、ルート鍵が署名鍵を証明する。
+
+### パスフレーズ
+
+`elm` は、それぞれの秘密鍵をパスフレーズで暗号化したファイルに保存する。
+
+- 鍵を作るときは、12 文字以上の新しいパスフレーズを尋ね、もう一度入力させる。
+- あとのコマンドがその鍵を使うときは、そのパスフレーズをまた尋ねる。
+- 入力中は何も表示されない。
+
+このチュートリアルでは、2 つの鍵に同じパスフレーズを使う。
+
+環境変数 `ELM_KEY_PASSPHRASE` が設定されていれば、`elm` はパスフレーズをそこから取り、尋ねない。そのため、下の出力にあるパスフレーズを尋ねる行は表示されない。このターミナルで設定するには、次のように打つ。
+
+- PowerShell では `$env:ELM_KEY_PASSPHRASE = '<passphrase>'` と打つ。
+- Bash か zsh では `export ELM_KEY_PASSPHRASE='<passphrase>'` と打つ。
+
+これはスクリプトや、誰も入力できないターミナルのためのものだ。実際の運用では、スクリプトにパスフレーズを書いておかない。詳しくは、`elm` のリファレンスの[パスフレーズ](../reference/elm-cli.md#パスフレーズ)を参照。
+
+### 鍵
 
 下の出力にある鍵 ID、API キー、作ったものの ID、ライセンスキー、日時は架空の値だ。手元のマシンでは毎回違う値になる。
 
@@ -143,7 +224,11 @@ valid: 2026-01-15 09:30:00Z to 2027-01-15 09:30:00Z
 
 ## サービスを準備する
 
-アプリがサービスに送る各リクエストには、ノンスが入っている。ノンスは、サービスが少し前に渡した 1 回限りの値で、コピーしたリクエストをもう一度送れないようにするためのものだ。詳しくは[デバイスとプルーフ](../explanation/devices-and-proofs.md)で説明している。サービスは、シークレットを使ってノンスを作り、確かめる。新しいランダムなシークレットを入れたファイルを作る。
+### ノンスのシークレット
+
+アプリがサービスに送る各リクエストには、ノンスが入っている。ノンスは、サービスが少し前に渡した 1 回限りの値だ。これがあるので、コピーしたリクエストをもう一度送ることはできない。詳しくは[デバイスとプルーフ](../explanation/devices-and-proofs.md)で説明している。
+
+サービスは、シークレットを使ってノンスを作り、確かめる。新しいランダムなシークレットを入れたファイルを作る。
 
 <!-- steps:run -->
 ```shell
@@ -155,6 +240,8 @@ elm secret create --out nonce.secret
 ```text
 secret file: nonce.secret
 ```
+
+### データベースと設定
 
 サービスは、データをデータベースに置く。このチュートリアルでは、1 つのファイルからなるデータベースである SQLite を使う。ファイルは `service.db` で、サービスが作る。チュートリアルのフォルダーに、データベースの接続文字列を書いた `database.connection` という名前のファイルを作る。
 
@@ -193,9 +280,17 @@ Data Source=service.db
 - `signing` は、署名鍵とその鍵証明書を指定する。サービスはこの鍵でライセンスファイルに署名する。
 - `trust.rootKeys` は、署名鍵の鍵証明書を確かめるルート公開鍵の一覧を指定する。
 - `nonce.secretFile` は、上で作ったシークレットのファイルを指定する。
-- `bootstrapOwner` は、サービスの最初の管理者を指定する。この例のように ID プロバイダーによるサインイン（OIDC）を使わないときは、下で作る API キーの持ち主を示すだけで、この名前でサインインする人はいない。あとで OIDC を足すときは、`iss` を設定 `oidc.issuer` と同じ値にしなければ、サービスは起動しない。
+- `bootstrapOwner` は、サービスの最初の管理者を指定する。
+  - この例のように ID プロバイダーによるサインイン（OIDC）を使わないときは、下で作る API キーの持ち主を示すだけだ。この名前でサインインする人はいない。
+  - あとで OIDC を足すときは、`iss` を設定 `oidc.issuer` と同じ値にしなければ、サービスは起動しない。
 
-パスは、サービスを起動したフォルダーからの相対パスだ。接続文字列、ノンスのシークレット、署名鍵のパスフレーズはシークレットなので、設定にはそれを入れたファイルか変数を書き、値そのものは書かない。サービスは既定で `http://127.0.0.1:8080` で待ち受けるので、待ち受けるアドレスを設定する必要はない。本番では、代わりに https で動かす。`tls` を含むすべての設定は [elm-service の設定](../reference/service-configuration.md)に挙げている。
+これらの設定について:
+
+- パスは、サービスを起動したフォルダーからの相対パスだ。
+- 接続文字列、ノンスのシークレット、署名鍵のパスフレーズはシークレットだ。設定にはそれを入れたファイルか変数を書き、値そのものは書かない。
+- サービスは既定で `http://127.0.0.1:8080` で待ち受けるので、待ち受けるアドレスを設定する必要はない。本番では、代わりに https で動かす。`tls` を含むすべての設定は [elm-service の設定](../reference/service-configuration.md)に挙げている。
+
+### 最初の API キー
 
 データベースを準備し、最初の API キーを作る。API キーは、`elm` が管理 API を呼び出すときに使うキーだ。
 
@@ -211,35 +306,81 @@ elm_FAKEapiKEY000000000000000000000000000000000
 API key 01960000-0000-7000-8000-000000000001 (elm_FAKE…) for https://idp.example tutorial, owner permissions, expires 2026-04-15T09:30:00Z.
 ```
 
-`elm admin request` は、API キーを環境変数 `ELM_API_KEY` から読む。1 行目のキーをコピーし、このターミナルで変数に読み込む。こうすると、キーがもう一度表示されることも、シェルの履歴に残ることもない。PowerShell では `$env:ELM_API_KEY = Read-Host -MaskInput` と打ち、キーを貼り付けて Enter を押す。Bash か zsh では `read -rs ELM_API_KEY; export ELM_API_KEY` と打ち、キーを貼り付けて Enter を押す。PowerShell は 1 文字ごとにアスタリスクを表示し、Bash と zsh は何も表示しない。
+`elm admin request` は、API キーを環境変数 `ELM_API_KEY` から読む。このターミナルで、キーをその変数に読み込む。こうすると、キーがもう一度表示されることも、シェルの履歴に残ることもない。
+
+1. 1 行目のキーをコピーする。
+2. シェルに合わせてコマンドを打つ。
+   - PowerShell では `$env:ELM_API_KEY = Read-Host -MaskInput` と打つ。
+   - Bash か zsh では `read -rs ELM_API_KEY; export ELM_API_KEY` と打つ。
+3. キーを貼り付けて Enter を押す。PowerShell は 1 文字ごとにアスタリスクを表示する。Bash と zsh は何も表示しない。
 
 ## サービスを起動する
 
-チュートリアルのフォルダーで 2 つ目のターミナルを開き、1 つ目のターミナルと同じ方法で、`tools` フォルダーをその `PATH` にも足す。`PATH` はターミナルごとに別だからだ。
+1. チュートリアルのフォルダーで 2 つ目のターミナルを開く。
+2. 1 つ目のターミナルと同じ方法で、`tools` フォルダーをその `PATH` にも足す。`PATH` はターミナルごとに別だ。
+3. サービスは、署名鍵のパスフレーズを環境変数 `ELM_SIGNING_PASSPHRASE` から読む。2 つ目のターミナルで、同じ方法で変数に読み込む。
+   - PowerShell では `$env:ELM_SIGNING_PASSPHRASE = Read-Host -MaskInput` と打つ。
+   - Bash か zsh では `read -rs ELM_SIGNING_PASSPHRASE; export ELM_SIGNING_PASSPHRASE` と打つ。
 
-サービスは、署名鍵のパスフレーズを環境変数 `ELM_SIGNING_PASSPHRASE` から読む。2 つ目のターミナルで、同じ方法で変数に読み込む。PowerShell では `$env:ELM_SIGNING_PASSPHRASE = Read-Host -MaskInput` と打ち、Bash か zsh では `read -rs ELM_SIGNING_PASSPHRASE; export ELM_SIGNING_PASSPHRASE` と打つ。続けて `signing.key.pem` のパスフレーズを打ち、Enter を押す。
-
-2 つ目のターミナルでサービスを起動する。
+   続けて `signing.key.pem` のパスフレーズを打ち、Enter を押す。
+4. 2 つ目のターミナルでサービスを起動する。
 
 <!-- steps:background ready=http://127.0.0.1:8080/health -->
 ```shell
 elm-service --config service.json
 ```
 
-サービスは動き続け、ログを表示する。各エントリーは、`info:` で始まってエントリーの出どころを示す行と、そのあとにインデントして続くメッセージからなる。最初のいくつかのエントリーは、サービスが動く Web ホストが出す。待ち受けるアドレス、`Application started. Press Ctrl+C to shut down.`、ホスティング環境、`Content root path` だ。`Content root path` は `elm-service` の実行ファイルがあるフォルダーで、`service.json` の中のパスとは関係ない。続いてサービスは `usage log: not written (usageLog.directory is not set)` と表示する。このチュートリアルでは利用ログを残さないからだ。探す行は `service.started` で、サービスが起動したことを示す。
+### サービスのログ
+
+サービスは動き続け、ログを表示する。各エントリーの最初の行は `info:` で始まり、エントリーの出どころを示す。そのあとに、メッセージがインデントして続く。
+
+最初のいくつかのエントリーは、サービスが動く Web ホストが出す。
+
+- 待ち受けるアドレス。
+- `Application started. Press Ctrl+C to shut down.`
+- ホスティング環境。
+- `Content root path`。これは `elm-service` の実行ファイルがあるフォルダーだ。`service.json` の中のパスとは関係ない。
+
+続いてサービスは `usage log: not written (usageLog.directory is not set)` と表示する。このチュートリアルでは利用ログを残さないからだ。
+
+探す行は `service.started` で、サービスが起動したことを示す。
 
 ```text
 info: elm-service[1]
       service.started: listening on http://127.0.0.1:8080/, database Sqlite, signing key FAKE-SIGNING-KEY-ID-000000000000000000000S1 (certificates until 01/15/2027 09:30:00 +00:00), in 223 ms
 ```
 
-ポート 8080 がふさがっていると、サービスは代わりに、長いスタックトレースつきで失敗をログに出し、終了コード 1 で終わる。最後の行は `elm-service cannot listen on http://127.0.0.1:8080/: Failed to bind to address http://127.0.0.1:8080: address already in use.` だ。そのポートを使っているプログラムを止めてから、サービスをもう一度起動する。
+### ポート 8080 がふさがっているとき
 
-サービスは動かしたままにして、残りの手順は 1 つ目のターミナルで進める。下の URL には `localhost` ではなく `127.0.0.1` と打つ。アプリのリクエストには、送り先の URL が入る。サービスは自分のアドレス `http://127.0.0.1:8080` へのリクエストだけを受け付け、`http://localhost:8080` へ送ったリクエストは `ELM_PROOF_INVALID` で拒否する。
+ポート 8080 がふさがっていると、サービスは長いスタックトレースつきで失敗をログに出し、終了コード 1 で終わる。最後の行は次のとおりだ。
+
+```text
+elm-service cannot listen on http://127.0.0.1:8080/: Failed to bind to address http://127.0.0.1:8080: address already in use.
+```
+
+そのポートを使っているプログラムを止めてから、サービスをもう一度起動する。
+
+### 1 つ目のターミナルに戻る
+
+サービスは動かしたままにして、残りの手順は 1 つ目のターミナルで進める。
+
+下の URL には `localhost` ではなく `127.0.0.1` と打つ。
+
+- アプリのリクエストには、送り先の URL が入る。
+- サービスは、自分のアドレス `http://127.0.0.1:8080` へのリクエストだけを受け付ける。
+- `http://localhost:8080` へ送ったリクエストは `ELM_PROOF_INVALID` で拒否する。
 
 ## 製品とライセンスを作る
 
-製品、その機能、ポリシー、ライセンスは、`elm admin request` で作る。このコマンドは、管理 API にリクエストを 1 つ送る。リクエストの本文は、先に書いておく JSON のファイルだ。レスポンスは、リクエストが作ったか変えたオブジェクトで、`id` から始まる 1 行の JSON になっている。下のファイルの `<product-id>` のような `<name>` は、それぞれ前の手順のレスポンスにある値に置き換える。すべてのルートとメンバーは[管理 API](../reference/administration-api.md)に挙げている。
+製品、その機能、ポリシー、ライセンスは、`elm admin request` で作る。このコマンドは、管理 API にリクエストを 1 つ送る。
+
+- リクエストの本文は、先に書いておく JSON のファイルだ。
+- レスポンスは、リクエストが作ったか変えたオブジェクトで、`id` から始まる 1 行の JSON になっている。
+- 下のファイルの `<product-id>` のような `<name>` は、それぞれ前の手順のレスポンスにある値に置き換える。
+
+すべてのルートとメンバーは[管理 API](../reference/administration-api.md)に挙げている。
+
+### 製品とその機能
 
 製品 `acme-cad` を作る。その `code` が、アプリの使う製品 ID になる。
 
@@ -271,7 +412,13 @@ elm admin request POST /v1/admin/products --body product.json --url http://127.0
 elm admin request POST /v1/admin/products/<product-id>/features --body feature.json --url http://127.0.0.1:8080
 ```
 
-ポリシーは、その下で作るライセンスの規則を持つ。トライアルのポリシーを作る。`licenseKind` を `trial` にすると、トライアル用のポリシーになる。トライアルには終わったあとの猶予期間がないので、`gracePeriod` は 0 にする。トライアルの期間は既定の 14 日だ。
+### トライアルのポリシー
+
+ポリシーは、その下で作るライセンスの規則を持つ。トライアルのポリシーを作る。
+
+- `licenseKind` を `trial` にすると、トライアル用のポリシーになる。
+- トライアルには終わったあとの猶予期間がないので、`gracePeriod` は 0 にする。
+- トライアルの期間は既定の 14 日だ。
 
 <!-- steps:file path=trial-policy.json -->
 ```json
@@ -300,6 +447,8 @@ elm admin request POST /v1/admin/policies --body trial-policy.json --url http://
 ```shell
 elm admin request PATCH /v1/admin/products/<product-id> --body product-trial.json --url http://127.0.0.1:8080
 ```
+
+### ライセンス
 
 販売するライセンスのポリシーを作る。名前だけを渡すと、ほかは既定の値になる。このポリシーのライセンスは 1 台のデバイスに紐付き、期限がない。
 
@@ -335,7 +484,10 @@ elm admin request POST /v1/admin/licenses --body license.json --url http://127.0
 
 ## アプリを作る
 
-フォルダー `app` にコンソールアプリを作り、`packages` から `ElasticLM.Client` パッケージを追加する。`ElasticLM.Licensing` も一緒に入る。`packages` にあるのはプレリリースのバージョンだけなので、`--prerelease` を付けてプレリリースのバージョンも選べるようにする。`--source packages` を付けると、`dotnet add` はバージョンを `packages` の中だけで探す。
+フォルダー `app` にコンソールアプリを作り、`packages` から `ElasticLM.Client` パッケージを追加する。`ElasticLM.Licensing` も一緒に入る。
+
+- `packages` にあるのはプレリリースのバージョンだけなので、`--prerelease` を付けてプレリリースのバージョンも選べるようにする。
+- `--source packages` を付けると、`dotnet add` はバージョンを `packages` の中だけで探す。
 
 <!-- steps:run -->
 ```shell
@@ -343,7 +495,10 @@ dotnet new console -o app
 dotnet add app package ElasticLM.Client --prerelease --source packages
 ```
 
-`dotnet add` は、パッケージのコピーを NuGet のグローバルパッケージフォルダーにも置く。その場所は `dotnet nuget locals global-packages --list` で表示でき、環境変数 `NUGET_PACKAGES` で場所を変えたときも同じように表示できる。このフォルダーには、このマシンのすべてのプロジェクトのパッケージが入っている。ElasticLM を試し終えたら、そこにある ElasticLM のフォルダー `elasticlm.licensing` と `elasticlm.client` だけを削除する。
+`dotnet add` は、パッケージのコピーを NuGet のグローバルパッケージフォルダーにも置く。
+
+- その場所は `dotnet nuget locals global-packages --list` で表示できる。環境変数 `NUGET_PACKAGES` で場所を変えたときも同じように表示できる。
+- このフォルダーには、このマシンのすべてのプロジェクトのパッケージが入っている。ElasticLM を試し終えたら、そこにある ElasticLM のフォルダー `elasticlm.licensing` と `elasticlm.client` だけを削除する。
 
 `app/Program.cs` の中身を、次のコードに置き換える。
 
@@ -426,11 +581,30 @@ static int Refused(LicenseError error)
 }
 ```
 
-アプリは、ルート公開鍵をトラストストア（アプリが信頼するルート鍵の集まり）に読み込み、製品 `acme-cad` と、1 つ目の引数の URL にあるサービスに対する `ActivationClient` を作る。クライアントは、3 つ目の引数のデータフォルダーに自分のファイルを置く。置くのは、サービスがこのアプリのコピーを見分けるためのクライアント自身のインストール鍵と、サービスがクライアントに発行するライセンスファイルだ。
+### アプリがすること
 
-ライセンスキーがなければ、アプリは `StartTrialAsync` を呼び、サービスにトライアルを求める。キーがあれば `ActivateAsync` を呼ぶ。サービスは、インストール鍵とマシンフィンガープリントに紐付けたライセンスファイルを返す。クライアントはそれをルート公開鍵で確かめて保存する。`ActivationResult` は、`Activated` か、エラーを持つ `Failed` のどちらかだ。そのあとアプリは `Check` を呼ぶ。`Check` は、保存したファイルに機能 `pro` があるかを、実際のアプリが起動のたびにするのと同じくオフラインで確かめる。アプリは機能と、トライアルの期限かライセンスの ID を表示する。アプリが動いているあいだ、クライアントは期限が来る前にライセンスファイルを更新する。`await using` はアプリの終わりにこれを止め、アクティベーションはデータフォルダーに残る。このアプリは、チュートリアルを短くするために、サービスの URL とルート公開鍵をコマンドラインから読む。実際のアプリは、両方をコードに埋め込む。
+アプリは、ルート公開鍵をトラストストア（アプリが信頼するルート鍵の集まり）に読み込む。そして、製品 `acme-cad` と、1 つ目の引数の URL にあるサービスに対する `ActivationClient` を作る。
+
+クライアントは、3 つ目の引数のデータフォルダーに次のファイルを置く。
+
+- クライアント自身のインストール鍵。サービスは、これでこのアプリのコピーを見分ける。
+- サービスがクライアントに発行するライセンスファイル。
+
+アプリを動かすと、次のように進む。
+
+1. ライセンスキーがなければ、アプリは `StartTrialAsync` を呼び、サービスにトライアルを求める。キーがあれば `ActivateAsync` を呼ぶ。
+2. サービスは、インストール鍵とマシンフィンガープリントに紐付けたライセンスファイルを返す。クライアントはそれをルート公開鍵で確かめて保存する。
+3. `ActivationResult` は、`Activated` か、エラーを持つ `Failed` のどちらかだ。
+4. そのあとアプリは `Check` を呼ぶ。`Check` は、保存したファイルに機能 `pro` があるかを、実際のアプリが起動のたびにするのと同じくオフラインで確かめる。
+5. アプリは機能と、トライアルの期限かライセンスの ID を表示する。
+
+アプリが動いているあいだ、クライアントは期限が来る前にライセンスファイルを更新する。`await using` はアプリの終わりにこれを止め、アクティベーションはデータフォルダーに残る。
+
+このアプリは、チュートリアルを短くするために、サービスの URL とルート公開鍵をコマンドラインから読む。実際のアプリは、両方をコードに埋め込む。
 
 ## トライアルを始めてアクティベーションする
+
+### トライアルを始める
 
 クライアントが作るデータフォルダー `client-data` を渡して、トライアルを始める。
 
@@ -446,9 +620,16 @@ dotnet run --project app -- http://127.0.0.1:8080 root.pub.pem client-data
 trial: pro
 ```
 
-2 行目はトライアルの終わりで、今から 14 日後の UTC の日時だ。たとえば `expires: 2026-01-29 09:30:00Z` のようになる。サービスは、1 つの製品のトライアルを各マシンに 1 回だけ与える。そのために、トライアルと一緒にマシンフィンガープリントを記録する。これがどこまで守られるかは[セキュリティモデル](../explanation/security-model.md#ライセンシーのマシン上)にある。
+2 行目はトライアルの終わりで、今から 14 日後の UTC の日時だ。たとえば `expires: 2026-01-29 09:30:00Z` のようになる。
 
-このアプリがライセンスキーをコマンドラインで受け取るのは、チュートリアルを短くするためだけだ。実際のアプリは、キーを画面の入力欄か、顧客が打つ文字を表示しないプロンプトで受け取る。コマンドラインはシェルの履歴に残り、同じマシンのほかのユーザーがプロセスの一覧で読めるからだ（どこで読めるかは[サーバーライセンスのライセンスキー](../reference/elm-cli.md#サーバーライセンスのライセンスキー)にある）。
+サービスは、1 つの製品のトライアルを各マシンに 1 回だけ与える。そのために、トライアルと一緒にマシンフィンガープリントを記録する。これがどこまで守られるかは[セキュリティモデル](../explanation/security-model.md#ライセンシーのマシン上)にある。
+
+### ライセンスキーでアクティベーションする
+
+このアプリがライセンスキーをコマンドラインで受け取るのは、チュートリアルを短くするためだけだ。実際のアプリは、キーを画面の入力欄か、顧客が打つ文字を表示しないプロンプトで受け取る。コマンドラインは、ライセンスキーを渡す場所に向かない。
+
+- コマンドラインはシェルの履歴に残る。
+- 同じマシンのほかのユーザーが、プロセスの一覧でコマンドラインを読める。Linux と macOS でどこから読めるかは、`elm` のリファレンスの[サーバーライセンスのライセンスキー](../reference/elm-cli.md#サーバーライセンスのライセンスキー)にある。`elm` がサーバーライセンスのキーをどう読むかを説明する節だ。
 
 次に、同じデータフォルダーで、ライセンスキーを使ってアクティベーションする。`<license-key>` は、ライセンスのレスポンスにあったキーに置き換える。
 
@@ -464,11 +645,48 @@ dotnet run --project app -- http://127.0.0.1:8080 root.pub.pem client-data <lice
 activated: pro
 ```
 
-2 行目はライセンスの ID で、ライセンスのレスポンスの `id` と同じだ。たとえば `license: 01960000-0000-7000-8000-000000000301` のようになる。`client-data` では、トライアルがアクティベーションに置き換わった。この順序が大事だ。クライアントは、アクティベーションを保存していないときにだけトライアルを始め、アクティベーションは保存したトライアルを置き換えるからだ。
+2 行目はライセンスの ID で、ライセンスのレスポンスの `id` と同じだ。たとえば `license: 01960000-0000-7000-8000-000000000301` のようになる。
+
+`client-data` では、トライアルがアクティベーションに置き換わった。この順序が大事だ。
+
+- クライアントは、アクティベーションを保存していないときにだけトライアルを始める。
+- アクティベーションは、保存したトライアルを置き換える。
 
 ## サービスが拒否したとき
 
-クライアント、サービス、保存したファイルの確認のどれかが拒否すると、アプリはエラーコードと理由を表示し、終了コード 1 で終わる。この節でアプリを動かすと、どれもわざとそのように終わる。そのほとんどは 2 つ目のデータフォルダー `other-data` を使う。クライアントは、`client-data` と同じくこのフォルダーも作る。サービスから見ると、同じマシンにあるアプリの別のインストールだ。
+クライアント、サービス、保存したファイルの確認のどれかが拒否すると、アプリはエラーコードと理由を表示し、終了コード 1 で終わる。この節でアプリを動かすと、どれもわざとそのように終わる。
+
+そのほとんどは 2 つ目のデータフォルダー `other-data` を使う。クライアントは、`client-data` と同じくこのフォルダーも作る。サービスから見ると、同じマシンにあるアプリの別のインストールだ。
+
+この節の拒否がそれぞれどこで起きるかを図に示す。
+
+- `ELM_INVALID_STATE` は、クライアントが何も送る前に自分で拒否する。
+- `ELM_NETWORK_ERROR` は、サービスに接続できないときにクライアントが返す。
+- ほかのコードはサービスが返す。
+
+```mermaid
+flowchart TD
+    T["StartTrialAsync"] --> TK{"データフォルダーに、トライアルを含むアクティベーションが保存されているか"}
+    A["ライセンスキーで ActivateAsync"] --> AK{"データフォルダーに、トライアルでないアクティベーションが保存されているか"}
+    TK -- はい --> IS["ELM_INVALID_STATE<br/>何も送らない"]
+    AK -- はい --> IS
+    TK -- いいえ --> TN{"サービスに接続できるか"}
+    AK -- いいえ --> AN{"サービスに接続できるか"}
+    TN -- いいえ --> NE["ELM_NETWORK_ERROR"]
+    AN -- いいえ --> NE
+    TN -- はい --> FP{"リクエストに、マシンフィンガープリントが 1 つ以上あるか"}
+    FP -- いいえ --> FU["ELM_FINGERPRINT_UNAVAILABLE"]
+    FP -- はい --> TP{"製品がトライアルのポリシーを指定しているか"}
+    TP -- いいえ --> NO["ELM_TRIAL_NOT_OFFERED"]
+    TP -- はい --> TU{"マシンフィンガープリントのどれかが、この製品のトライアルをすでに使ったか"}
+    TU -- はい --> USED["ELM_TRIAL_USED"]
+    TU -- いいえ --> TC["サービスのほかの確認"]
+    AN -- はい --> LK{"このキーのライセンスがあるか"}
+    LK -- いいえ --> NF["ELM_LICENSE_NOT_FOUND"]
+    LK -- はい --> AC["サービスのほかの確認"]
+```
+
+### 同じマシンで 2 回目のトライアル
 
 `other-data` でトライアルを始める。
 
@@ -481,6 +699,8 @@ dotnet run --project app -- http://127.0.0.1:8080 root.pub.pem other-data
 ```text
 ELM_TRIAL_USED: A fingerprint of this installation already had a trial of the product.
 ```
+
+### 同じデータフォルダーで 2 回目のアクティベーション
 
 `client-data` でもう一度アクティベーションする。
 
@@ -496,6 +716,8 @@ ELM_INVALID_STATE: An activation is kept; deactivate it before activating anothe
 
 クライアントは `client-data` のアクティベーションを保存しているので、サービスに何も送らずに拒否する。
 
+### サービスが発行したことのないキー
+
 次のような、サービスが発行したことのないキーで `other-data` をアクティベーションする。1 文字だけ間違えたキーでも、同じレスポンスになる。
 
 <!-- steps:run exit=1 -->
@@ -510,6 +732,8 @@ ELM_LICENSE_NOT_FOUND: No license has this key.
 
 ライセンスキーの大文字と小文字や `-` の違いは関係ない。`elm-abcde-fghjk-mnpqr-stvwx` は、上と同じキーだ。
 
+### サービスが待ち受けていないポート
+
 サービスが待ち受けていないポートにリクエストを送る。
 
 <!-- steps:run capture=network-error pattern="(ELM_NETWORK_ERROR):" exit=1 -->
@@ -517,7 +741,15 @@ ELM_LICENSE_NOT_FOUND: No license has this key.
 dotnet run --project app -- http://127.0.0.1:8081 root.pub.pem other-data
 ```
 
-アプリは `ELM_NETWORK_ERROR: The service cannot be reached:` で始まる行を表示する。そのあとには、OS が返した理由が OS の言葉で続く。
+アプリは、次の文で始まる行を表示する。
+
+```text
+ELM_NETWORK_ERROR: The service cannot be reached:
+```
+
+そのあとには、OS が返した理由が OS の言葉で続く。
+
+### トライアルのポリシーのない製品
 
 製品からトライアルのポリシーを外し、もう一度 `other-data` でトライアルを始める。
 
@@ -541,7 +773,9 @@ dotnet run --project app -- http://127.0.0.1:8080 root.pub.pem other-data
 ELM_TRIAL_NOT_OFFERED: The product does not offer a trial.
 ```
 
-サービスはマシンフィンガープリントを見る前にこれを拒否するので、このマシンがトライアルを使ったあとでも、このコードになる。
+サービスは、マシンフィンガープリントを以前のトライアルと照らし合わせる前にこれを拒否する。そのため、このマシンがトライアルを使ったあとでも、このコードになる。
+
+### コードと対処
 
 | コード | 起きたこと | 対処 |
 | --- | --- | --- |
@@ -551,17 +785,37 @@ ELM_TRIAL_NOT_OFFERED: The product does not offer a trial.
 | `ELM_NETWORK_ERROR` | サービスに接続できない。サービスが動いていないか、URL が間違っている。メッセージは `The service cannot be reached:` で始まる。 | [サービスを起動する](#サービスを起動する)のとおりにサービスを起動し、`http://127.0.0.1:8080` を渡す。 |
 | `ELM_TRIAL_NOT_OFFERED` | 製品にトライアルのポリシーが指定されていない。 | [製品とライセンスを作る](#製品とライセンスを作る)のとおりに、製品の `trialPolicyId` を設定する。 |
 
-トライアルには、マシンフィンガープリントも 1 つ以上要る。`/etc/machine-id` のない Linux のコンテナのように、マシンフィンガープリントを読めない場所では、サービスはトライアルを `ELM_FINGERPRINT_UNAVAILABLE` で拒否する。アプリが `usage: app <service-url> <root-public-key.pem> <data-folder> [license-key]` と表示したときは、引数が 3 つでも 4 つでもなかった。`error: A root key is not a P-256 public key in PEM.` で始まる行を表示したときは、2 つ目の引数が公開鍵のファイルではない。`error: Invalid URI` は、1 つ目の引数が URL ではないことを示し、`error: The service URL must be an absolute https URL, or http on a loopback address. (Parameter 'options')` は、ループバックでないホストへの http の URL であることを示す。どの場合も、引数の順序と URL を確かめる。すべてのコードは[エラーコード](../reference/error-codes.md)に挙げている。
+トライアルには、マシンフィンガープリントも 1 つ以上要る。`/etc/machine-id` のない Linux のコンテナのように、マシンフィンガープリントを読めない場所では、サービスはトライアルを `ELM_FINGERPRINT_UNAVAILABLE` で拒否する。トライアルを始めるには、マシンフィンガープリントを読める場所でアプリを動かす。
+
+### アプリが表示するほかの行
+
+| アプリの表示 | 意味 |
+| --- | --- |
+| `usage: app <service-url> <root-public-key.pem> <data-folder> [license-key]` | 引数が 3 つでも 4 つでもなかった。 |
+| `error: A root key is not a P-256 public key in PEM.` で始まる行 | 2 つ目の引数が公開鍵のファイルではない。 |
+| `error: Invalid URI` | 1 つ目の引数が URL ではない。 |
+| `error: The service URL must be an absolute https URL, or http on a loopback address. (Parameter 'options')` | 1 つ目の引数が、ループバックでないホストへの http の URL だ。 |
+
+`error:` の行が表示されたときは、引数の順序と URL を確かめる。すべてのコードは[エラーコード](../reference/error-codes.md)に挙げている。
 
 ## サービスを止める
 
-2 つ目のターミナルで Ctrl+C を押して、サービスを止める。そのあと、両方のターミナルを閉じる。`ELM_API_KEY` と `ELM_SIGNING_PASSPHRASE` はそのターミナルの中にしかないので、これで消える。
+1. 2 つ目のターミナルで Ctrl+C を押して、サービスを止める。
+2. 両方のターミナルを閉じる。`ELM_API_KEY` と `ELM_SIGNING_PASSPHRASE` はそのターミナルの中にしかないので、これで消える。
 
-最初からやり直すには、サービスを止めた状態で、チュートリアルのフォルダーを丸ごと消す。そうすれば、`service.db` にあるサービスのトライアルとアクティベーションの記録と、`client-data` と `other-data` にあるクライアントのアクティベーションと鍵の両方が消える。そのあと、`tools` と `packages` へのダウンロードも含めて、[始める前に](#始める前に)からやり直す。
+最初からやり直すには、次のようにする。
+
+1. サービスが止まっていることを確かめる。
+2. チュートリアルのフォルダーを丸ごと消す。これで次のものが消える。
+   - `service.db` にある、サービスのトライアルとアクティベーションの記録。
+   - `client-data` と `other-data` にある、クライアントのアクティベーションと鍵。
+3. `tools` と `packages` へのダウンロードも含めて、[始める前に](#始める前に)からやり直す。
 
 ## 作ったもの
 
-ルート鍵と署名鍵を作り、製品、トライアルのポリシー、ライセンスを持つ `elm-service` を準備し、自分のマシンでトライアルを始めてから、ライセンスキーでアクティベーションする .NET のアプリを書いた。実際の運用では、ベンダーがサービスを https で動かし、販売や課金のシステムが管理 API でライセンスを作る。
+ルート鍵と署名鍵を作り、製品、トライアルのポリシー、ライセンスを持つ `elm-service` を準備した。そして、自分のマシンでトライアルを始めてから、ライセンスキーでアクティベーションする .NET のアプリを書いた。
+
+実際の運用では、ベンダーがサービスを https で動かし、販売や課金のシステムが管理 API でライセンスを作る。
 
 さらに知るには、次のページを読む。
 

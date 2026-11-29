@@ -4,14 +4,23 @@ sidebar_position: 19
 
 # Run the service in a container
 
-This guide is for the vendor's operator who runs `elm-service` as a container on a Linux host with Docker. It puts the settings and secrets of [Run the hosted activation service and activate a .NET app online](../tutorials/activate-an-app-online.md) into a volume that only the service can read, keeps the database in a second volume, makes the first API key, starts the service, and backs it up while it runs. On Windows or macOS, follow it in a Linux virtual machine, or in a Linux distribution of WSL with Docker in it. The image runs the same `elm-service` as the archive of the tutorial, with SQLite here; [Run the service on PostgreSQL](run-the-service-on-postgresql.md) moves it to PostgreSQL.
+This guide is for the vendor's operator who runs `elm-service` as a container on a Linux host with Docker. On Windows or macOS, follow it in a Linux virtual machine, or in a Linux distribution of WSL with Docker in it.
+
+The guide:
+
+- Puts the settings and secrets of [Run the hosted activation service and activate a .NET app online](../tutorials/activate-an-app-online.md) into a volume that only the service can read.
+- Keeps the database in a second volume.
+- Makes the first API key.
+- Starts the service, and backs it up while it runs.
+
+The image runs the same `elm-service` as the archive of the tutorial, with SQLite here. [Run the service on PostgreSQL](run-the-service-on-postgresql.md) moves it to PostgreSQL.
 
 <!-- steps:after page=docs/guide/tutorials/activate-an-app-online.md -->
 
 ## Before you start
 
 - Type the commands in the folder of the tutorial, with its `tools` folder on your `PATH`, on a Linux host with Docker.
-- If you followed the tutorial on Windows or macOS, `tools` needs the tutorial's Linux archives (`-linux-x64.tar.gz` or `-linux-arm64.tar.gz`) there.
+- If you followed the tutorial on Windows or macOS, `tools` needs the tutorial's Linux archives (`-linux-x64.tar.gz` or `-linux-arm64.tar.gz`) there. Download them from the same release, check them, and extract them into `tools` on the Linux host, as the tutorial does for its archives.
 - The tutorial's service may keep running on port 8080: the container below listens on port 8090 of the host.
 
 ### Get the image
@@ -105,9 +114,11 @@ docker volume create elm-data
 ```
 
 2. Copy the files in with a helper container. The secrets must be readable by the user ID 1654 and by no one else. A helper container copies them into `elm-config` and gives them to that user. The commands below:
-   1. Create it, without starting it and without a network.
+   1. Create it, without starting it and without a network, with the command `chown -R 1654:1654 /config`.
    2. Copy the files in.
    3. Start it to change their owner.
+   4. Remove the helper container.
+   5. Run a second container, also without a network, that makes the files readable by their owner only (`chmod -R u=rX,go= /config`) and removes itself.
 
 <!-- steps:run -->
 ```shell
@@ -145,7 +156,7 @@ Read the key into `ELM_API_KEY` the same way as in [Set up the service](../tutor
 
 ## Start the service
 
-Start the service in another terminal where `ELM_SIGNING_PASSPHRASE` holds the signing key's passphrase, set as in [Start the service](../tutorials/activate-an-app-online.md#start-the-service). Use a third terminal, if the tutorial's service still runs in the second.
+Start the service in another terminal where `ELM_SIGNING_PASSPHRASE` holds the signing key's passphrase, set as in [Start the service](../tutorials/activate-an-app-online.md#start-the-service). Use the second terminal if the tutorial's service is stopped; otherwise a third.
 
 <!-- steps:background ready=http://127.0.0.1:8090/health -->
 ```shell

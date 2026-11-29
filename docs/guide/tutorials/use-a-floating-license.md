@@ -4,7 +4,17 @@ sidebar_position: 3
 
 # Run a license server and lease a floating license in a .NET app
 
-In this tutorial you run `elm-server`, the license server that a customer runs on its own network, give it a server license with two seats of a feature, and write a small .NET console app that leases a seat, returns it, and borrows a seat for an hour. A floating license limits how many copies of an app run at the same time rather than which machines run it; [Floating licenses](../explanation/floating-licenses.md) explains it. The tutorial is for anyone new to ElasticLM who can use a terminal and the `dotnet` command, and it stands alone: you do not need to have done another tutorial first.
+This tutorial is for anyone new to ElasticLM who can use a terminal and the `dotnet` command. In it you run `elm-server`, the license server that a customer runs on its own network, and lease a floating license from it in a .NET app.
+
+A floating license limits how many copies of an app run at the same time rather than which machines run it. [Floating licenses](../explanation/floating-licenses.md) explains it.
+
+In this tutorial you:
+
+- Run `elm-server`.
+- Give it a server license with two seats of a feature.
+- Write a small .NET console app that leases a seat, returns it, and borrows a seat for an hour.
+
+You start with nothing else: the tutorial stands alone, and you do not need to have done another tutorial first.
 
 The figure shows the programs you run and the requests between them:
 
@@ -48,7 +58,7 @@ You need:
 3. Open a terminal in that folder. Type every command of this page there.
 4. On Linux and macOS, the folder must not be writable by your group or by others. To make sure of that, type `chmod go-w .` in the folder.
 
-The server needs these rules for two reasons:
+The server needs the folder this way for two reasons:
 
 - The server keeps its private key in a folder inside the tutorial folder. It refuses that folder when another user could change a folder on its path, such as `/tmp` or a folder directly under the root of a drive ([Which folders the server accepts](../reference/server-configuration.md#which-folders-the-server-accepts)).
 - The server keeps a socket file in `server-data` inside the folder, and the path of a socket file has a limit ([Data folder](../reference/server-configuration.md#data-folder)).
@@ -299,7 +309,7 @@ The server may print one of these errors instead. It then also ends with exit co
     2. Open a terminal there.
     3. Add its `tools` folder to your `PATH` again.
     4. Type the same `elm-server` command.
-- **A folder that others can change, on Windows.** The line names the folder above and ends with:
+- **A folder that others can change, on Windows.** The line names the folder above the tutorial folder that others can change, and ends with:
 
   ```text
   (S-1-5-11) delete or replace what is in it. Correct the owner or the access of that folder, or use a folder elsewhere; removing this folder does not help.
@@ -597,8 +607,8 @@ If the app prints an error code instead, the code says what failed:
 | Code | Likely cause in this tutorial | What to do |
 | --- | --- | --- |
 | `ELM_NETWORK_ERROR` | The server is not running, or it listens on another address. | Start the server in the second terminal as in [Start the server](#start-the-server), and check that `listen` in `server.json` is `https://127.0.0.1:7070`. |
-| `ELM_NO_SEATS` | Both seats are borrowed, because you ran the app more than once within an hour. | See the next section. |
-| `ELM_SERVER_PIN_MISMATCH` | `server-data` was deleted after an earlier run, so the server has a new installation key, while `client-data` still holds the key of the old one. | Start again as described at the end of [Check the server](#check-the-server). |
+| `ELM_NO_SEATS` | Both seats are borrowed, because you ran the app more than once within an hour. | Wait until the borrows expire, an hour after they were made, or start again as described in [Start again from the beginning](#start-again-from-the-beginning). |
+| `ELM_SERVER_PIN_MISMATCH` | `server-data` was deleted after an earlier run, so the server has a new installation key, while `client-data` still holds the key of the old one. | Start again as described in [Start again from the beginning](#start-again-from-the-beginning), under [Check the server](#check-the-server). |
 | `ELM_UNTRUSTED_KEY` | The first argument is a public key other than `root.pub.pem`, such as `signing.pub.pem`. | Pass `root.pub.pem`. |
 
 The app may also print one of these lines:
@@ -636,7 +646,7 @@ What the lines say:
 - The lease the app returned is gone. The one lease left is the borrow, which uses one of the two seats until it expires an hour later.
 - The license allows no seats over its limit, so the limit with overage is also 2.
 
-Each run of the app within that hour borrows one more seat, because borrowed seats count as used:
+Each run of the app within that hour borrows one more seat. Borrowed seats count as used, so:
 
 - A second run leaves both seats borrowed.
 - A third run prints `ELM_NO_SEATS: No seats are free for the feature.` and ends with exit code 1.

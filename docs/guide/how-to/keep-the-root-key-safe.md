@@ -4,7 +4,20 @@ sidebar_position: 5
 
 # Keep the root key safe
 
-This guide is for the vendor who holds the root key, the key that certifies every signing key. Anyone who has the root key file and its passphrase can certify a signing key of their own and make licenses that every app trusting the root key accepts. And if both copies of the file, or the passphrase, are lost, you can certify no new signing key. Both cases need an app update to recover from. This guide says where to keep the root key, how to keep copies, and how to check that a copy still works. It starts where you have a root key `root.key.pem`, its public key `root.pub.pem`, and the public key `signing.pub.pem` of a signing key that the root key certified. [Issue a license and verify it in a .NET app](../tutorials/verify-a-license-offline.md) creates them; [Root key](../explanation/trust-chain.md#root-key) explains what the root key does.
+This guide is for the vendor who holds the root key, the key that certifies every signing key. It says where to keep the root key, how to keep copies, and how to check that a copy still works. [Root key](../explanation/trust-chain.md#root-key) explains what the root key does.
+
+The root key needs care because of two risks:
+
+- Anyone who has the root key file and its passphrase can certify a signing key of their own and make licenses that every app trusting the root key accepts.
+- If both copies of the file, or the passphrase, are lost, you can certify no new signing key.
+
+Both cases need an app update to recover from.
+
+You start with these files, which [Issue a license and verify it in a .NET app](../tutorials/verify-a-license-offline.md) creates:
+
+- A root key `root.key.pem`.
+- Its public key `root.pub.pem`.
+- The public key `signing.pub.pem` of a signing key that the root key certified.
 
 <!-- steps:after page=docs/guide/tutorials/verify-a-license-offline.md -->
 
@@ -91,6 +104,7 @@ flowchart TD
     K -- yes --> OK["The copy is the root key and the passphrase is right"]
     K -- no --> NO["The file holds another key, such as a signing key"]
     OK --> D["Delete check.cert"]
+    NO --> D
     D --> B{"Have both copies passed?"}
     B -- "no: check the other copy" --> C
     B -- yes --> R["Delete root.key.pem from every machine that has a network"]
@@ -120,6 +134,8 @@ uses: license
 valid: 2026-01-15 09:30:00Z to 2026-01-16 09:30:00Z
 ```
 
+The lines that must appear:
+
 <!-- steps:expect -->
 ```text
 certificate: check.cert
@@ -129,8 +145,9 @@ uses: license
 3. Compare `root key ID:` with the key ID you recorded. When they are the same, the copy is the root key and the passphrase is right.
 
    `elm` cannot tell a root key from another private key. If you pass the file of a signing key, it certifies with that key, and `root key ID:` shows that key's ID instead.
-4. Delete `check.cert`. Nothing uses it: the signing key already has its own certificate.
-5. Once both copies pass this check, delete `root.key.pem` from every machine that has a network, such as the one you created it on. From then on, the key lives only on the offline machine or the removable media.
+4. Delete `check.cert`, whatever the comparison showed. Nothing uses it: the signing key already has its own certificate.
+5. Repeat steps 2–4 with the other copy.
+6. Once both copies pass this check, delete `root.key.pem` from every machine that has a network, such as the one you created it on. From then on, the key lives only on the offline machine or the removable media.
 
 ### If the check fails
 

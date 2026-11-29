@@ -304,7 +304,7 @@ static int Refused(LicenseError error)
 
 The app creates its `ActivationClient` without a service URL. So the client never contacts the service and refreshes nothing on its own. Only the command `deactivate` gives it one ([Deactivate a device](deactivate-a-device.md) uses it).
 
-The client keeps two things in the data folder of the second argument:
+The client keeps these in the data folder of the second argument, among other files ([Files the client keeps](../reference/formats.md#files-the-client-keeps) lists them all):
 
 - its installation key, which identifies this copy of the app
 - its license file
@@ -336,7 +336,7 @@ It expires 7 days after it was made. Keep it where others cannot read it, since 
 Until the device imports an answer, the app hands out the same request again. It makes a new one instead in these cases:
 
 - The waiting request is 7 days old by the device's clock.
-- The app passes `renew: true`.
+- Your app passes `renew: true` to `CreateActivationRequestAsync` or `CreateRefreshRequestAsync`. The guide's `offline-app` has no command for this.
 - The request is for another license key.
 
 It then also prints:
@@ -427,7 +427,7 @@ Refresh before the license file expires.
 
 The command `refresh` calls `CreateRefreshRequestAsync`, which needs no license key. It writes the request to a file as `request` does.
 
-Do the same three steps as for the activation:
+Make the request, hand it in, and import its answer, as for the activation:
 
 1. Make the refresh request on the device.
 
@@ -441,7 +441,7 @@ dotnet run --project offline-app -- root.pub.pem offline-data refresh refresh.el
 file: refresh.elmreq
 ```
 
-2. Hand it in, and import its answer.
+2. Hand it in and import its answer, with these two commands:
 
 <!-- steps:run -->
 ```shell
@@ -485,7 +485,7 @@ ELM_REQUEST_MISMATCH: The answer is not for the request this installation waits 
 | Code | What happened | What to do |
 | --- | --- | --- |
 | `ELM_REQUEST_MISMATCH` | The answer is not the answer to the request the app waits for. | Import the answer to the latest request, or make a new request. |
-| `ELM_REQUEST_EXPIRED` | `elm offline process` got this from the service. The request is older than its 7 days, or the device's clock is behind. | Make a new request. When the device's clock is behind, the app passes `renew: true` to `CreateActivationRequestAsync` or `CreateRefreshRequestAsync` to make a new request at once. |
+| `ELM_REQUEST_EXPIRED` | `elm offline process` got this from the service. The request is older than its 7 days, or the device's clock is behind. | Make a new request. When the device's clock is behind, your own app's code passes `renew: true` to `CreateActivationRequestAsync` or `CreateRefreshRequestAsync` to make a new request at once. The guide's `offline-app` has no command for this. |
 | `ELM_INVALID_STATE` | The data folder keeps an activation, so the app makes no activation request. | Refresh it instead, or deactivate it first. |
 | `ELM_CLONE_DETECTED` | `elm offline process` got this from the service. The file names a sequence number the activation has moved past, such as an old request handed in after a later one, or a copy of the device's data folder. Under `cloneStrategy` `deny`, the activation is stopped. | Have an administrator deactivate the activation, as in [Deactivate as the administrator](deactivate-a-device.md#deactivate-as-the-administrator). Then activate the device again with a new request. |
 | `ELM_ACTIVATION_LIMIT` | The license has as many devices as its policy allows. | Deactivate another device, as in [Deactivate a device](deactivate-a-device.md). |

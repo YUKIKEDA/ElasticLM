@@ -4,7 +4,15 @@ sidebar_position: 12
 
 # Verify the usage log
 
-This guide is for a customer's administrator, or an auditor, who checks that the usage log of an `elm-server` is complete and unchanged: before handing it to the vendor, for an audit, or after a doubt about the server. The server writes every lease, borrow, return, and administrator action to the log, with the refusals counted each minute, and signs it with its installation key; [Logs](../reference/logs.md#usage-log) describes its files. The guide starts where you have finished [Run a license server and lease a floating license in a .NET app](../tutorials/use-a-floating-license.md), whose `elm-server` has written a log.
+This guide is for a customer's administrator, or an auditor, who checks that the usage log of an `elm-server` is complete and unchanged. The server writes every lease, borrow, return, and administrator action to the log, with the refusals counted each minute, and signs it with its installation key. [Logs](../reference/logs.md#usage-log) describes its files.
+
+You check the log at times such as these:
+
+- Before handing it to the vendor.
+- For an audit.
+- After a doubt about the server.
+
+You start where you have finished [Run a license server and lease a floating license in a .NET app](../tutorials/use-a-floating-license.md), whose `elm-server` has written a log.
 
 <!-- steps:after page=docs/guide/tutorials/use-a-floating-license.md -->
 
@@ -27,9 +35,8 @@ The figure shows the steps of this guide and what the exit code of the check mea
 flowchart TD
     R{"Is the server running?"}
     R -- yes --> SEAL["elm server seal signs the newest lines"]
-    R -- no --> START{"Start it again?"}
-    START -- yes --> SEAL
-    START -- "no: the last lines of the newest file may show as a warning" --> V
+    R -- no --> START["Start it again"]
+    START --> SEAL
     SEAL --> V["elm log verify reads the files"]
     V --> X{"Exit code?"}
     X -- "0" --> OK["Intact, also when the output has warning: lines"]
@@ -96,6 +103,8 @@ To get the result as JSON, for a script:
 elm log verify server-data --product acme-cad --trust root.pub.pem --json
 ```
 
+The output holds this line:
+
 <!-- steps:expect -->
 ```text
   "intact": true,
@@ -147,7 +156,7 @@ A missing file is reported as:
 The file follows '<name>', not '<previous file>': a file is missing.
 ```
 
-- `<name>` is the file that the first line of the file names as the one before it (`nothing` when it names none).
+- `<name>`: the first line of each file names the file that comes before it. `<name>` is that name, or `nothing` when the first line names no file.
 - `<previous file>` is the file given before it.
 
 When the names match but the file before was replaced by another file under its name, the line is:
@@ -183,9 +192,8 @@ A file is finished once the running server has started the next file. That file'
 
 ### Copy the finished files
 
-1. Copy the finished files regularly to a place that the server's machine cannot change, such as a share where files cannot be overwritten. Or hand them to whoever audits them.
-2. Verify the copy there.
-3. Compare it with the server's files later.
+- Copy the finished files regularly to a place that the server's machine cannot change, such as a share where files cannot be overwritten.
+- Or hand them to whoever audits them.
 
 A copy that is verified there, and compared with the server's files later, shows a file that was deleted or changed afterwards, also among the oldest ones.
 

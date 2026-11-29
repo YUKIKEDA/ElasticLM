@@ -41,6 +41,12 @@ In the files below, `<product-id>` is the `id` of your product. This command lis
 elm admin request GET /v1/admin/products --url http://127.0.0.1:8080
 ```
 
+`elm` prints a page of products:
+
+```text
+{"items":[{"id":"01960000-0000-7000-8000-000000000101","code":"acme-cad","name":"ACME CAD","trialPolicyId":null,"createdAt":"2026-01-15T09:30:00Z"}]}
+```
+
 In the outputs below, the IDs, the fingerprints, and the times are fake. On your machine they are different every time.
 
 ## Create a trial policy
@@ -51,9 +57,8 @@ Choose how long a trial lasts with `trialDuration`, in seconds:
 
 - From 1 day (86,400) to 365 days (31,536,000).
 - 14 days by default.
-- This one lasts 30 days (2,592,000 seconds).
 
-A trial policy has no grace period, so `gracePeriod` is 0:
+This one lasts 30 days (2,592,000 seconds). A trial policy has no grace period, so `gracePeriod` is 0:
 
 <!-- steps:file path=month-trial-policy.json -->
 ```json
@@ -71,7 +76,7 @@ elm admin request POST /v1/admin/policies --body month-trial-policy.json --url h
 {"id":"01960000-0000-7000-8000-000000000203","productId":"01960000-0000-7000-8000-000000000101","name":"Trial, 30 days","licenseKind":"trial","binding":"nodeLocked","maxActivations":1,"deactivationLimit":null,"expirationBasis":"fromIssue","duration":null,"tokenLifetime":2592000,"refreshWindow":1728000,"gracePeriod":0,"fingerprintMatching":"any","cloneStrategy":"deny","floating":"none","leaseDuration":600,"overage":null,"borrowLimit":null,"borrowReturnLimit":2,"serverBorrowReturnLimit":10000,"clientInfoStrategy":"none","trialDuration":2592000,"trialDailyLimit":1000,"createdAt":"2026-01-15T09:30:00Z","updatedAt":"2026-01-15T09:30:00Z"}
 ```
 
-- A trial policy is node-locked, and it compares the machine's fingerprints (`fingerprintMatching` `any`, the default, or `all`). The service refuses other values with `ELM_INVALID_ARGUMENT`.
+- A trial policy is node-locked, and it compares the machine's fingerprints (`fingerprintMatching` `any`, the default, or `all`). The service refuses any other value of `fingerprintMatching` in a trial policy with `ELM_INVALID_ARGUMENT`.
 - It needs no list of features, since a trial gets every feature that the product has when the trial starts.
 
 ## Offer the trial
@@ -152,12 +157,17 @@ When the product has given that many trials in the last 24 hours, the service re
 The product has reached its limit of 5000 trials in 24 hours.
 ```
 
-The answer's `Retry-After` header gives the seconds, at most 24 hours, until one place frees. A place frees:
+The answer's `Retry-After` header gives the seconds, at most 24 hours, until one place frees. When the place frees depends on the limit:
 
-- when the oldest of the counted trials is 24 hours old,
-- or, after you lowered the limit below the count, when enough of them are.
+- Normally, a place frees when the oldest of the counted trials is 24 hours old.
+- After you lowered the limit below the count, a place frees only when enough of the counted trials are 24 hours old that the count falls below the new limit.
 
-Only that one place frees, and every app refused in the meantime gets about the same time. So the first one to ask again takes it. While someone keeps asking, it is taken at once.
+What happens when the place frees:
+
+- Only that one place frees.
+- Every app refused in the meantime gets about the same time.
+- So the first app to ask again takes the place.
+- While someone keeps asking, the place is taken at once.
 
 `StartTrialAsync` returns `ActivationResult.Failed` with the error, and the wait in its `RetryAfter`.
 
@@ -166,16 +176,18 @@ Two cases do not change while the limit is reached:
 - A machine that already had a trial of the product still gets `ELM_TRIAL_USED`.
 - An app that asks again for a trial whose answer it lost still gets that trial.
 
-The figure shows how the client and the service answer a request for a trial:
+The figure shows how the client and the service answer a request for a trial, in the order they check:
 
 ```mermaid
 flowchart TD
     A["The app calls StartTrialAsync"] --> D{"Does the data folder keep an activation?"}
     D -- yes --> IS["ELM_INVALID_STATE"]
-    D -- no --> P{"Does the product name a trial policy in trialPolicyId?"}
+    D -- no --> FP{"Does the request carry at least one fingerprint?"}
+    FP -- no --> FU["400 and ELM_FINGERPRINT_UNAVAILABLE"]
+    FP -- yes --> P{"Does the product name a trial policy in trialPolicyId?"}
     P -- no --> NO["404 and ELM_TRIAL_NOT_OFFERED"]
     P -- yes --> R{"Does the app ask again for a trial whose answer it lost?"}
-    R -- yes --> SAME["The app gets that same trial"]
+    R -- yes --> SAME["The app gets that same trial, unless its license is refused or its activation was stopped as a clone"]
     R -- no --> U{"Did a machine with any of these fingerprints have a trial of the product?"}
     U -- yes --> TU["409 and ELM_TRIAL_USED"]
     U -- no --> L{"Has the product given trialDailyLimit trials in the last 24 hours?"}
@@ -298,9 +310,13 @@ expires: 2026-02-14 09:30:00Z
 
 The service records this trial too. So the machine gets no third trial unless you delete the new record.
 
-### Stop offering the trial
+## Stop offering the trial
 
-The product keeps offering the trial. To stop, set its `trialPolicyId` to `null` with the same `PATCH`.
+The product keeps offering the trial. To stop, set its `trialPolicyId` to `null` with the same `PATCH`, with this body:
+
+```json
+{"trialPolicyId":null}
+```
 
 - An app that asks for a trial then gets `ELM_TRIAL_NOT_OFFERED`.
 - So does an app whose product ID names no product.

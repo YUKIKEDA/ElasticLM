@@ -21,31 +21,65 @@ flowchart LR
 
 ## 始める前に
 
-.NET 10 SDK が要る。`dotnet --list-sdks` の一覧に、`10.` で始まるバージョンがなければならない。ダウンロードしたファイルを確かめるには、[GitHub CLI](https://cli.github.com/)（`gh`）も要る。このチュートリアルで `gh` を使うのは、この確認のときだけだ。
+次のものが要る。
 
-このチュートリアル用に、空のフォルダーを作る。そのフォルダーでターミナルを開き、このページのコマンドはすべてそこで打つ。
+- .NET 10 SDK。`dotnet --list-sdks` の一覧に、`10.` で始まるバージョンがなければならない。
+- ダウンロードしたファイルを確かめるための [GitHub CLI](https://cli.github.com/)（`gh`）。このチュートリアルで `gh` を使うのは、この確認のときだけだ。
 
-`elm` ツールと `ElasticLM.Licensing` パッケージは、GitHub のプレリリースからダウンロードする。[Releases のページ](https://github.com/YUKIKEDA/ElasticLM/releases)を開き、「Pre-release」のラベルが付いたリリースのうち、いちばん新しいものを使う。GitHub が「Latest」のラベルを付けるのはプレリリースでないリリースだけなので、そのラベルを目安にしない。
+このチュートリアル用に、空のフォルダーを作る。そのフォルダーでターミナルを開く。このページのコマンドはすべてそこで打つ。
 
-リリースの Assets から、次の 3 つのファイルをチュートリアルのフォルダーに保存する。
+### ファイルをダウンロードする
 
-- 自分のシステムに合うアーカイブ `elm-<version>-<RID>`。`<RID>` は `win-x64`、`win-arm64`、`linux-x64`、`linux-arm64`、`linux-musl-x64`、`osx-arm64`、`osx-x64` のどれかだ。Windows 用は `.zip` ファイル、それ以外は `.tar.gz` ファイルになっている。名前が `-symbols` で終わるアーカイブにはデバッグシンボルしか入っていないので、そうでないほうを取る。
-- アプリが使うパッケージ `ElasticLM.Licensing.<version>.nupkg`。隣にある `ElasticLM.Licensing.<version>.snupkg` は、パッケージのデバッグシンボルなので要らない。
-- ファイルのハッシュの一覧 `SHA256SUMS`。
+`elm` ツールと `ElasticLM.Licensing` パッケージは、GitHub のプレリリースからダウンロードする。
 
-展開したり使ったりする前に、チュートリアルのフォルダーにあるアーカイブとパッケージを、`SECURITY.md` の [Checking a download](https://github.com/YUKIKEDA/ElasticLM/blob/main/SECURITY.md#checking-a-download) のとおりに確かめる。この節には、ダウンロードしたプログラムを macOS で動かす方法と、プログラムに必要な Linux と macOS のバージョンも書いてある。
+1. [Releases のページ](https://github.com/YUKIKEDA/ElasticLM/releases)を開き、「Pre-release」のラベルが付いたリリースのうち、いちばん新しいものを使う。GitHub が「Latest」のラベルを付けるのはプレリリースでないリリースだけなので、そのラベルを目安にしない。
+2. リリースの Assets から、次の 3 つのファイルをチュートリアルのフォルダーに保存する。
+   - 自分のシステムに合うアーカイブ `elm-<version>-<RID>`。
+     - `<RID>` は `win-x64`、`win-arm64`、`linux-x64`、`linux-arm64`、`linux-musl-x64`、`osx-arm64`、`osx-x64` のどれかだ。
+     - Windows 用は `.zip` ファイル、それ以外は `.tar.gz` ファイルになっている。
+     - 名前が `-symbols` で終わるアーカイブにはデバッグシンボルしか入っていないので、そうでないほうを取る。
+   - アプリが使うパッケージ `ElasticLM.Licensing.<version>.nupkg`。隣にある `ElasticLM.Licensing.<version>.snupkg` は、パッケージのデバッグシンボルなので要らない。
+   - ファイルのハッシュの一覧 `SHA256SUMS`。
+3. 展開したり使ったりする前に、チュートリアルのフォルダーにあるアーカイブとパッケージを、`SECURITY.md` の [Checking a download](https://github.com/YUKIKEDA/ElasticLM/blob/main/SECURITY.md#checking-a-download) のとおりに確かめる。この節には、ダウンロードしたプログラムを macOS で動かす方法と、プログラムに必要な Linux と macOS のバージョンも書いてある。
 
-アーカイブを `tools` という名前のフォルダーに展開する。Windows の PowerShell では `Expand-Archive elm-<version>-<RID>.zip -DestinationPath tools` と打つ。Linux と macOS では `mkdir -p tools` と打ってから `tar -xzf elm-<version>-<RID>.tar.gz -C tools` と打つ。これで `tools` には、鍵を作り、ライセンスを発行するコマンドラインツール `elm`（Windows では `elm.exe`）と、`LICENSE` が入る。
+### ファイルを置く
+
+1. アーカイブを `tools` という名前のフォルダーに展開する。
+   - Windows の PowerShell では `Expand-Archive elm-<version>-<RID>.zip -DestinationPath tools` と打つ。
+   - Linux と macOS では次のように打つ。
+
+     ```shell
+     mkdir -p tools
+     tar -xzf elm-<version>-<RID>.tar.gz -C tools
+     ```
+
+   これで `tools` には次の 2 つのファイルが入る。
+   - `elm`（Windows では `elm.exe`）。鍵を作り、ライセンスを発行するコマンドラインツールだ。
+   - `LICENSE`。
 
 <!-- steps:prebuilt name=elm -->
 
-`elm` と打つだけで動くように、このターミナルで `tools` フォルダーを `PATH` に足す。Windows の PowerShell では `$env:PATH = "$PWD/tools;$env:PATH"` と打ち、Bash か zsh では `export PATH="$PWD/tools:$PATH"` と打つ。
+2. `elm` と打つだけで動くように、このターミナルで `tools` フォルダーを `PATH` に足す。
+   - Windows の PowerShell では `$env:PATH = "$PWD/tools;$env:PATH"` と打つ。
+   - Bash か zsh では `export PATH="$PWD/tools:$PATH"` と打つ。
+3. パッケージを `packages` という名前のフォルダーに移す。
+   - PowerShell では次のように打つ。
 
-パッケージを `packages` という名前のフォルダーに移す。PowerShell では `New-Item -ItemType Directory packages | Out-Null` と打ってから `Move-Item ElasticLM.Licensing.*.nupkg packages` と打つ。Bash か zsh では `mkdir -p packages` と打ってから `mv ElasticLM.Licensing.*.nupkg packages/` と打つ。
+     ```powershell
+     New-Item -ItemType Directory packages | Out-Null
+     Move-Item ElasticLM.Licensing.*.nupkg packages
+     ```
+
+   - Bash か zsh では次のように打つ。
+
+     ```shell
+     mkdir -p packages
+     mv ElasticLM.Licensing.*.nupkg packages/
+     ```
 
 <!-- steps:prebuilt name=packages -->
 
-チュートリアルのフォルダーに、次の内容で `nuget.config` という名前のファイルを作る。このファイルがあると、アプリは名前が `ElasticLM.` で始まるパッケージを `packages` からだけ取り、ほかのパッケージはすべて nuget.org から取る。パス `packages` は、`nuget.config` があるフォルダーからの相対パスだ。このチュートリアルで使う ElasticLM のパッケージは GitHub のプレリリースのもので、nuget.org に同じ名前のパッケージがあっても、それは ElasticLM のものではない。このパッケージソースの対応付けによって、そのようなパッケージは決して使われない。
+4. チュートリアルのフォルダーに、次の内容で `nuget.config` という名前のファイルを作る。
 
 <!-- steps:file path=nuget.config -->
 ```xml
@@ -67,11 +101,39 @@ flowchart LR
 </configuration>
 ```
 
+このファイルの働きは次のとおりだ。
+
+- アプリは、名前が `ElasticLM.` で始まるパッケージを `packages` からだけ取り、ほかのパッケージはすべて nuget.org から取る。
+- パス `packages` は、`nuget.config` があるフォルダーからの相対パスだ。
+- このチュートリアルで使う ElasticLM のパッケージは GitHub のプレリリースのものだ。nuget.org に同じ名前のパッケージがあっても、それは ElasticLM のものではない。このパッケージソースの対応付けによって、そのようなパッケージは決して使われない。
+
 ## 鍵を作る
 
-鍵は 2 つ要る。アプリが信頼するルート鍵と、ライセンスに署名する署名鍵だ。署名鍵が署名したものをアプリが受け入れるように、ルート鍵が署名鍵を証明する。
+鍵は 2 つ要る。
 
-`elm` は、それぞれの秘密鍵をパスフレーズで暗号化したファイルに保存する。鍵を作るときは、12 文字以上の新しいパスフレーズを尋ね、もう一度入力させる。あとのコマンドがその鍵を使うときは、そのパスフレーズをまた尋ねる。入力中は何も表示されない。このチュートリアルでは、2 つの鍵に同じパスフレーズを使う。環境変数 `ELM_KEY_PASSPHRASE` が設定されていれば、`elm` はパスフレーズをそこから取り、尋ねない。そのため、下の出力にあるパスフレーズを尋ねる行は表示されない。このターミナルで設定するには、PowerShell では `$env:ELM_KEY_PASSPHRASE = '<passphrase>'`、Bash か zsh では `export ELM_KEY_PASSPHRASE='<passphrase>'` と打つ。これはスクリプトや、誰も入力できないターミナルのためのものだ。実際の運用では、スクリプトにパスフレーズを書いておかない。詳しくは、`elm` のリファレンスの[パスフレーズ](../reference/elm-cli.md#パスフレーズ)を参照。
+- アプリが信頼するルート鍵。
+- ライセンスに署名する署名鍵。
+
+署名鍵が署名したものをアプリが受け入れるように、ルート鍵が署名鍵を証明する。
+
+### パスフレーズ
+
+`elm` は、それぞれの秘密鍵をパスフレーズで暗号化したファイルに保存する。
+
+- 鍵を作るときは、12 文字以上の新しいパスフレーズを尋ね、もう一度入力させる。
+- あとのコマンドがその鍵を使うときは、そのパスフレーズをまた尋ねる。
+- 入力中は何も表示されない。
+
+このチュートリアルでは、2 つの鍵に同じパスフレーズを使う。
+
+環境変数 `ELM_KEY_PASSPHRASE` が設定されていれば、`elm` はパスフレーズをそこから取り、尋ねない。そのため、下の出力にあるパスフレーズを尋ねる行は表示されない。このターミナルで設定するには、次のように打つ。
+
+- PowerShell では `$env:ELM_KEY_PASSPHRASE = '<passphrase>'` と打つ。
+- Bash か zsh では `export ELM_KEY_PASSPHRASE='<passphrase>'` と打つ。
+
+これはスクリプトや、誰も入力できないターミナルのためのものだ。実際の運用では、スクリプトにパスフレーズを書いておかない。詳しくは、`elm` のリファレンスの[パスフレーズ](../reference/elm-cli.md#パスフレーズ)を参照。
+
+### 鍵
 
 下の出力にある鍵 ID、トークン ID、日時は架空の値だ。手元のマシンでは毎回違う値になる。
 
@@ -149,7 +211,12 @@ license ID: first-license
 token ID: FAKEjti000000000000001
 ```
 
-`first.elmlic` がライセンスファイルだ。署名したライセンスと、署名鍵の鍵証明書が入っている。トークン ID は、`elm` が署名するライセンスごとに付けるランダムな ID だ。`--trust` を付けると、`elm` は新しいライセンスをルート公開鍵で検証し、検証に通ったときだけファイルを書く。そのため、コマンドがエラーなしで終われば、できたライセンスは検証に通る。このライセンスはデバイスに紐付けていないので、どのマシンでも有効だ。
+ライセンスについて:
+
+- `first.elmlic` がライセンスファイルだ。署名したライセンスと、署名鍵の鍵証明書が入っている。
+- トークン ID は、`elm` が署名するライセンスごとに付けるランダムな ID だ。
+- `--trust` を付けると、`elm` は新しいライセンスをルート公開鍵で検証し、検証に通ったときだけファイルを書く。そのため、コマンドがエラーなしで終われば、できたライセンスは検証に通る。
+- このライセンスはデバイスに紐付けていないので、どのマシンでも有効だ。
 
 あとで作るアプリと同じように、`elm` でライセンスを検証する。
 
@@ -169,7 +236,10 @@ features: pro
 
 ## アプリを作る
 
-フォルダー `app` にコンソールアプリを作り、`packages` から `ElasticLM.Licensing` パッケージを追加する。`packages` にあるのはプレリリースのバージョンだけなので、`--prerelease` を付けてプレリリースのバージョンも選べるようにする。`--source packages` を付けると、`dotnet add` はバージョンを `packages` の中だけで探す。
+フォルダー `app` にコンソールアプリを作り、`packages` から `ElasticLM.Licensing` パッケージを追加する。
+
+- `packages` にあるのはプレリリースのバージョンだけなので、`--prerelease` を付けてプレリリースのバージョンも選べるようにする。
+- `--source packages` を付けると、`dotnet add` はバージョンを `packages` の中だけで探す。
 
 <!-- steps:run -->
 ```shell
@@ -177,7 +247,10 @@ dotnet new console -o app
 dotnet add app package ElasticLM.Licensing --prerelease --source packages
 ```
 
-`dotnet add` は、パッケージのコピーを NuGet のグローバルパッケージフォルダーにも置く。その場所は `dotnet nuget locals global-packages --list` で表示でき、環境変数 `NUGET_PACKAGES` で場所を変えたときも同じように表示できる。このフォルダーには、このマシンのすべてのプロジェクトのパッケージが入っている。ElasticLM を試し終えたら、そこにある ElasticLM のフォルダー `elasticlm.licensing` だけを削除する。
+`dotnet add` は、パッケージのコピーを NuGet のグローバルパッケージフォルダーにも置く。
+
+- その場所は `dotnet nuget locals global-packages --list` で表示できる。環境変数 `NUGET_PACKAGES` で場所を変えたときも同じように表示できる。
+- このフォルダーには、このマシンのすべてのプロジェクトのパッケージが入っている。ElasticLM を試し終えたら、そこにある ElasticLM のフォルダー `elasticlm.licensing` だけを削除する。
 
 `app/Program.cs` の中身を、次のコードに置き換える。
 
@@ -227,9 +300,22 @@ catch (Exception e) when (e is ArgumentException or IOException or UnauthorizedA
 }
 ```
 
-アプリは、ルート公開鍵をトラストストア（アプリが信頼するルート鍵の集まり）に読み込む。失効した鍵 ID の一覧は空にしている。失効した鍵がないからだ。次に、ライセンスファイルを検証する。署名、鍵証明書、有効期限、製品 `acme-cad`、機能 `pro` を確かめる。`FeatureVersion: null` は機能のバージョンの確認を省き、`Installation: null` は、アプリがデバイスに紐付けていないライセンスだけを使うことを示す。最後に、有効なら `valid` とライセンスの ID を、そうでなければ `invalid` とエラーコード、理由を表示する。
+### アプリがすること
 
-このアプリは、チュートリアルを短くするためにルート公開鍵をファイルから読む。実際のアプリは、`root.pub.pem` のテキストを文字列の定数などとしてコードに埋め込む。また、このアプリが渡す `StatelessClockGuard` は、時計を戻されても気づかない。戻されたことに気づける時刻巻き戻し対策は、[時刻巻き戻しの検出と、その限界](../explanation/license-files-and-verification.md#時刻巻き戻しの検出とその限界)で説明している。
+1. アプリは、ルート公開鍵をトラストストア（アプリが信頼するルート鍵の集まり）に読み込む。失効した鍵 ID の一覧は空にしている。失効した鍵がないからだ。
+2. 次に、ライセンスファイルを検証する。確かめるのは次のものだ。
+   - 署名
+   - 鍵証明書
+   - 有効期限
+   - 製品 `acme-cad`
+   - 機能 `pro`
+
+   `FeatureVersion: null` は機能のバージョンの確認を省く。`Installation: null` は、アプリがデバイスに紐付けていないライセンスだけを使うことを示す。
+3. 最後に、有効なら `valid` とライセンスの ID を、そうでなければ `invalid` とエラーコード、理由を表示する。
+
+このアプリは、チュートリアルを短くするためにルート公開鍵をファイルから読む。実際のアプリは、`root.pub.pem` のテキストを文字列の定数などとしてコードに埋め込む。
+
+また、このアプリが渡す `StatelessClockGuard` は、時計を戻されても気づかない。戻されたことに気づける時刻巻き戻し対策は、[時刻巻き戻しの検出と、その限界](../explanation/license-files-and-verification.md#時刻巻き戻しの検出とその限界)で説明している。
 
 ## アプリを動かす
 
@@ -247,6 +333,8 @@ dotnet run --project app -- root.pub.pem first.elmlic
 valid: license first-license, product acme-cad, feature pro
 ```
 
+### invalid と表示されたとき
+
 代わりに `invalid:` と表示されたときは、そのあとに続くコードで、何が失敗したかがわかる。
 
 | コード | このチュートリアルで考えられる原因 | 対処 |
@@ -256,13 +344,34 @@ valid: license first-license, product acme-cad, feature pro
 | `ELM_FEATURE_NOT_LICENSED` | ライセンスを `--feature pro` なしで発行した。 | `--feature pro` と `--force` を付けてライセンスを発行し直す。 |
 | `ELM_MALFORMED` | 2 つ目の引数が、`signing.cert` のような、ライセンスファイルでないものになっている。 | `first.elmlic` を渡す。 |
 
-アプリが `error: A root key is not a P-256 public key in PEM.` で始まる行を表示したときは、1 つ目の引数が公開鍵のファイルではない。2 つの引数の順序を確かめる。ファイルが見つからないという `error:` の行には、開こうとしたパスが出る。すべてのコードは[エラーコード](../reference/error-codes.md)に挙げてあり、それぞれの確認に何が必要かは[起こりうる問題と対処](../explanation/license-files-and-verification.md#起こりうる問題と対処)に書いてある。
+### error の行が表示されたとき
+
+アプリが次の文で始まる行を表示したときは、1 つ目の引数が公開鍵のファイルではない。
+
+```text
+error: A root key is not a P-256 public key in PEM.
+```
+
+2 つの引数の順序を確かめる。
+
+ファイルが見つからないという `error:` の行には、開こうとしたパスが出る。
+
+さらに知るには、次のページを読む。
+
+- すべてのコードは[エラーコード](../reference/error-codes.md)に挙げてある。
+- それぞれの確認に何が必要かは[起こりうる問題と対処](../explanation/license-files-and-verification.md#起こりうる問題と対処)に書いてある。
 
 ## 作ったもの
 
-ルート鍵と署名鍵を作り、署名鍵を証明し、ライセンスを発行して、.NET のアプリでオフラインで検証した。実際の製品では、`root.key.pem` をオフラインに置く。この鍵は署名鍵を証明するためだけに使い、これを持つ人は誰でも、アプリが受け入れるライセンスを作れるからだ。その方法は[ルート鍵を安全に保管する](../how-to/keep-the-root-key-safe.md)にある。
+ルート鍵と署名鍵を作り、署名鍵を証明し、ライセンスを発行して、.NET のアプリでオフラインで検証した。
 
-[ライセンスサーバーを動かして .NET のアプリでフローティングライセンスのリースを受ける](use-a-floating-license.md)では、ライセンスサーバーからアプリに機能のシートを貸し出す。[SaaS 型のアクティベーションサービスを動かして .NET のアプリをオンラインでアクティベーションする](activate-an-app-online.md)では、デバイスをアクティベーションするサービスを動かし、アプリでトライアルを始めてから、ライセンスキーでアクティベーションする。[ライセンスを発行して C のアプリで確かめる](verify-a-license-in-c.md)では、同じ確認を、`libelasticlm` を使う C のプログラムで行う。
+実際の製品では、`root.key.pem` をオフラインに置く。この鍵は署名鍵を証明するためだけに使い、これを持つ人は誰でも、アプリが受け入れるライセンスを作れるからだ。その方法は[ルート鍵を安全に保管する](../how-to/keep-the-root-key-safe.md)にある。
+
+ほかのチュートリアルは、ここから先に進む。
+
+- [ライセンスサーバーを動かして .NET のアプリでフローティングライセンスのリースを受ける](use-a-floating-license.md)では、ライセンスサーバーからアプリに機能のシートを貸し出す。
+- [SaaS 型のアクティベーションサービスを動かして .NET のアプリをオンラインでアクティベーションする](activate-an-app-online.md)では、デバイスをアクティベーションするサービスを動かし、アプリでトライアルを始めてから、ライセンスキーでアクティベーションする。
+- [ライセンスを発行して C のアプリで確かめる](verify-a-license-in-c.md)では、同じ確認を、`libelasticlm` を使う C のプログラムで行う。
 
 さらに知るには、次のページを読む。
 

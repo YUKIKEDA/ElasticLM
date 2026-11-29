@@ -83,7 +83,7 @@ flowchart TD
 
 ## Linux (systemd)
 
-### Set up the server
+### Set up the server on Linux
 
 1. Create a system user for the server, with a group of the same name and no shell to log in with:
 
@@ -114,12 +114,12 @@ flowchart TD
    sudo install -d -o elm-server -g elm-server -m 0700 /var/lib/elm-server
    ```
 
-From now on, run `elm-server` and `elm` as the server's user, not as root:
+4. Start the server once from the terminal, as the server's user, from a folder that the user can read, such as `/`.
 
-- The data folder belongs to that user, and `elm` refuses it for its license commands when another user runs them, root included ([elm server](../reference/elm-cli.md#elm-server)).
-- Run those commands from a folder that the user can read, such as `/`, since your own folder may be closed to it.
+   From now on, run `elm-server` and `elm` as the server's user, not as root:
 
-4. Go there, and start the server once from the terminal:
+   - The data folder belongs to that user, and `elm` refuses it for its license commands when another user runs them, root included ([elm server](../reference/elm-cli.md#elm-server)).
+   - Run those commands from a folder that the user can read, such as `/`, since your own folder may be closed to it.
 
    ```shell
    cd /
@@ -186,6 +186,29 @@ SystemCallErrorNumber=EPERM
 WantedBy=multi-user.target
 ```
 
+### Install the unit
+
+7. Install the unit, and start the server:
+
+   ```shell
+   sudo install -m 0644 elm-server.service /etc/systemd/system/
+   sudo systemctl daemon-reload
+   sudo systemctl enable --now elm-server
+   ```
+
+   `enable` starts it with the machine from now on, and `--now` starts it now.
+
+The server's operational log goes to the journal:
+
+- `sudo journalctl -u elm-server` shows it, with the line `server.started: listening on port 7070 …` once the server listens.
+- Only root and the members of the groups that the distribution lets read the journal, often `systemd-journal` or `adm`, can read it.
+
+To ask the server itself, run `sudo -u elm-server /opt/elm-server/elm server status --data /var/lib/elm-server`. It shows:
+
+- The server license.
+- Whether the server is still reclaiming leases after its start (waiting for running apps to report the leases they hold, [Floating licenses](../explanation/floating-licenses.md)).
+- The seats in use.
+
 ### What the unit's lines do
 
 - `Type=exec`: systemd takes the service as started once `elm-server` runs.
@@ -205,9 +228,23 @@ The lines after `TimeoutStopSec` narrow what someone who runs code inside the se
   - It gets a `/tmp` and `/var/tmp` of its own, which no other process shares and which do not outlast the run.
   - It sees no hardware device.
 - `RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6`: it can open only the kinds of socket the server uses: the local administration socket in the data folder, and IPv4 and IPv6 for its connections and name lookups.
-- `ProtectKernelTunables`, `ProtectKernelModules`, `ProtectKernelLogs`, `ProtectControlGroups`, `ProtectClock`, `ProtectHostname`, `RestrictNamespaces`, `RestrictRealtime`, `LockPersonality`, and `MemoryDenyWriteExecute`: it cannot change the kernel's settings, load kernel modules, read the kernel's log, change control groups, set the clock or the host name, create namespaces, take real-time scheduling, change its execution domain, or make memory both writable and executable.
 - `SystemCallArchitectures=native`: the process may make only the system calls of the machine's own architecture.
 - `SystemCallFilter=@system-service` and `SystemCallErrorNumber=EPERM`: a system call outside the set that systemd lists for services (`systemd-analyze syscall-filter @system-service` prints it) fails with the error `EPERM`.
+
+Each of these lines stops one more thing:
+
+| Setting | The process cannot |
+| --- | --- |
+| `ProtectKernelTunables` | change the kernel's settings |
+| `ProtectKernelModules` | load kernel modules |
+| `ProtectKernelLogs` | read the kernel's log |
+| `ProtectControlGroups` | change control groups |
+| `ProtectClock` | set the clock |
+| `ProtectHostname` | set the host name |
+| `RestrictNamespaces` | create namespaces |
+| `RestrictRealtime` | take real-time scheduling |
+| `LockPersonality` | change its execution domain |
+| `MemoryDenyWriteExecute` | make memory both writable and executable |
 
 What these lines do not stop:
 
@@ -233,7 +270,7 @@ systemd ignores a line it does not know:
 
 On an older systemd, look for such warnings after `daemon-reload` with `sudo journalctl -b | grep 'elm-server.service'`.
 
-After you install the unit (below), `sudo systemd-analyze security elm-server` lists each setting. Its last line rates the unit's exposure, there:
+After you install the unit, `sudo systemd-analyze security elm-server` lists each setting. Its last line rates the unit's exposure:
 
 ```text
 Overall exposure level for elm-server.service: 1.7 OK
@@ -250,42 +287,36 @@ If the server starts from the terminal, as above, but not under the unit, look f
   - Create each of their folders owned by `elm-server`, as for the data folder, and add it to `ReadWritePaths=`, separated by a space.
   - `ReadWritePaths=` lifts the write protection for a folder, but does not let the user write where its owner and mode do not.
   - A folder that `ReadWritePaths=` names and that does not exist stops the unit before the server runs, with no `error:` line.
-  - Without the folder in `ReadWritePaths=`, the server stops at its start. For the usage log, with `error: The usage log '…' cannot be written: Read-only file system …`. For the license when `service.url` is set, with `error: service.url is set, and the server license path '…' cannot be written: …`.
+  - Without the folder in `ReadWritePaths=`, the server stops at its start.
+    - For the usage log, with:
+
+      ```text
+      error: The usage log '…' cannot be written: Read-only file system …
+      ```
+
+    - For the license when `service.url` is set, with:
+
+      ```text
+      error: service.url is set, and the server license path '…' cannot be written: …
+      ```
+
   - Without `service.url`, the server only reads the license, and its folder needs no change.
 - **Files the server reads.** The process cannot see files under `/home`, `/root`, or `/run/user`, and has a `/tmp` of its own. So keep the settings file, the server license, the root keys, and any TLS certificate and key file in other folders, such as `/etc/elm-server` and the data folder.
 - **A port below 1024.** With the kernel's default (`net.ipv4.ip_unprivileged_port_start` 1024), a user other than root cannot listen on such a port.
   1. Add `AmbientCapabilities=CAP_NET_BIND_SERVICE`, which gives the process that right.
-  2. Change the line `CapabilityBoundingSet=` to `CapabilityBoundingSet=CAP_NET_BIND_SERVICE`, which keeps it. With the empty line, systemd drops the right, and the server stops at its start with `error: elm-server cannot listen on … Permission denied`, as it does without the right.
+  2. Change the line `CapabilityBoundingSet=` to `CapabilityBoundingSet=CAP_NET_BIND_SERVICE`, which keeps it. With the empty line, systemd drops the right. The server then stops at its start, as it does without the right, with:
+
+     ```text
+     error: elm-server cannot listen on … Permission denied
+     ```
+
   3. Set the port in `listen`, and let it through the firewall.
 
-After you change the unit, install it again as below, and run `sudo systemctl daemon-reload` and `sudo systemctl restart elm-server`.
-
-### Install the unit
-
-7. Install it, and start the server:
-
-   ```shell
-   sudo install -m 0644 elm-server.service /etc/systemd/system/
-   sudo systemctl daemon-reload
-   sudo systemctl enable --now elm-server
-   ```
-
-   `enable` starts it with the machine from now on, and `--now` starts it now.
-
-The server's operational log goes to the journal:
-
-- `sudo journalctl -u elm-server` shows it, with the line `server.started: listening on port 7070 …` once the server listens.
-- Only root and the members of the groups that the distribution lets read the journal, often `systemd-journal` or `adm`, can read it.
-
-To ask the server itself, run `sudo -u elm-server /opt/elm-server/elm server status --data /var/lib/elm-server`. It shows:
-
-- The server license.
-- Whether the server is still reclaiming leases after its start (waiting for running apps to report the leases they hold, [Floating licenses](../explanation/floating-licenses.md)).
-- The seats in use.
+After you change the unit, install it again as in step 7, and run `sudo systemctl daemon-reload` and `sudo systemctl restart elm-server`.
 
 ## macOS (launchd)
 
-### Set up the server
+### Set up the server on macOS
 
 1. If a web browser downloaded the archives, remove the quarantine attribute from them after checking them, before you extract them:
 
@@ -342,7 +373,11 @@ To ask the server itself, run `sudo -u elm-server /opt/elm-server/elm server sta
 
    launchd opens the log file as the account. In a folder that only root may write, it cannot create the file, and the server does not start. So the file is created here.
 
-5. As on Linux, run `elm-server` and `elm` as the account from a folder it can read. Start the server once, and activate it. `elm` asks for the license key. `cd -` then goes back to the folder with the downloaded files:
+5. As on Linux, run `elm-server` and `elm` as the account, from a folder it can read. Start the server once, and activate it. The block below does this:
+   - `cd /` goes to a folder that the account can read.
+   - The second line starts the server once.
+   - The third line activates it. `elm` asks for the license key.
+   - `cd -` then goes back to the folder with the downloaded files.
 
    ```shell
    cd /
@@ -396,19 +431,9 @@ To ask the server itself, run `sudo -u elm-server /opt/elm-server/elm server sta
 </plist>
 ```
 
-### What the plist's keys do
-
-- `RunAtLoad`: launchd starts the server when it loads the plist, and so at each start of the machine.
-- `KeepAlive` with `SuccessfulExit` `false`: launchd starts the server again when it ends with an exit code other than 0, or a signal kills it. It does not start it again after a stop with exit code 0.
-  - launchd starts a program at most once every 10 seconds.
-  - A server that ran longer comes back within about a second.
-  - One that stopped sooner comes back after the rest of the 10 seconds.
-- `ExitTimeOut` 60: launchd waits 60 seconds for the server to stop before it kills it. Without the key, launchd waits only its own default time, which was 5 seconds on macOS 26, less than a stop can take.
-- `StandardOutPath` and `StandardErrorPath`: the server's operational log, the file you created above.
-
 ### Install the plist
 
-7. Install it, and start the server:
+7. Install the plist, and start the server:
 
    ```shell
    sudo install -m 0644 elm-server.plist /Library/LaunchDaemons/
@@ -427,6 +452,16 @@ To change the plist later:
 
 1. Unload it first with `sudo launchctl bootout system/elm-server`, which also stops the server.
 2. Load it again with `launchctl bootstrap`.
+
+### What the plist's keys do
+
+- `RunAtLoad`: launchd starts the server when it loads the plist, and so at each start of the machine.
+- `KeepAlive` with `SuccessfulExit` `false`: launchd starts the server again when it ends with an exit code other than 0, or a signal kills it. It does not start it again after a stop with exit code 0.
+  - launchd starts a program at most once every 10 seconds.
+  - A server that ran longer comes back within about a second.
+  - One that stopped sooner comes back after the rest of the 10 seconds.
+- `ExitTimeOut` 60: launchd waits 60 seconds for the server to stop before it kills it. Without the key, launchd waits only its own default time, which was 5 seconds on macOS 26, less than a stop can take.
+- `StandardOutPath` and `StandardErrorPath`: the server's operational log, the file you created above.
 
 ## Windows
 
@@ -548,7 +583,7 @@ flowchart TD
     Q -- "no" --> C["It writes server.stopped to the usage log and the borrow record, signs them, and ends with exit code 0"]
     Q -- "yes" --> W["It waits until they end, at most 30 seconds, then cuts those still open and waits up to 1 second more"]
     W --> C
-    W -. "Linux, macOS: the stop takes longer than TimeoutStopSec or ExitTimeOut (60 seconds)" .-> E["The service manager ends the server, which may not have written server.stopped"]
+    S -. "Linux, macOS: the whole stop takes longer than TimeoutStopSec or ExitTimeOut (60 seconds)" .-> E["The service manager ends the server, which may not have written server.stopped"]
     E --> N["Its next start waits for the leases of the run before, as after a crash"]
 ```
 
@@ -583,7 +618,10 @@ While the server is stopped, its newest files can be deleted, and the newest one
 
 The server writes its operational log as long as it runs ([Logs](../reference/logs.md)).
 
-- On Linux and macOS, it writes the entries from the level `Information` up, with lines for each request, to its standard output, which the service manager takes. On macOS, launchd opens the log file when it starts the server, and nothing opens the file again until the next start.
+- On Linux and macOS:
+  - It writes the entries from the level `Information` up, with lines for each request.
+  - It writes them to its standard output, which the service manager takes.
+  - On macOS, launchd opens the log file when it starts the server, and nothing opens the file again until the next start.
 - On Windows, it writes the entries from `Warning` up to the Application event log.
 
 Each service manager keeps the log from growing without end in its own way.
@@ -636,9 +674,9 @@ Cutting the file works because launchd opens the log file for appending: after t
 
 Every 600 seconds, launchd runs the command as root. When the log file holds 10,485,760 bytes (10 MiB) or more, the command:
 
-1. Renames the copies `elm-server.log.0` to `.5` one number up, so the oldest, `.6`, is replaced.
-2. Copies the log file to `elm-server.log.0` with its owner and mode.
-3. Cuts the log file to nothing.
+- Renames the copies `elm-server.log.0` to `.5` one number up, so the oldest, `.6`, is replaced.
+- Copies the log file to `elm-server.log.0` with its owner and mode.
+- Cuts the log file to nothing.
 
 How large the log grows:
 
@@ -680,7 +718,16 @@ What the service manager does then:
 | --- | --- | --- |
 | Linux | systemd takes that as a failure and starts the server again, and it stops again, every 5 seconds. | The journal (`sudo journalctl -u elm-server`) |
 | macOS | launchd takes that as a failure and starts the server again, and it stops again, every 10 seconds. | `/Library/Logs/elm-server/elm-server.log` |
-| Windows | A start that stops before the server listens makes `Start-Service` report an error. A start that stops later, because the server cannot listen on its address or its check of the TLS certificate's intermediate CAs fails, shows the service as running and then ended without a reported stop, which `sc.exe failure` takes as a failure. | Event ID 50 of the Application event log |
+| Windows | Two cases, below. | Event ID 50 of the Application event log |
+
+On Windows:
+
+- A start that stops before the server listens makes `Start-Service` report an error.
+- A start can also stop later:
+  - Because the server cannot listen on its address.
+  - Or because its check of the TLS certificate's intermediate CAs fails.
+
+  The service then shows as running, and then ended without a reported stop. `sc.exe failure` takes that as a failure.
 
 What to do:
 

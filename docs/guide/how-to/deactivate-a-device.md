@@ -108,8 +108,10 @@ The `key` at the end of the answer is the license key, `<moving-license-key>` be
 
 ### Create the app
 
-- **You made `offline-app`** in [Activate a device without a network](activate-a-device-without-a-network.md#create-the-app): use it, and skip to the activation of `device-data` below. `dotnet new` refuses to create it again.
-- **Otherwise:** create the app, and add the `ElasticLM.Client` package to it from `packages`:
+- **You made `offline-app`** in [Activate a device without a network](activate-a-device-without-a-network.md#create-the-app): use it, skip the rest of this section, and go to [Activate the data folder](#activate-the-data-folder). `dotnet new` refuses to create it again.
+- **Otherwise**, do the steps below.
+
+Create the app, and add the `ElasticLM.Client` package to it from `packages`:
 
 <!-- steps:run -->
 ```shell
@@ -380,7 +382,8 @@ Carry `device.elmdeact` to a computer that can reach the service, and hand it in
 
 - Hand it in as the customer without credentials, or as the vendor's administrator.
 - This is the same choice as for a request file in [Hand in the request](activate-a-device-without-a-network.md#hand-in-the-request).
-- A proof gets no answer file, so there is no `--out`:
+
+A proof gets no answer file, so the command has no `--out`:
 
 <!-- steps:run -->
 ```shell
@@ -408,12 +411,12 @@ forgotten
 
 The data folder can now be activated again.
 
-Forget the proof only after it was handed in. If the app forgets it before:
+Forget the proof only after it was handed in. If the app forgets it before it is handed in, this is what happens:
 
-1. The service still holds the old activation for this installation key.
-2. The device's next activation request names a sequence number that does not match it.
-3. The service takes it for a copy of the installation (`ELM_CLONE_DETECTED`).
-4. Under the default `cloneStrategy` `deny`, the service stops the activation.
+- The service still holds the old activation for this installation key.
+- The device's next activation request names a sequence number that does not match it.
+- The service takes it for a copy of the installation (`ELM_CLONE_DETECTED`).
+- Under the default `cloneStrategy` `deny`, the service stops the activation.
 
 An administrator then deactivates it, as below, and the device activates again.
 

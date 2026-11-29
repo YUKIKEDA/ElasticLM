@@ -4,7 +4,18 @@ sidebar_position: 15
 
 # Publish with NativeAOT
 
-This guide is for a developer who ships a .NET app that uses ElasticLM, and wants to publish it as one native executable with NativeAOT, which starts fast and needs no .NET runtime on the user's machine. The ElasticLM packages are made for this: they use no reflection or code generated at run time, so a NativeAOT publish of an app that references them has no warnings from them. The guide starts where you have finished [Issue a license and verify it in a .NET app](../tutorials/verify-a-license-offline.md): its app in `app`, its root public key `root.pub.pem`, and its license file `first.elmlic`.
+This guide is for a developer who ships a .NET app that uses ElasticLM, and wants to publish it as one native executable with NativeAOT. Such an executable:
+
+- Starts fast.
+- Needs no .NET runtime on the user's machine.
+
+The ElasticLM packages are made for this. They use no reflection or code generated at run time, so a NativeAOT publish of an app that references them has no warnings from them.
+
+You start where you have finished [Issue a license and verify it in a .NET app](../tutorials/verify-a-license-offline.md), with:
+
+- Its app in `app`.
+- Its root public key `root.pub.pem`.
+- Its license file `first.elmlic`.
 
 <!-- steps:after page=docs/guide/tutorials/verify-a-license-offline.md -->
 
@@ -51,7 +62,7 @@ With `PublishAot`, the build also runs the analyzers that report code which Nati
 Publish the app into the folder `publish`. The command sets two properties:
 
 - `-p:TreatWarningsAsErrors=true` makes every warning of the build and of the NativeAOT compiler an error. So the command ends without an error only when there were none.
-- The second property keeps NuGet's warnings about packages with known vulnerabilities (NU1901 to NU1904) as warnings.
+- `-p:WarningsNotAsErrors=NU1901%3BNU1902%3BNU1903%3BNU1904` keeps NuGet's warnings about packages with known vulnerabilities (NU1901 to NU1904) as warnings.
   - Otherwise a new advisory on a package of the .NET SDK would stop the publish until you update the SDK.
   - You should still read them.
 
@@ -81,14 +92,15 @@ To build for another processor of the same system:
 ### If the publish stops with an error
 
 - **A warning turned into an error.** The message names the code that NativeAOT cannot compile, or the package it comes from.
-  - A warning from an ElasticLM package is a bug: report it in the repository's [issues](https://github.com/YUKIKEDA/ElasticLM/issues).
+  - **What to do:** a warning from an ElasticLM package is a bug. Report it in the repository's [issues](https://github.com/YUKIKEDA/ElasticLM/issues).
 - **`vswhere.exe` is not found, on Windows.** The publish prints this error, followed by `error MSB3073` for `link.exe`:
 
   ```text
   'vswhere.exe' is not recognized as an internal or external command
   ```
 
-  - **Cause:** the Visual Studio Installer folder is not on `PATH`, or the C++ workload is missing. [Before you start](#before-you-start) gives both.
+  - **Cause:** the Visual Studio Installer folder is not on `PATH`, or the C++ workload is missing.
+  - **What to do:** put the Visual Studio Installer folder on `PATH`, or install the workload "Desktop development with C++", as in [Before you start](#before-you-start). Then publish again.
 
 ## Run the published app
 

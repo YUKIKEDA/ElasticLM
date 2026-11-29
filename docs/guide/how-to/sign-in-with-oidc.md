@@ -22,7 +22,7 @@ It runs on a Linux host with Docker. On Windows or macOS, follow it in a Linux v
 
 ## Before you start
 
-Type the commands in the folder of the tutorial, with its `tools` folder on your `PATH`, on a Linux host with Docker. If you followed the tutorial on Windows or macOS, `tools` needs the tutorial's Linux archives there.
+Type the commands in the folder of the tutorial, with its `tools` folder on your `PATH`, on a Linux host with Docker. If you followed the tutorial on Windows or macOS, download the tutorial's archives for Linux, and extract them into `tools` there.
 
 Check two things first:
 
@@ -36,7 +36,7 @@ Check two things first:
 The addresses:
 
 - Keycloak listens on port 8180 of the host here.
-- The service keeps listening on `http://127.0.0.1:8080`. Type `127.0.0.1`, not `localhost`, as in the tutorial, since the IdP accepts only the addresses registered for the service.
+- The service keeps listening on `http://127.0.0.1:8080`. As in the tutorial, type `127.0.0.1`, not `localhost`: the IdP accepts only the addresses registered for the service.
 
 ## Write the IdP's settings
 
@@ -199,7 +199,15 @@ The identity provider cannot be reached.
 
 ## Turn OIDC on in the service
 
-The admin UI's sign-in needs two secrets.
+Turn OIDC on:
+
+- Steps 1 and 2 make the two secrets that the admin UI's sign-in needs.
+- Step 3 writes the settings, and step 4 starts the service with them.
+
+In production:
+
+- Let the IdP make the client's secret.
+- Keep both secret files where only the service's account can read them, as the [Secrets](../reference/service-configuration.md#secrets) of the configuration say.
 
 1. Make the key encryption key, which protects the sign-in's keys in the database, with the same command as the nonce secret:
 
@@ -214,11 +222,6 @@ elm secret create --out kek.secret
 ```text
 elm-web-try-only
 ```
-
-In production:
-
-- Let the IdP make the client's secret.
-- Keep both files where only the service's account can read them, as the [Secrets](../reference/service-configuration.md#secrets) of the configuration say.
 
 3. Replace the content of `service.json` with the tutorial's settings and these additions:
 
@@ -277,10 +280,15 @@ The settings:
 elm-service --config service.json
 ```
 
-At this start, the log shows a warning and a line:
+At this start, the log shows this warning among its lines:
 
 ```text
 No XML encryptor configured. Key {…} may be persisted to storage in unencrypted form.
+```
+
+It also shows this line:
+
+```text
 A Data Protection key was made: 1.
 ```
 
@@ -340,7 +348,15 @@ Signed in to http://127.0.0.1:8080/.
 ```
 
 - `elm` saves the sign-in, in place of any earlier one.
-- `elm admin request` uses it for this service until it ends. Try `elm admin request GET /v1/admin/me --url http://127.0.0.1:8080`, which shows her `sub` in `subject` with the role `owner`.
+- `elm admin request` uses it for this service until it ends.
+
+6. Try it:
+
+   ```shell
+   elm admin request GET /v1/admin/me --url http://127.0.0.1:8080
+   ```
+
+   It shows her `sub` in `subject` with the role `owner`.
 
 Stay signed in for the sections below.
 
@@ -351,6 +367,8 @@ Never type a code that you did not ask for yourself: someone who sends you a cod
 
 ## Sign in to the admin UI
 
+This guide has not been tried in a browser. A browser that does not send cookies marked `Secure` back over `http` cannot sign in here, as [Plain http and Secure cookies](#plain-http-and-secure-cookies) explains.
+
 Open `http://127.0.0.1:8080/` in a browser, and sign in as `alice`.
 
 The service keeps the sign-in in a session cookie. The cookie ends at the first of:
@@ -358,13 +376,15 @@ The service keeps the sign-in in a session cookie. The cookie ends at the first 
 - `session.idleMinutes` (30) without a request.
 - `session.maxHours` (12).
 
-Signing out of the admin UI ends the service's session and opens Keycloak's sign-out page, which asks you to confirm. Keycloak's session ends only if you do, so on a shared browser always confirm.
+Signing out of the admin UI:
+
+- Ends the service's session.
+- Opens Keycloak's sign-out page, which asks you to confirm.
+- Keycloak's session ends only if you do, so on a shared browser always confirm.
 
 [Security model](../explanation/security-model.md#around-the-hosted-service-and-its-administrators) lists what else a sign-in does not cover.
 
 ### Plain http and Secure cookies
-
-This guide has not been tried in a browser.
 
 - Over plain `http` on the loopback address, the service and Keycloak both set cookies marked `Secure`.
 - So a browser that does not send such cookies back over `http` cannot sign in here.
@@ -464,14 +484,12 @@ The container of this guide is for trying only, and `start-dev` keeps its data i
 
 3. Delete the `import` folder too: its file holds the trial password and client secret.
 
-To go back to the tutorial's service:
+To go back to the tutorial's service, follow these steps. They work only if you did not disable the tutorial's owner.
 
 1. Delete `kek.secret` and `web-client.secret`.
 2. Remove the `oidc` and `dataProtection` settings from `service.json`.
 3. Put back the tutorial's `bootstrapOwner` (`https://idp.example`, `tutorial`).
 4. Read the tutorial's API key into `ELM_API_KEY` again. Without it, make a new one with `elm-service setup --config service.json` as in [Before you start](#before-you-start).
-
-This works only if you did not disable the tutorial's owner.
 
 ## See also
 

@@ -4,7 +4,17 @@ sidebar_position: 2
 
 # Run the hosted activation service and activate a .NET app online
 
-In this tutorial you run `elm-service`, the hosted activation service that the vendor runs, create a product with a trial and a license in it through its administration API, and write a small .NET console app that starts a trial on your machine and then activates with the license's key. Activation binds a license to one device, which then keeps a license file from the service; [Activation](../explanation/activation.md) explains it. The tutorial is for anyone new to ElasticLM who can use a terminal and the `dotnet` command, and it stands alone: you do not need to have done another tutorial first.
+This tutorial is for anyone new to ElasticLM who can use a terminal and the `dotnet` command. In it you run `elm-service`, the hosted activation service that the vendor runs, and activate a .NET app with it.
+
+Activation binds a license to one device, which then keeps a license file from the service. [Activation](../explanation/activation.md) explains it.
+
+In this tutorial you:
+
+- Run `elm-service`.
+- Create a product with a trial and a license in it, through its administration API.
+- Write a small .NET console app that starts a trial on your machine and then activates with the license's key.
+
+You start with nothing else: the tutorial stands alone, and you do not need to have done another tutorial first.
 
 The figure shows the programs you run and the requests between them:
 
@@ -342,7 +352,7 @@ info: elm-service[1]
 
 ### If port 8080 is taken
 
-The service instead logs the failure with a long stack trace and ends with exit code 1. Its last line is:
+If port 8080 is taken, the service logs the failure with a long stack trace and ends with exit code 1. Its last line is:
 
 ```text
 elm-service cannot listen on http://127.0.0.1:8080/: Failed to bind to address http://127.0.0.1:8080: address already in use.
@@ -619,7 +629,7 @@ The service gives one trial of a product to each machine. It records the machine
 The app takes the license key on its command line only to keep this tutorial short. A real app takes it from a field on a screen, or from a prompt that does not show what the customer types. A command line is a poor place for the key:
 
 - A command line stays in the shell's history.
-- Other users of the machine can read it in the list of processes ([The license key of a server license](../reference/elm-cli.md#the-license-key-of-a-server-license) says where).
+- Other users of the machine can read it in the list of processes. On Linux and macOS, the `elm` reference names where: see [The license key of a server license](../reference/elm-cli.md#the-license-key-of-a-server-license), the section on how `elm` reads a server license's key.
 
 Now activate with the license key, in the same data folder. Replace `<license-key>` with the key from the license's answer:
 
@@ -648,7 +658,11 @@ When the client, the service, or the check refuses, the app prints an error code
 
 Most of the runs use a second data folder, `other-data`, which the client creates as it does `client-data`. To the service, it is another installation of the app on the same machine.
 
-The figure shows where each refusal of this section comes from. Some refusals come from the client, before it sends anything. The others come from the service:
+The figure shows where each refusal of this section comes from:
+
+- The client refuses `ELM_INVALID_STATE` itself, before it sends anything.
+- The client gives `ELM_NETWORK_ERROR` when it cannot reach the service.
+- The service gives the other codes.
 
 ```mermaid
 flowchart TD
@@ -759,7 +773,7 @@ dotnet run --project app -- http://127.0.0.1:8080 root.pub.pem other-data
 ELM_TRIAL_NOT_OFFERED: The product does not offer a trial.
 ```
 
-The service refuses before it looks at the machine's fingerprints, so this code comes even though the machine had a trial.
+The service refuses before it compares the machine's fingerprints with earlier trials, so this code comes even though the machine had a trial.
 
 ### The codes and what to do
 
@@ -771,7 +785,7 @@ The service refuses before it looks at the machine's fingerprints, so this code 
 | `ELM_NETWORK_ERROR` | The service cannot be reached: it is not running, or the URL is wrong. The message starts with `The service cannot be reached:`. | Start the service as in [Start the service](#start-the-service), and pass `http://127.0.0.1:8080`. |
 | `ELM_TRIAL_NOT_OFFERED` | The product names no trial policy. | Set the product's `trialPolicyId` as in [Create a product and a license](#create-a-product-and-a-license). |
 
-A trial also needs at least one fingerprint of the machine. Where none can be read, such as in a Linux container without `/etc/machine-id`, the service refuses the trial with `ELM_FINGERPRINT_UNAVAILABLE`.
+A trial also needs at least one fingerprint of the machine. Where none can be read, such as in a Linux container without `/etc/machine-id`, the service refuses the trial with `ELM_FINGERPRINT_UNAVAILABLE`. To start a trial, run the app where a fingerprint of the machine can be read.
 
 ### Other lines the app prints
 

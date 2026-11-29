@@ -48,10 +48,9 @@ In the outputs below, the IDs, the license key, and the times are fake. On your 
 
 ## Choose the settings
 
-Every setting has a default, so a policy needs only a product and a name. Decide these settings for what you sell:
+Every setting has a default, so a policy needs only a product and a name.
 
-- [Policy settings](../explanation/activation.md#policy-settings) lists all of them.
-- [`POST /v1/admin/policies`](../reference/administration-api.md#post-v1adminpolicies) gives their ranges.
+Decide these settings for what you sell:
 
 | You decide | Setting | Default |
 | --- | --- | --- |
@@ -64,6 +63,9 @@ Every setting has a default, so a policy needs only a product and a name. Decide
 
 Times are in seconds.
 
+- [Policy settings](../explanation/activation.md#policy-settings) lists all of them.
+- [`POST /v1/admin/policies`](../reference/administration-api.md#post-v1adminpolicies) gives their ranges.
+
 All of these settings can change later, as in [Change a policy](#change-a-policy).
 
 ## Create a node-locked policy
@@ -71,7 +73,7 @@ All of these settings can change later, as in [Change a policy](#change-a-policy
 A node-locked policy binds each license to the devices that activate it. This one:
 
 - Lets three devices use one license.
-- Lasts one year from the license's creation (31,622,400 seconds, 366 days).
+- Makes each license last one year from its creation (31,622,400 seconds, 366 days).
 - Lets an app keep working for 3 days (259,200 seconds) after its license file expires.
 
 Create its file, and send it:
@@ -194,7 +196,7 @@ elm admin request PATCH /v1/admin/policies/<three-devices-policy-id> --body poli
 A new `duration` applies to:
 
 - Licenses created after the change.
-- Under `fromFirstActivation`, a license without an expiry, at its next activation or cloud lease.
+- A license that has no expiry yet, under `fromFirstActivation`. The new `duration` applies to it at its next activation or cloud lease.
 
 Licenses that already have an expiry keep it.
 
@@ -202,7 +204,7 @@ Licenses that already have an expiry keep it.
 
 `productId`, `licenseKind`, and `binding` cannot change: the service answers `ELM_INVALID_ARGUMENT`. To change those, create another policy, and create new licenses under it.
 
-### List the policies
+## List the policies
 
 To see the policies of your product, with their settings:
 

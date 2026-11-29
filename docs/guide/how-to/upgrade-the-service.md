@@ -79,13 +79,13 @@ Keep this file until you are sure that you stay on the new version. It is the on
 
 1. Press Ctrl+C in the second terminal to stop the service.
 2. Extract the new archive into the `tools` folder, over the old files, as in the tutorial:
-   - On Windows, in PowerShell:
+   - On Windows:
 
      ```powershell
      Expand-Archive elm-service-<version>-<RID>.zip -DestinationPath tools -Force
      ```
 
-   - On Linux and macOS, in Bash or zsh:
+   - On Linux and macOS:
 
      ```shell
      tar -xzf elm-service-<version>-<RID>.tar.gz -C tools
@@ -114,7 +114,7 @@ The settings file stays as it is, unless the release notes say otherwise.
 
 ### Check the service
 
-Check that the service answers with your data, for example by reading the product of the tutorial:
+Check that the service answers with your data, for example by reading the product of the tutorial. `<product-id>` is the `id` of your product, which `elm admin request GET /v1/admin/products --url http://127.0.0.1:8080` lists with the product's `code`:
 
 <!-- steps:run capture=product-code pattern="(acme-cad)" -->
 ```shell
@@ -136,6 +136,14 @@ The database has schema version 11, which this elm-service does not know; it is 
 ```
 
 An upgrade without migrations leaves the database as the older version knows it. The older version starts on it as before.
+
+To put the old version's executable back, extract the old version's archive, which you kept, into `tools` over the new version's files, as in step 2 of [Replace the executable and start the service](#replace-the-executable-and-start-the-service).
+
+To go back without migrations:
+
+1. Stop the service.
+2. Put the old version's executable back into `tools`.
+3. Start it.
 
 To go back after migrations:
 

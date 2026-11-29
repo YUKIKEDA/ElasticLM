@@ -4,7 +4,19 @@ sidebar_position: 20
 
 # Run the service on PostgreSQL
 
-This guide is for the vendor's operator who runs `elm-service` on PostgreSQL: the database that several nodes of the service can share, where SQLite serves one node only. It prepares a database and a role for the service, moves the settings of [Run the hosted activation service and activate a .NET app online](../tutorials/activate-an-app-online.md) to PostgreSQL, backs the database up with `pg_dump` and restores it with `pg_restore`, and says what several nodes share and in which order they move to a new version. To try it, the guide starts PostgreSQL in a container on a Linux host with Docker; on Windows or macOS, follow it in a Linux virtual machine, or in a Linux distribution of WSL with Docker in it. With a PostgreSQL server of your own, skip the container and run the same SQL there.
+This guide is for the vendor's operator who runs `elm-service` on PostgreSQL: the database that several nodes of the service can share, where SQLite serves one node only.
+
+The guide:
+
+- Prepares a database and a role for the service.
+- Moves the settings of [Run the hosted activation service and activate a .NET app online](../tutorials/activate-an-app-online.md) to PostgreSQL.
+- Backs the database up with `pg_dump` and restores it with `pg_restore`.
+- Says what several nodes share and in which order they move to a new version.
+
+To try it, the guide starts PostgreSQL in a container on a Linux host with Docker:
+
+- On Windows or macOS, follow it in a Linux virtual machine, or in a Linux distribution of WSL with Docker in it.
+- With a PostgreSQL server of your own, skip the container and run the same SQL there.
 
 <!-- steps:after page=docs/guide/tutorials/activate-an-app-online.md -->
 
@@ -53,20 +65,30 @@ docker cp create-elm.sql elm-postgres:/tmp/
 docker exec elm-postgres psql -U postgres -v ON_ERROR_STOP=1 -f /tmp/create-elm.sql
 ```
 
-On a server of your own, run it with your administrator's role: `psql -h <host> -U <admin-role> -v ON_ERROR_STOP=1 -f create-elm.sql`.
+On a server of your own, run it with your administrator's role:
+
+```shell
+psql -h <host> -U <admin-role> -v ON_ERROR_STOP=1 -f create-elm.sql
+```
 
 The service creates its tables in the database itself, when it runs `setup` or starts.
 
 ## Point the service at PostgreSQL
 
-1. Replace the content of `database.connection` with the connection string of PostgreSQL. It holds the role's password, so on Linux and macOS make the file readable by its owner only with `chmod 600 database.connection`:
+1. Replace the content of `database.connection` with the connection string of PostgreSQL:
 
 <!-- steps:file path=database.connection -->
 ```text
 Host=127.0.0.1;Port=5432;Database=elm;Username=elm;Password=try-only-elm
 ```
 
-2. In `service.json`, change `database.provider` to `postgres`:
+2. The file holds the role's password. On Linux and macOS, make it readable by its owner only:
+
+   ```shell
+   chmod 600 database.connection
+   ```
+
+3. In `service.json`, change `database.provider` to `postgres`:
 
 <!-- steps:file path=service.json -->
 ```json
@@ -96,7 +118,7 @@ Host=127.0.0.1;Port=5432;Database=elm;Username=elm;Password=try-only-elm
 
 The connection string is Npgsql's, as in [elm-service configuration](../reference/service-configuration.md#database). The server to try listens on the host's loopback address, so the connection needs no TLS.
 
-For a server you reach over a network, set these, for example:
+For a server you reach over a network, set these, as in the example below:
 
 - `SSL Mode=VerifyFull`.
 - `Root Certificate` to the PEM file of the CA that signed the server's certificate.
@@ -157,7 +179,11 @@ docker exec elm-postgres pg_dump -U elm -d elm -Fc -f /tmp/elm.dump
 docker cp elm-postgres:/tmp/elm.dump elm.dump
 ```
 
-On a server of your own, run `pg_dump -h <host> -U elm -d elm -Fc -f elm.dump` on a machine with PostgreSQL's client tools.
+On a server of your own, run this on a machine with PostgreSQL's client tools:
+
+```shell
+pg_dump -h <host> -U elm -d elm -Fc -f elm.dump
+```
 
 - Keep the copy where only you can read it, as [Back up and restore the service](back-up-and-restore-the-service.md#back-up-the-database) says for the SQLite file: it holds the same data.
 - Keep the files outside the database too, as that guide lists.
@@ -218,6 +244,8 @@ Every node of the service connects to the same database, and holds the same:
 - signing key and its certificates, with its passphrase;
 - root public keys and revoked key IDs (`trust`);
 - key encryption key of the admin UI's sign-in (`dataProtection.kekFile`), when the admin UI's sign-in is on.
+
+What differs per node, and how to put the nodes together:
 
 - Each node has its own `node.name`, so that each writes its own usage log file.
 - Put the nodes behind one load balancer whose address is in `publicUrls` of every node.

@@ -74,13 +74,13 @@ elm admin request GET /v1/admin/products --url http://127.0.0.1:8080
 
 In the outputs below, the key IDs, the IDs, the license key, and the times are fake. On your machine they are different every time.
 
-Here the device and the connected computer are the same machine.
-
 ## Prepare a device that the current key signed
 
 To see that a device keeps working after the rotation, activate one now, while the service still signs with the current key.
 
 This section creates a license and activates a data folder by the offline exchange of [Activate a device without a network](activate-a-device-without-a-network.md). This guide uses the app of that page.
+
+In that exchange, the connected computer is the computer that runs `elm offline process` and reaches the service. Here the device and the connected computer are the same machine.
 
 If your devices are already activated, skip to [Create the new signing key](#create-the-new-signing-key).
 
@@ -114,7 +114,7 @@ The `key` at the end of the answer is the license key, `<rotation-license-key>` 
 
 ### Create the app
 
-- If you made `offline-app` in [Activate a device without a network](activate-a-device-without-a-network.md#create-the-app), use it, and skip to [the activation of `rotation-data`](#activate-the-device) below. `dotnet new` refuses to create it again.
+- If you made `offline-app` in [Activate a device without a network](activate-a-device-without-a-network.md#create-the-app) or in another guide, such as [Revoke a license](revoke-a-license.md) or [Deactivate a device](deactivate-a-device.md), use it, and skip to [the activation of `rotation-data`](#activate-the-device) below. `dotnet new` refuses to create it again.
 - Otherwise create the app, and add the `ElasticLM.Client` package to it from `packages`:
 
 <!-- steps:run -->
@@ -412,6 +412,14 @@ uses: license, lease
 
 ## Restart the service with the new key
 
+The service reads its signing key only when it starts, so you change its settings and restart it.
+
+While the service is stopped:
+
+- An app that activates or refreshes online gets `ELM_NETWORK_ERROR`.
+- A client that refreshes on its own tries again an hour later.
+- The license files that devices keep go on working.
+
 1. Change `signing` in `service.json` to the new key and its certificate. Keep every other setting as it is. With the settings of the tutorial, the file becomes:
 
 <!-- steps:file path=service.json -->
@@ -438,9 +446,7 @@ uses: license, lease
 }
 ```
 
-The service reads its signing key only when it starts, so restart it:
-
-2. In the second terminal, press Ctrl+C to stop the service.
+2. Stop the service: in the second terminal, press Ctrl+C.
 3. Read the new key's passphrase into `ELM_SIGNING_PASSPHRASE`, as in [Start the service](../tutorials/activate-an-app-online.md#start-the-service).
 
    - In PowerShell:
@@ -464,12 +470,6 @@ The service reads its signing key only when it starts, so restart it:
 elm-service --config service.json
 ```
 
-While the service is stopped:
-
-- An app that activates or refreshes online gets `ELM_NETWORK_ERROR`.
-- A client that refreshes on its own tries again an hour later.
-- The license files that devices keep go on working.
-
 The line `service.started` of its log names the new key:
 
 ```text
@@ -479,7 +479,7 @@ info: elm-service[1]
 
 ### If the service does not start
 
-If the service does not start, it prints the reason. For example, each of these last lines ends with exit code 1:
+If the service does not start, it prints the reason. For example, in each case below the service prints one of these lines last and ends with exit code 1:
 
 - ```text
   The signing key cannot be read: it is not an encrypted PKCS#8 P-256 key, or the passphrase is wrong.
@@ -506,9 +506,9 @@ If the service does not start, it prints the reason. For example, each of these 
   No certificate that the trust store vouches for lets the signing key FAKE-SIGNING-KEY-ID-000000000000000000000S2 sign for License, Lease at 2026-01-15T09:30:00Z.
   ```
 
-  - **What happened:** No certificate in `signing.certificates` certifies this key for these uses now. One of these holds:
+  - **What happened:** No certificate in `signing.certificates` certifies this key for these uses now. The line names the uses that the service needs and no certificate covers. This one names both `License` and `Lease`; it names only `Lease` when only `--use lease` was left out. One of these holds:
     - It is the certificate of another key.
-    - It was certified without a use that the service needs. This line shows both `License` and `Lease` missing; it names only `Lease` when only `--use lease` was left out.
+    - It was certified without a use that the service needs.
     - It is not valid yet, or it has ended.
     - Its root key is not in `trust.rootKeys`.
 

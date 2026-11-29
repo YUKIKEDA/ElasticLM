@@ -32,16 +32,16 @@ Without a `tls` setting, the server makes a self-signed certificate from its ins
 ```mermaid
 flowchart TD
     C["The app connects and gets the server's certificate"] --> OS{"Does the operating system trust the certificate?"}
-    OS -- "yes" --> OK["The app accepts the server"]
+    OS -- "yes" --> OK["The app accepts the certificate"]
     OS -- "no" --> K{"Is the certificate's key the key that the server license names?"}
     K -- "yes" --> OK
-    K -- "no" --> NO["The app refuses the server: ELM_SERVER_PIN_MISMATCH"]
+    K -- "no" --> NO["The app refuses the certificate: ELM_SERVER_PIN_MISMATCH"]
 ```
 
 ### What the self-signed certificate protects against
 
 - It already protects the connection against a party in the middle whose certificate the app's operating system does not trust.
-- A party with a certificate that the operating system trusts, such as a TLS inspection box of the organization, is accepted in both cases.
+- A party with a certificate that the operating system trusts, such as a TLS inspection box of the organization, is accepted whether or not the server uses its own certificate.
 - So is the server an app reaches first, if the app does not name the server license it expects.
 
 [Security model](../explanation/security-model.md) lists what this does and does not protect against.
@@ -72,7 +72,8 @@ In real use, ask your CA for a certificate:
 
 - For the name or address that apps use to reach the server.
 - With the purpose server authentication.
-- With the certificate and its private key as PEM files.
+
+Take the certificate and its private key as PEM files.
 
 To try the steps first, make a test CA and a certificate that it signs, for `127.0.0.1` and `localhost`, with this small app. It is for trying only.
 
@@ -230,14 +231,16 @@ The certificate's names must include the name or address in the apps' server URL
 If your CA signs server certificates with an intermediate CA, put the intermediate CA's certificate in the same PEM file, after the server's certificate.
 
 - The server sends it with its own. The root CA is not needed.
-- Without it, the machines that run the app must find the intermediate CA's certificate on their own, or they refuse the server in the same way.
+- Without it, the machines that run the app must find the intermediate CA's certificate on their own, or they refuse the server with `ELM_SERVER_PIN_MISMATCH`.
 - A certificate after the server's that is not a CA certificate stops the server with exit code 1.
 
 On Windows:
 
-- The server's machine may keep the intermediate, and a root that it does not trust, in its store of intermediate CAs.
-- The server also checks at each start that it sends the intermediate. When Windows leaves it out, the server stops with exit code 1 and a message that names the certificate. Start the server again.
-- If every start stops this way, an administrator adds the intermediate CA's certificate to the computer's Intermediate Certification Authorities store.
+- The server's machine may keep the intermediate CA's certificate in its store of intermediate CAs. It may keep there a root CA's certificate that it does not trust, too.
+- At each start, the server checks that it sends the intermediate CA's certificate.
+  - **When Windows leaves it out:** the server stops with exit code 1 and a message that names the certificate.
+  - **What to do:** start the server again.
+  - **If every start stops this way:** an administrator adds the intermediate CA's certificate to the computer's Intermediate Certification Authorities store.
 
 [Intermediate CA certificates](../reference/server-configuration.md#tls) explains these and the downloads of missing certificates.
 
@@ -354,7 +357,13 @@ SSL_CERT_FILE=certs/test-ca.crt dotnet run --project app -- root.pub.pem client-
 
 ### Run the app again
 
-Then run the app again. It prints `leased: pro` and `borrowed: pro for 1 hour`, as in the tutorial.
+Then run the app again. On Linux, the `SSL_CERT_FILE` command above is this run. On Windows and macOS, type:
+
+```shell
+dotnet run --project app -- root.pub.pem client-data
+```
+
+It prints `leased: pro` and `borrowed: pro for 1 hour`, as in the tutorial.
 
 With both seats borrowed, it prints `ELM_NO_SEATS` instead. [Check the server](../tutorials/use-a-floating-license.md#check-the-server) explains why.
 

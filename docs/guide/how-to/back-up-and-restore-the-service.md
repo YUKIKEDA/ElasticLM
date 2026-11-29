@@ -4,7 +4,18 @@ sidebar_position: 17
 
 # Back up and restore the service
 
-This guide is for the vendor's operator who runs `elm-service` on SQLite. The service keeps its products, licenses, activations, API keys, and audit log in one database file; losing it loses every activation. The guide copies the database with `elm-service backup` while the service runs, says what else to keep, checks a backup by running the service on it, and restores a backup, with what a restore takes back. It starts where `elm-service` is running at `http://127.0.0.1:8080` with the settings of [Run the hosted activation service and activate a .NET app online](../tutorials/activate-an-app-online.md), whose database is the file `service.db`. A PostgreSQL database is backed up with PostgreSQL's own `pg_dump`, not with this command.
+This guide is for the vendor's operator who runs `elm-service` on SQLite.
+
+The service keeps its products, licenses, activations, API keys, and audit log in one database file. Losing it loses every activation. The guide:
+
+- Copies the database with `elm-service backup` while the service runs.
+- Says what else to keep.
+- Checks a backup by running the service on it.
+- Restores a backup, with what a restore takes back.
+
+It starts where `elm-service` is running at `http://127.0.0.1:8080` with the settings of [Run the hosted activation service and activate a .NET app online](../tutorials/activate-an-app-online.md), whose database is the file `service.db`.
+
+A PostgreSQL database is backed up with PostgreSQL's own `pg_dump`, not with this command.
 
 <!-- steps:after page=docs/guide/tutorials/activate-an-app-online.md -->
 
@@ -19,7 +30,11 @@ Type the commands in the folder of the tutorial, with its `tools` folder on your
 
   `elm-service setup` makes a new key each time it runs, also while the service runs. The keys it made before stay valid.
 
-The licenses below use `<policy-id>`, the `id` of the tutorial's policy `Standard`. If you did not keep it, this command lists the policies with their names: `elm admin request GET /v1/admin/policies --url http://127.0.0.1:8080`.
+The licenses below use `<policy-id>`, the `id` of the tutorial's policy `Standard`. If you did not keep it, this command lists the policies with their names:
+
+```shell
+elm admin request GET /v1/admin/policies --url http://127.0.0.1:8080
+```
 
 ## Create a license before the backup
 
@@ -124,7 +139,7 @@ This guide's `backup.db` is only for trying. With a backup you keep, copy it fir
 - In PowerShell: `Copy-Item backup.db check.db`
 - In Bash or zsh: `cp backup.db check.db`
 
-1. Change `database.connection` to the backup:
+1. Change `database.connection` to the backup. This guide names `backup.db`. With a copy of a backup you keep, name the copy instead, such as `Data Source=check.db`:
 
 <!-- steps:file path=database.connection -->
 ```text
@@ -215,7 +230,7 @@ To put a backup in the place of the database:
 4. Copy the backup to `service.db`. Keep `backup.db` as it is.
    - In PowerShell: `Copy-Item backup.db service.db`
    - In Bash or zsh: `cp backup.db service.db`
-5. Start the service, with a version of `elm-service` that knows the copy's schema version: the version that made the backup, or a newer one. It puts the file back into the write-ahead log mode that it uses.
+5. Start the service, with a version of `elm-service` that knows the copy's schema version: the version that made the backup, or a newer one. In this guide, start it in the second terminal, where `ELM_SIGNING_PASSPHRASE` is still set, with the command you used in [Check the backup by starting the service on it](#check-the-backup-by-starting-the-service-on-it): `elm-service --config service.json`. It puts the file back into the write-ahead log mode that it uses.
 
    If its log shows `Schema versions applied: 1, 2, …`, it found no `service.db` and made an empty one. Stop it, and repeat step 4.
 6. Check the restored database as you checked the backup:
@@ -230,13 +245,13 @@ To put a backup in the place of the database:
 
 A restore brings back the database as it was at the backup, and everything since is gone:
 
-| Since the backup | After the restore | What to do |
+| What happened since the backup | After the restore | What to do |
 | --- | --- | --- |
 | A license or an API key was created. | It is gone. A customer who has the license key of such a license gets `ELM_LICENSE_NOT_FOUND`. | Create the license again and give the customer its new license key. |
 | A device refreshed its license file. | The device sends a sequence number that the restored database has not seen. The service takes it as a copied installation. Under the policy's default `cloneStrategy`, `deny`, it refuses every later refresh of the device with `ELM_CLONE_DETECTED`, and the device stops refreshing. | An administrator deactivates the activation, as in [Deactivate as the administrator](deactivate-a-device.md#deactivate-as-the-administrator), and the device activates again. See [Activation](../explanation/activation.md#clone-detection-with-the-sequence-number). |
 | An activation was made. | It is gone. Its device's refreshes fail with `ELM_ACTIVATION_NOT_FOUND`. | The device must activate again. |
 | A license was revoked or suspended, an API key revoked, or an administrator disabled. | It is active again: a key you stopped works again. | Stop it again as in step 7. |
-| The audit log | It ends at the backup. Its check still passes, since the restored rows are whole. | — |
+| Audit entries were written. | They are gone: the audit log ends at the backup. Its check still passes, since the restored rows are whole. | — |
 | Cloud leases were granted. | They are gone. The app's next renewal gets `ELM_UNKNOWN_LEASE`, and the lease is lost. The usage log, if `usageLog.directory` is set, still lists them. | — |
 
 ## See also

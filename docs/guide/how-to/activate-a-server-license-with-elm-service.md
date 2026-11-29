@@ -4,7 +4,15 @@ sidebar_position: 22
 
 # Activate a server license with elm-service
 
-This guide is for a vendor who sells floating licenses through `elm-service`, and for the customer's administrator who runs `elm-server`. Instead of issuing the server license by hand, the vendor creates it in the service, and the administrator activates the server with its license key. The server then renews the license from the service: on its own when it can reach the service, or with request and answer files when it cannot. It starts where `elm-service` is running at `http://127.0.0.1:8080` with the settings of [Run the hosted activation service and activate a .NET app online](../tutorials/activate-an-app-online.md); the server is set up here, as in [Run a license server and lease a floating license in a .NET app](../tutorials/use-a-floating-license.md).
+This guide is for a vendor who sells floating licenses through `elm-service`, and for the customer's administrator who runs `elm-server`.
+
+Instead of issuing the server license by hand:
+
+- The vendor creates it in the service.
+- The administrator activates the server with its license key.
+- The server then renews the license from the service: on its own when it can reach the service, or with request and answer files when it cannot.
+
+The guide starts where `elm-service` is running at `http://127.0.0.1:8080` with the settings of [Run the hosted activation service and activate a .NET app online](../tutorials/activate-an-app-online.md). The server is set up here, as in [Run a license server and lease a floating license in a .NET app](../tutorials/use-a-floating-license.md).
 
 The figure shows who sends what in the steps below:
 
@@ -51,7 +59,13 @@ In this guide, one machine plays both parts: you type the vendor's and the admin
   2. Read it into `ELM_API_KEY` as in [Set up the service](../tutorials/activate-an-app-online.md#set-up-the-service).
 
   `elm-service setup` makes a new key each time it runs, also while the service runs. The keys it made before stay valid.
-- You need the ID of the product `acme-cad`, `<product-id>` below. The tutorial printed it when it created the product. If you no longer have it, this command lists the products with their IDs: `elm admin request GET /v1/admin/products --url http://127.0.0.1:8080`.
+- You need the ID of the product `acme-cad`, `<product-id>` below. The tutorial printed it when it created the product.
+
+  If you no longer have it, this command lists the products with their IDs:
+
+  ```shell
+  elm admin request GET /v1/admin/products --url http://127.0.0.1:8080
+  ```
 - Port 7070 must be free: the server listens on it. If another program uses it, the server says so when it starts, as [Start the server](../tutorials/use-a-floating-license.md#start-the-server) of the floating license tutorial shows.
 
 ### Where the tutorial folder may be
@@ -233,7 +247,7 @@ info: elm-server[1]
 With `service.url`, the server renews the license on its own:
 
 - It asks the service when the file enters its last `refreshWindow` days, here 20 days before it expires.
-- When a renewal fails, it tries again an hour later, or after the time that the service names, at most 24 hours.
+- When a renewal fails, it waits an hour, or the time the service names when that is longer (at most 24 hours), and tries again.
 - It stops trying in these cases:
   - The service no longer knows the activation.
   - The service refuses the renewal because the server looks like a copy of another ([Clone detection with the sequence number](../explanation/activation.md#clone-detection-with-the-sequence-number)).
@@ -247,7 +261,7 @@ flowchart TD
     OK -- yes --> F["The new file goes to the path of license, and the server reads it while it runs"]
     OK -- no --> STOP{"Does the service no longer know the activation, or refuse it as a copy or for its proof?"}
     STOP -- yes --> END[The server stops trying]
-    STOP -- no --> WAIT["The server waits an hour, or the time the service names (at most 24 hours)"]
+    STOP -- no --> WAIT["The server waits an hour, or the time the service names when that is longer (at most 24 hours)"]
     WAIT --> Q
 ```
 
@@ -276,7 +290,15 @@ The server reloaded the license.
 
 ### If the server keeps its old license
 
-If the server keeps its old license instead, `elm` prints a line that starts with `error: the server kept its license:`, with the code and the reason. It ends with exit code 1. The new file is written all the same.
+If the server keeps its old license instead, `elm` prints a line that starts with this text:
+
+```text
+error: the server kept its license:
+```
+
+- The code and the reason follow it.
+- `elm` ends with exit code 1.
+- The new file is written all the same.
 
 One such code is `ELM_CLOCK_TAMPERED`, when the server's clock was set forward and back again:
 
@@ -307,11 +329,7 @@ The last member of the answer is `autoRefresh`:
 
 ## Renew offline
 
-A server that cannot reach the service renews with files instead:
-
-1. The server writes a request.
-2. The vendor answers it in the service.
-3. The server imports the answer.
+A server that cannot reach the service renews with files instead. The server writes a request, the vendor answers it in the service, and the server imports the answer.
 
 While `service.url` is set and the server runs, `elm server refresh-request` refuses with `ELM_INVALID_STATE`, since such a server renews online.
 
@@ -399,10 +417,10 @@ Renew this way before the file expires: without `service.url`, the server does n
 A server that never reaches the service is activated with files too, with no `service` in `server.json`:
 
 1. Start the server once to make its key, as above.
-2. `elm server activate-request` writes the request. It takes the license key from `ELM_LICENSE_KEY`, as `elm server activate` takes it.
-3. Send the request file to the vendor in a way that others cannot read. The request file holds the license key:
+2. `elm server activate-request` writes the request. It takes the license key from `ELM_LICENSE_KEY`, as `elm server activate` takes it. The request file holds the license key:
    - On Linux and macOS, `elm` writes it readable by its owner only.
    - On Windows, it takes the access rules of its folder, so keep it in a folder that others cannot read.
+3. Send the request file to the vendor in a way that others cannot read.
 4. The vendor answers it with `elm offline process`.
 5. `elm server import` reads the answer and writes the license file.
 6. Start the server after that. It then renews offline, as above.
@@ -421,7 +439,7 @@ Do not just delete `server-data`. The service would keep counting the activation
 
 [Server license commands](../reference/elm-cli.md#server-license-commands) lists every option of these commands.
 
-### When you are done
+## When you are done
 
 1. Press Ctrl+C in the third terminal to stop the server.
 2. Press Ctrl+C in the second terminal to stop the service.

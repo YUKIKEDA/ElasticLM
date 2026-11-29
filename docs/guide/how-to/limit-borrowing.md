@@ -30,8 +30,9 @@ If the server is stopped, start it again in a second terminal, as in [Start the 
 
 The app takes a normal lease before it borrows, so one of the two seats must be free.
 
-- **If you ran the app twice in the last hour:** both seats are borrowed, and the app prints `ELM_NO_SEATS`.
-- **What to do:** wait until the borrows expire, an hour after they were made. Or start the tutorial again from the beginning.
+- **If you ran the app twice in the last hour:** both seats are borrowed, and the app prints `ELM_NO_SEATS`. Then do one of these:
+  - Wait until the borrows expire, an hour after they were made.
+  - Start the tutorial again from the beginning.
 
 The examples use the values of the tutorial:
 
@@ -49,14 +50,19 @@ Two parties limit borrows:
 | --- | --- | --- |
 | The longest borrow | The vendor | The server license: `--borrow-days` of `elm license issue`. `0`, the default, turns borrowing off. |
 | How often one installation may return a borrow early | The vendor | The server license: `--borrow-returns`, 2 in 30 days by default. |
-| How many early returns the server takes from all installations | The vendor | The server license: `--server-borrow-returns`, 10,000 in 30 days by default. At the limit, every early return is refused with `ELM_RETURN_NOT_ALLOWED` until enough of the counted ones are 30 days old. The borrows stay until they expire ([Early return](../explanation/floating-licenses.md#early-return)). |
+| How many early returns the server takes from all installations | The vendor | The server license: `--server-borrow-returns`, 10,000 in 30 days by default. |
 | A shorter longest borrow | You | `borrow.maxDuration` in the server's settings. The server uses the shorter of this and the server license's limit. |
 | Seats kept for normal leases | You | `borrow.reserve` in the server's settings, 0 by default. A borrow that would leave fewer free seats than this is refused. |
+
+When the server reaches the limit of `--server-borrow-returns`:
+
+- Every early return is refused with `ELM_RETURN_NOT_ALLOWED` until enough of the counted ones are 30 days old.
+- The borrows stay until they expire ([Early return](../explanation/floating-licenses.md#early-return)).
 
 You can make borrowing stricter than the vendor allows, never looser:
 
 - A longer `borrow.maxDuration` than the server license's limit has no effect.
-- The app refuses a borrow longer than the server license allows.
+- The app's `LicenseClient` refuses a borrowed lease longer than the server license allows, with `ELM_LEASE_OUT_OF_BOUNDS`, even if a server lends one.
 
 To change the vendor's limits, the vendor issues a new server license, as in [Renew a server license](renew-a-server-license.md).
 
@@ -143,6 +149,8 @@ The one borrow is the tutorial's, which the server kept across the restart. The 
 
 ## Keep seats for normal leases
 
+This section shows a setting; the steps of this guide do not apply it. To try it, replace `borrow` in `server.json` with it and restart the server as in [Set the longest borrow](#set-the-longest-borrow).
+
 To keep seats from being borrowed, set `reserve` in `borrow`. For example, one seat of each feature:
 
 ```json
@@ -161,7 +169,7 @@ ELM_NO_SEATS: No seats are free to borrow for the feature.
 - With two seats and one of them borrowed, as here, every new borrow is refused. The free seat stays for normal leases.
 - `reserve` counts the seats of each feature separately.
 
-The server checks the length of a borrow first, then the seats that `reserve` keeps:
+The server checks the length of a borrow first, then the seats that `reserve` keeps. The figure shows only these two checks; the server makes others too:
 
 ```mermaid
 flowchart TD
@@ -169,7 +177,7 @@ flowchart TD
     L -- "Yes" --> NA["Refused: ELM_BORROW_NOT_ALLOWED"]
     L -- "No" --> R{"Would it leave fewer free seats of the feature than borrow.reserve?"}
     R -- "Yes" --> NS["Refused: ELM_NO_SEATS"]
-    R -- "No" --> OK["The server lends the borrow"]
+    R -- "No" --> OK["The server goes on with the borrow"]
 ```
 
 So the tutorial's app, which asks for one hour, still gets `ELM_BORROW_NOT_ALLOWED` with the `maxDuration` above. To see `ELM_NO_SEATS`, set `reserve` without `maxDuration`.
