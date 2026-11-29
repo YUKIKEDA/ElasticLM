@@ -65,4 +65,4 @@ and later), or musl for `linux-musl-x64`; the macOS binaries need macOS 12 or ne
 
 ## Supported versions
 
-Nothing is released yet. After the first release, security fixes go to the latest minor version.
+The first release is the preview `1.0.0-rc.1`, a GitHub prerelease. Security fixes go to the latest minor version.

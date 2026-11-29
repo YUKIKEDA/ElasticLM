@@ -96,4 +96,4 @@ To run the steps of the container, PostgreSQL, and OIDC how-to guides as the rel
 
 ## Versioning
 
-Packages and binaries are versioned with SemVer from `VersionPrefix` in `Directory.Build.props`. Before 1.0, a minor version may break the public API, the license token format, or the wire protocol; `CHANGELOG.md` says so when it does. Nothing is published yet. How a release is cut and published is in `docs/releasing.md`.
+Packages and binaries are versioned with SemVer from `VersionPrefix` in `Directory.Build.props`. Before 1.0, a minor version may break the public API, the license token format, or the wire protocol; `CHANGELOG.md` says so when it does. The first release is the preview `1.0.0-rc.1`, published only as a GitHub prerelease; nuget.org and GHCR get only versions without a suffix. How a release is cut and published is in `docs/releasing.md`.

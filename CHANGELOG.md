@@ -8,7 +8,9 @@ protocol; an entry says so when it does.
 
 ## [Unreleased]
 
-Nothing is released yet.
+## [1.0.0-rc.1] - 2026-11-29
+
+The first preview, published only as a GitHub prerelease: nothing goes to nuget.org or GHCR.
 
 ### Added
 
