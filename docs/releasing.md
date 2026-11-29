@@ -144,7 +144,7 @@ release is published (design §20.7, T28).
    `release` (step 6): the `publish` job pushes nothing to nuget.org or GHCR and attests no image, and the `pages` job
    does not run, so the documentation site is not published (design §20.5, "V1e で変えること"; roadmap row V1e0a).
    The prerelease's page on GitHub holds every file of the draft and GitHub's source archives of the tag; users of
-   the prerelease read the documentation in `docs/guide/` of that source.
+   the prerelease read the documentation in `elasticlm-docs-<version>.zip`, a copy of the site that opens from disk.
    The tagged commit must be a merge commit on `main` whose push ran `ci.yml`, and that run must have passed: the
    `ci-passed` job looks for a successful `ci.yml` run for a push to `main` at the tagged commit, and `attest`, `draft`,
    `publish`, and `pages` wait for it (design §20.5, "出荷のゲート"). A commit of a pull request's branch has no such run,
@@ -155,8 +155,8 @@ release is published (design §20.7, T28).
    with `gh run rerun <CI run ID>`), and once it passes, `gh run rerun <release run ID> --failed`. The build and check jobs
    do not wait for `ci-passed`, so they have already run.
 4. `release.yml` checks that the tag is `VersionPrefix` (or `VersionPrefix-<suffix>`), that the commit is on `main`, and
-   that `CHANGELOG.md` has the section. It builds the seven runtime identifiers and the packages, checks them, writes
-   `SHA256SUMS`, attests every file, and creates a **draft** GitHub Release. A job that takes files from another
+   that `CHANGELOG.md` has the section. It builds the seven runtime identifiers, the packages, and the documentation
+   zip, checks them, writes `SHA256SUMS`, attests every file, and creates a **draft** GitHub Release. A job that takes files from another
    job checks them against the SHA-256 lines that job gave as its output, and that there are no other files; a job
    whose check fails stops the run before the draft. One download is not checked this way: the site's artifact,
    which the `pages` job deploys (design §20.5, "ジョブの間の artifact の確かめ"; §5.4).
@@ -164,6 +164,9 @@ release is published (design §20.7, T28).
    `libelasticlm-<version>-<rid>` archive holds the library, `elasticlm.h`, and `LICENSE` at its top; on `win-*` it also
    holds the import library `elasticlm.lib`, which stays out of the `-symbols` archive (decision 0.118). The build job
    has checked that the two `win-*` zips hold exactly these files and `elasticlm.pdb`.
+   `elasticlm-docs-<version>.zip` holds the documentation site built to open from disk (`file://`): `index.html` at
+   its top is the English site, and `ja/index.html` the Japanese one. It has no search. The `site` job has checked that
+   both files are in it (design §20.5, "配布物"; Issue #561).
 6. Approve the `release` environment in the run. The `publish` job downloads every file of the draft and checks it
    before it pushes anything: `SHA256SUMS` against the `checksums` job's hash of it, every file against `SHA256SUMS`,
    and that the draft holds exactly the files `SHA256SUMS` lists and `SHA256SUMS` itself. It checks the image tar

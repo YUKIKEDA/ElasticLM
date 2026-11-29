@@ -779,7 +779,7 @@ jobs:
     name: SHA256SUMS
     # The image test and the container pages are here too, so that no draft is made when the image or a page fails (design
     # §20.6; §20.7, V1c4d2, review R10).
-    needs: [version, build, pack, consume, sbom, image-test, guide-containers]
+    needs: [version, build, pack, consume, sbom, site, image-test, guide-containers]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     outputs:
@@ -796,6 +796,7 @@ jobs:
         ${{ needs.build.outputs.archives-osx-x64 }}
         ${{ needs.pack.outputs.packages }}
         ${{ needs.sbom.outputs.sbom }}
+        ${{ needs.site.outputs.docs }}
     steps:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
@@ -840,6 +841,11 @@ jobs:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: sbom
+          path: assets
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: docs
           path: assets
 
       - name: Check the files against the hashes of the jobs that made them
@@ -1243,8 +1249,11 @@ jobs:
     # audit: its lockfile passed the audit in the pull request, and an advisory published since could only keep the tag's
     # site from ever being published, while the previous site stays up (Issue #190, R4).
     name: Documentation site (website)
+    needs: version
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
+    outputs:
+      docs: ${{ steps.sums.outputs.sums }}
     defaults:
       run:
         shell: pwsh
@@ -1284,6 +1293,51 @@ jobs:
       - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
         with:
           path: website/build
+          retention-days: 7
+
+      # design §20.5, §20.7 (Issue #561): the copy of the site in the release files, which opens from disk (file://). It
+      # is built after the pages artifact is uploaded and outside website/build, so the site GitHub Pages serves stays as
+      # it was. Each locale is built on its own, with Japanese under ja/, and the zip's root holds index.html.
+      - name: Build the site for the release files
+        env:
+          ELASTICLM_SITE_FOR_FILES: "1"
+          VERSION: ${{ needs.version.outputs.version }}
+        run: |
+          $out = Join-Path $env:RUNNER_TEMP 'docs-site'
+          corepack pnpm exec docusaurus build --locale en --out-dir $out
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          corepack pnpm exec docusaurus build --locale ja --out-dir (Join-Path $out 'ja')
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          $folder = New-Item -ItemType Directory -Force (Join-Path $env:GITHUB_WORKSPACE 'docs-zip')
+          $path = Join-Path $folder "elasticlm-docs-$env:VERSION.zip"
+          [IO.Compression.ZipFile]::CreateFromDirectory($out, $path)
+          $zip = [IO.Compression.ZipFile]::OpenRead($path)
+          try { $entries = @($zip.Entries | ForEach-Object FullName) } finally { $zip.Dispose() }
+          foreach ($entry in 'index.html', 'ja/index.html') {
+            if ($entries -cnotcontains $entry) { "::error::$(Split-Path -Leaf $path) holds no $entry."; exit 1 }
+          }
+          "$(Split-Path -Leaf $path): $($entries.Count) entries, $((Get-Item $path).Length) bytes."
+
+      - name: Hash the documentation zip
+        id: sums
+        shell: bash
+        working-directory: docs-zip
+        run: |
+          set -euo pipefail
+          export LC_ALL=C
+          names=$(find . -mindepth 1 ! -type d | sed 's|^\./||' | sort)
+          if [ -z "$names" ]; then echo "::error::The folder holds no file."; exit 1; fi
+          if grep -Evq '^[A-Za-z0-9_.+/-]+$' <<<"$names"; then echo "::error::A file name has a character outside A-Z a-z 0-9 _ . + / -."; exit 1; fi
+          if grep -Eq '(^|/)\.' <<<"$names"; then echo "::error::A file or folder name starts with a dot. upload-artifact leaves such files out, so the jobs that take the artifact would find them missing."; exit 1; fi
+          sums=$(printf '%s\n' "$names" | xargs sha256sum -- | sed 's/^\([0-9a-f]\{64\}\) \*/\1  /')
+          printf '%s\n' "$sums"
+          echo "$(($(printf '%s\n' "$sums" | wc -l))) files, $(($(printf '%s\n' "$sums" | wc -c))) bytes of output."
+          printf 'sums<<SUMS_END\n%s\nSUMS_END\n' "$sums" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: docs
+          path: docs-zip
           retention-days: 7
 
   pages:
