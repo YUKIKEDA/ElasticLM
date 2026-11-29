@@ -1310,6 +1310,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit 1 }
           $folder = New-Item -ItemType Directory -Force (Join-Path $env:GITHUB_WORKSPACE 'docs-zip')
           $path = Join-Path $folder "elasticlm-docs-$env:VERSION.zip"
+          Add-Type -AssemblyName System.IO.Compression.FileSystem
           [IO.Compression.ZipFile]::CreateFromDirectory($out, $path)
           $zip = [IO.Compression.ZipFile]::OpenRead($path)
           try { $entries = @($zip.Entries | ForEach-Object FullName) } finally { $zip.Dispose() }

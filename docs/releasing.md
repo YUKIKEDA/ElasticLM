@@ -156,10 +156,10 @@ release is published (design §20.7, T28).
    do not wait for `ci-passed`, so they have already run.
 4. `release.yml` checks that the tag is `VersionPrefix` (or `VersionPrefix-<suffix>`), that the commit is on `main`, and
    that `CHANGELOG.md` has the section. It builds the seven runtime identifiers, the packages, and the documentation
-   zip, checks them, writes `SHA256SUMS`, attests every file, and creates a **draft** GitHub Release. A job that takes files from another
-   job checks them against the SHA-256 lines that job gave as its output, and that there are no other files; a job
-   whose check fails stops the run before the draft. One download is not checked this way: the site's artifact,
-   which the `pages` job deploys (design §20.5, "ジョブの間の artifact の確かめ"; §5.4).
+   zip, checks them, writes `SHA256SUMS`, attests every file, and creates a **draft** GitHub Release. A job that takes
+   files from another job checks them against the SHA-256 lines that job gave as its output, and that there are no
+   other files; a job whose check fails stops the run before the draft. One download is not checked this way: the
+   site's artifact, which the `pages` job deploys (design §20.5, "ジョブの間の artifact の確かめ"; §5.4).
 5. Open the draft. Check the files, the notes, and the job summaries (sizes, runtime dependencies, glibc version). Each
    `libelasticlm-<version>-<rid>` archive holds the library, `elasticlm.h`, and `LICENSE` at its top; on `win-*` it also
    holds the import library `elasticlm.lib`, which stays out of the `-symbols` archive (decision 0.118). The build job
