@@ -73,8 +73,9 @@ sidebar_position: 23
 
 ```mermaid
 flowchart TD
-    U["Linux、macOS: サービスのアカウントとデータフォルダーを作る"] --> I["プログラム、設定、root.pub.pem を置く"]
-    I --> F["elm-server を一度起動する。Linux、macOS: サービスのアカウントで。Windows: New-Service のあと Start-Service"]
+    U["Linux、macOS: サービスのアカウントを作る"] --> I["プログラム、設定、root.pub.pem を置く"]
+    I --> DF["Linux、macOS: データフォルダーを作る"]
+    DF --> F["elm-server を一度起動する。Linux、macOS: サービスのアカウントで。Windows: New-Service のあと Start-Service"]
     F --> K["インストール鍵を作り、ライセンスがまだないので止まる"]
     K --> A["elm server activate。Linux、macOS: サービスのアカウントで"]
     A --> M["サービスの定義を入れて起動する。Windows: sc.exe failure のあと Start-Service"]

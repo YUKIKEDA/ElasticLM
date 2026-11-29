@@ -356,7 +356,7 @@ Check the order of the two arguments.
 
 An `error:` line about a file that cannot be found names the path it tried.
 
-To learn more:
+For any other code or error:
 
 - [Error codes](../reference/error-codes.md) lists every code.
 - [What can go wrong and what to do](../explanation/license-files-and-verification.md#what-can-go-wrong-and-what-to-do) says what each check needs.

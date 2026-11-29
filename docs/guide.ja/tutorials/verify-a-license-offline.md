@@ -356,7 +356,7 @@ error: A root key is not a P-256 public key in PEM.
 
 ファイルが見つからないという `error:` の行には、開こうとしたパスが出る。
 
-さらに知るには、次のページを読む。
+ほかのコードやエラーは、次のページで調べる。
 
 - すべてのコードは[エラーコード](../reference/error-codes.md)に挙げてある。
 - それぞれの確認に何が必要かは[起こりうる問題と対処](../explanation/license-files-and-verification.md#起こりうる問題と対処)に書いてある。

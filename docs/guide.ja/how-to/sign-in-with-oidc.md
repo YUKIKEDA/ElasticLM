@@ -482,14 +482,14 @@ Entra ID のために `sub` から `oid` に変えるときなど、動いてい
    docker rm -v elm-keycloak
    ```
 
-3. `import` フォルダーも削除する。その中のファイルには、試すためのパスワードとクライアントシークレットが入っている。
+3. このガイドが試すために作ったシークレットの `kek.secret` と `web-client.secret` を削除する。
+4. `import` フォルダーも削除する。その中のファイルには、試すためのパスワードとクライアントシークレットが入っている。
 
 チュートリアルのサービスに戻すには、次の手順を踏む。これができるのは、チュートリアルのオーナーを無効にしなかったときだけだ。
 
-1. `kek.secret` と `web-client.secret` を削除する。
-2. `service.json` から `oidc` と `dataProtection` の設定を取り除く。
-3. チュートリアルの `bootstrapOwner`（`https://idp.example`、`tutorial`）を書き戻す。
-4. チュートリアルの API キーをもう一度 `ELM_API_KEY` に読み込む。キーがなければ、[始める前に](#始める前に)のとおりに `elm-service setup --config service.json` で新しいキーを作る。
+1. `service.json` から `oidc` と `dataProtection` の設定を取り除く。
+2. チュートリアルの `bootstrapOwner`（`https://idp.example`、`tutorial`）を書き戻す。
+3. チュートリアルの API キーをもう一度 `ELM_API_KEY` に読み込む。キーがなければ、[始める前に](#始める前に)のとおりに `elm-service setup --config service.json` で新しいキーを作る。
 
 ## 関連するページ
 

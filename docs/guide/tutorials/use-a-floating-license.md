@@ -58,7 +58,7 @@ You need:
 3. Open a terminal in that folder. Type every command of this page there.
 4. On Linux and macOS, the folder must not be writable by your group or by others. To make sure of that, type `chmod go-w .` in the folder.
 
-The server needs the folder this way for two reasons:
+Two of these rules have these reasons:
 
 - The server keeps its private key in a folder inside the tutorial folder. It refuses that folder when another user could change a folder on its path, such as `/tmp` or a folder directly under the root of a drive ([Which folders the server accepts](../reference/server-configuration.md#which-folders-the-server-accepts)).
 - The server keeps a socket file in `server-data` inside the folder, and the path of a socket file has a limit ([Data folder](../reference/server-configuration.md#data-folder)).

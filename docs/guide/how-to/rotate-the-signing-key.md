@@ -414,12 +414,6 @@ uses: license, lease
 
 The service reads its signing key only when it starts, so you change its settings and restart it.
 
-While the service is stopped:
-
-- An app that activates or refreshes online gets `ELM_NETWORK_ERROR`.
-- A client that refreshes on its own tries again an hour later.
-- The license files that devices keep go on working.
-
 1. Change `signing` in `service.json` to the new key and its certificate. Keep every other setting as it is. With the settings of the tutorial, the file becomes:
 
 <!-- steps:file path=service.json -->
@@ -446,7 +440,12 @@ While the service is stopped:
 }
 ```
 
-2. Stop the service: in the second terminal, press Ctrl+C.
+2. Stop the service: in the second terminal, press Ctrl+C. While the service is stopped:
+
+   - An app that activates or refreshes online gets `ELM_NETWORK_ERROR`.
+   - A client that refreshes on its own tries again an hour later.
+   - The license files that devices keep go on working.
+
 3. Read the new key's passphrase into `ELM_SIGNING_PASSPHRASE`, as in [Start the service](../tutorials/activate-an-app-online.md#start-the-service).
 
    - In PowerShell:

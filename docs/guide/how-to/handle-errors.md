@@ -66,7 +66,7 @@ The same code can call for different things in different operations. `ELM_LICENS
 
 Decide by both.
 
-For `ELM_RATE_LIMITED`, the `RetryAfter` tells the cases apart. Every rate limit of `elm-service` sends a `RetryAfter` of 1 second, except one: when a product has given all its trials of the last 24 hours, the service sends the time until it can give a trial again (at least 1 second, up to a day).
+For `ELM_RATE_LIMITED`, the `RetryAfter` tells the cases apart. Every rate limit of `elm-service` sends a `RetryAfter` of 1 second, except one: when a product has given all its trials of the last 24 hours, the service sends the time until it can give a trial again (at least 1 second, up to a day). When that time is exactly 1 second, the first row of the table below applies: try again after the wait.
 
 | Operation | Code | What the app does |
 | --- | --- | --- |

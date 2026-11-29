@@ -73,8 +73,9 @@ For a server activated through `elm-service`, each section below takes the same 
 
 ```mermaid
 flowchart TD
-    U["Linux, macOS: create the service's account and the data folder"] --> I["Put the programs, the settings, and root.pub.pem in place"]
-    I --> F["Start elm-server once. Linux, macOS: as the service's account. Windows: New-Service, then Start-Service"]
+    U["Linux, macOS: create the service's account"] --> I["Put the programs, the settings, and root.pub.pem in place"]
+    I --> DF["Linux, macOS: create the data folder"]
+    DF --> F["Start elm-server once. Linux, macOS: as the service's account. Windows: New-Service, then Start-Service"]
     F --> K["It makes its installation key, and stops: no license yet"]
     K --> A["elm server activate. Linux, macOS: as the service's account"]
     A --> M["Install the service definition and start it. Windows: sc.exe failure, then Start-Service"]

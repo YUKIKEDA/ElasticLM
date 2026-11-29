@@ -25,7 +25,7 @@ ElasticLM のパッケージは、このための作りになっている。リ�
 
 NativeAOT は、プラットフォームのネイティブのツールでアプリをコンパイルする。そのツールは .NET SDK には含まれていない。
 
-- **Windows**: Visual Studio 2022 以降かその Build Tools と、ワークロード「Desktop development with C++」（日本語の Visual Studio では「C++ によるデスクトップ開発」）。
+- **Windows**: Visual Studio 2022 以降かその Build Tools と、ワークロード「Desktop development with C++」。
   - 発行には、Visual Studio Installer のフォルダーが `PATH` にあることも要る。発行のときに動く Visual Studio のスクリプトが、そこにある `vswhere.exe` を名前だけで呼ぶからだ。
   - 足すには、発行するターミナルの PowerShell で次のように打つ。
 

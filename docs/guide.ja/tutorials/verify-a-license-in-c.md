@@ -29,7 +29,7 @@ flowchart LR
 
 C のコンパイラーが要る。
 
-- Windows では、ワークロード「Desktop development with C++」（日本語の Visual Studio では「C++ によるデスクトップ開発」）を入れた Visual Studio か Build Tools for Visual Studio。
+- Windows では、ワークロード「Desktop development with C++」を入れた Visual Studio か Build Tools for Visual Studio。
 - Linux では `cc`（gcc か clang）。
 - macOS では Xcode Command Line Tools（`xcode-select --install`）。
 

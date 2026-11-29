@@ -29,6 +29,8 @@ Without a `tls` setting, the server makes a self-signed certificate from its ins
 - Its operating system trusts the certificate. Then the app takes it as any HTTPS client does.
 - The operating system does not trust it, and the certificate's key is the key that the server license names. The vendor signed the server license, so a party in the middle that presents a certificate of its own is refused.
 
+Either way, the app then checks the server license against its pin: the server license ID that the app expects, or else the license and key that it saved at its first connection. A server that does not match is refused with `ELM_SERVER_PIN_MISMATCH` too.
+
 ```mermaid
 flowchart TD
     C["The app connects and gets the server's certificate"] --> OS{"Does the operating system trust the certificate?"}
@@ -36,6 +38,9 @@ flowchart TD
     OS -- "no" --> K{"Is the certificate's key the key that the server license names?"}
     K -- "yes" --> OK
     K -- "no" --> NO["The app refuses the certificate: ELM_SERVER_PIN_MISMATCH"]
+    OK --> P{"Does the server license match the app's expected server license ID, or else the license and key that the app saved at its first connection?"}
+    P -- "yes, or no ID expected and nothing saved yet" --> S["The app uses the server"]
+    P -- "no" --> PM["The app refuses the server: ELM_SERVER_PIN_MISMATCH"]
 ```
 
 ### What the self-signed certificate protects against

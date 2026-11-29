@@ -482,14 +482,14 @@ The container of this guide is for trying only, and `start-dev` keeps its data i
    docker rm -v elm-keycloak
    ```
 
-3. Delete the `import` folder too: its file holds the trial password and client secret.
+3. Delete `kek.secret` and `web-client.secret`, the secrets that this guide made for trying.
+4. Delete the `import` folder as well: its file holds the trial password and client secret.
 
 To go back to the tutorial's service, follow these steps. They work only if you did not disable the tutorial's owner.
 
-1. Delete `kek.secret` and `web-client.secret`.
-2. Remove the `oidc` and `dataProtection` settings from `service.json`.
-3. Put back the tutorial's `bootstrapOwner` (`https://idp.example`, `tutorial`).
-4. Read the tutorial's API key into `ELM_API_KEY` again. Without it, make a new one with `elm-service setup --config service.json` as in [Before you start](#before-you-start).
+1. Remove the `oidc` and `dataProtection` settings from `service.json`.
+2. Put back the tutorial's `bootstrapOwner` (`https://idp.example`, `tutorial`).
+3. Read the tutorial's API key into `ELM_API_KEY` again. Without it, make a new one with `elm-service setup --config service.json` as in [Before you start](#before-you-start).
 
 ## See also
 
