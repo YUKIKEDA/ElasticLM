@@ -25,7 +25,9 @@ A vendor sells a license with a limit, for example "this customer may use the pr
 
 - An **activation** is the link between a license and one installation key. It uses one of the license's activations.
 - The **license file** the service returns is bound to that installation key and to the device's machine fingerprints. So it verifies only on that device.
-- The file has a short expiry (by default 30 days), so the app goes back to the service now and then to **refresh** it. A refresh is how revocation, suspension, and policy changes reach the device. It is also how the service notices cloned devices.
+- The file has a short expiry (by default 30 days), so the app goes back to the service now and then to **refresh** it.
+- A refresh is how revocation, suspension, and policy changes reach the device.
+- A refresh is also how the service notices cloned devices.
 - **Deactivation** gives the activation back, so the customer can move the license to another device.
 
 ## How the service sees products, policies, and licenses
@@ -333,7 +335,7 @@ Some rules make the exchange safe to repeat:
   - the token's `act` claim equals the response's `activationId`,
   - and its `areq` claim equals the `nonce` of the request it is waiting for.
 - Until a response is imported, the app hands out the same pending request again instead of making a new one.
-  - When the pending request is older than 7 days by the device's clock, the app makes a new request that names the old one in `retry`. So a request the service did process is not mistaken for a clone.
+  - When the pending request is older than 7 days by the device's clock, the app makes a new request that names the old one in `retry`, the list of earlier requests whose answer the app did not get (see [Why a lost response does not look like a clone](#why-a-lost-response-does-not-look-like-a-clone)). So a request the service did process is not mistaken for a clone.
   - If the device's clock is behind and the service refuses the request with `ELM_REQUEST_EXPIRED`, the app can pass `renew` to make a new one at once.
 
 ### Offline refresh
@@ -383,7 +385,9 @@ The app calls `StartTrialAsync`, which sends [`POST /v1/trials`](../reference/de
 
 ```mermaid
 flowchart TD
-    T["POST /v1/trials"] --> N{"Does the product name a trial policy (trialPolicyId)?"}
+    T["POST /v1/trials"] --> FP{"Does the request carry any fingerprint?"}
+    FP -- no --> FPU["400 ELM_FINGERPRINT_UNAVAILABLE"]
+    FP -- yes --> N{"Does the product name a trial policy (trialPolicyId)?"}
     N -- "no, or unknown product" --> NO["404 ELM_TRIAL_NOT_OFFERED"]
     N -- yes --> U{"Does any of the device's fingerprints<br/>already have a trial of this product?"}
     U -- yes --> USED["409 ELM_TRIAL_USED"]
@@ -440,7 +444,11 @@ sequenceDiagram
     Note over S: seq is behind the last issued: clone detected
 ```
 
-For each refresh, deactivation, or reactivation, the service compares the `seq` it receives with the last one it issued. Each request carries an ID of its own, its `jti`. The request's `retry` list names the `jti` of earlier requests whose answer did not arrive (explained below). For a refresh or a reactivation:
+For each refresh, deactivation, or reactivation, the service compares the `seq` it receives with the last one it issued.
+
+Each request carries an ID of its own, its `jti`. The request's `retry` list names the `jti` of earlier requests whose answer did not arrive (see [Why a lost response does not look like a clone](#why-a-lost-response-does-not-look-like-a-clone)).
+
+For a refresh or a reactivation, the service decides as follows:
 
 ```mermaid
 flowchart TD
@@ -457,13 +465,13 @@ flowchart TD
 ```
 
 1. If the two are equal, the request is normal: the service issues the next file with `seq` one higher.
-2. If the received `seq` is one lower and `retry` names the `jti` of the request that got the last file, the answer to that request was lost. The service returns the last file again. An offline request file judged so gets the next file instead.
+2. If the received `seq` is one lower and `retry` names the `jti` of the request that got the last file, the answer to that request was lost. The service returns the last file again. When this happens with an offline request file, the service issues the next file instead of the last one.
 3. Otherwise a clone is detected, and the policy's `cloneStrategy` decides what happens next (below).
 
 A deactivation goes through the same checks.
 
 - When its `seq` is the last one, or one lower with `retry`, the service removes the activation instead of issuing a file.
-- Of an activation that `deny` stopped, only a deactivation with the last issued `seq` passes (below).
+- Once `deny` has stopped an activation, the only request that passes is a deactivation with the last issued `seq` (below).
 
 ### Why a lost response does not look like a clone
 
@@ -481,7 +489,7 @@ The policy's `cloneStrategy` decides what happens next:
 
 - **`deny`** (the default) stops the activation.
   - Every later refresh or reactivation gets `ELM_CLONE_DETECTED`. The client changes its state to `CloneDetected` and stops refreshing.
-  - Only one request is accepted: a device deactivation with the last issued `seq`, from the copy that moved ahead. It counts toward `deactivationLimit` like any device deactivation.
+  - Only one kind of request is accepted: a device deactivation with the last issued `seq`, from the copy that moved ahead. It counts toward `deactivationLimit` like any device deactivation.
   - The other copy can be removed only by an administrator. Otherwise the stale copy could free the activation, activate again, and stop the other copy in turn, and the two would share one activation forever.
 - **`flag`** writes the audit log row (`activation.clone`) and answers as usual. The vendor sees the clone and decides what to do.
 

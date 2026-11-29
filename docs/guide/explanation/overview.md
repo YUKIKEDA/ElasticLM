@@ -27,8 +27,10 @@ It is open source (MIT) and ships as NativeAOT single binaries and NuGet package
 ElasticLM puts one goal first: stop three kinds of abuse with cryptography rather than with secrecy.
 
 - **A forged or edited license.** A license is signed by the vendor. An app accepts only licenses whose signature leads back to a key the app was built to trust.
-- **A forged or replayed request.** Every request that changes state on a server is signed by a key that belongs to one installation of the app. It also carries a recent server nonce (a random value the server handed out a short time before) and a one-time ID. So a captured request cannot be sent again.
-- **Use beyond the seats that were bought.** Servers count seats under a lock. A client checks that what a server lends it fits in the license the vendor signed. The exception is a customer's administrator with root on an on-premises license server's machine ([the security model](security-model.md#on-the-customers-license-server)).
+- **A forged or replayed request.** Every request that changes state on a server is signed by a key that belongs to one installation of the app (its installation key, see [Offline only](#offline-only)). It also carries a recent server nonce (a random value the server handed out a short time before) and a one-time ID. So a captured request cannot be sent again.
+- **Use beyond the seats that were bought.** Servers count seats under a lock. A client checks that what a server lends it fits in the license the vendor signed.
+
+The third holds with one exception: a customer's administrator with root on an on-premises license server's machine ([the security model](security-model.md#on-the-customers-license-server)).
 
 ElasticLM does not try to stop a person who changes the app's own binary so that it skips the check. The [security model](security-model.md) explains why, and lists everything that is and is not protected.
 
@@ -111,7 +113,7 @@ Because the app trusts only the root key, the vendor can replace a signing key w
 
 The license is signed, not encrypted. Anyone who holds the file can read it. Nobody without the signing key can change it or make a new one.
 
-The online parts of ElasticLM exist to issue and refresh these signed tokens, and to lend seats.
+The online parts of ElasticLM exist to issue and refresh these signed tokens, and to lend seats as leases. A **lease** is a seat lent for a short, fixed time.
 
 When the network is gone, an app keeps working for as long as its token, its grace period, or its lease allows.
 
@@ -179,7 +181,7 @@ The most common combination, a hosted service that activates on-premises servers
 | Cloud floating | `elm-service`, `ElasticLM.Client` | Apps borrow seats (leases) from the vendor's service. |
 | On-premises floating | `elm-server`, `ElasticLM.Client`, and `elm-service` or `elm` to activate the server | Apps borrow seats from a server inside the customer's network. |
 
-"Lease" means a seat lent for a short, fixed time. To pick a shape:
+To pick a shape:
 
 ```mermaid
 flowchart TD
@@ -223,7 +225,7 @@ sequenceDiagram
     participant App as App on the customer's device
     participant Cu as Customer
     participant V as Vendor (elm)
-    App->>Cu: Shows the installation key's thumbprint<br/>and the machine fingerprints
+    App->>Cu: Shows the installation key's thumbprint<br/>and, in .NET, the machine fingerprints
     Cu->>V: Sends them to the vendor
     V->>V: elm license issue --bind-key --fingerprint
     V->>Cu: The .elmlic file
@@ -289,9 +291,14 @@ The server has its own installation key and a **server license**: a license toke
 
 Those checks limit what a stolen server key can do:
 
-- A person who takes the server's installation key out of its machine can sign leases only inside the server license's product, features, seat count per lease, lease length, and end, and the end of each feature.
+- A person who takes the server's installation key out of its machine can sign leases only inside these bounds of the server license:
+  - the product;
+  - the features;
+  - the seat count per lease;
+  - the lease length;
+  - the license's end, and the end of each feature.
 - They can, however, lend the same seats to more clients than were bought, for example from a copied server.
-- A refresh does not reveal those extra leases. They end only once the vendor stops renewing the server license and its expiry plus grace period pass ([the security model](security-model.md#on-the-customers-license-server)).
+- A refresh of the server license (see below) does not reveal those extra leases. They end only once the vendor stops renewing the server license and its expiry plus grace period pass ([the security model](security-model.md#on-the-customers-license-server)).
 
 Where that matters, use cloud floating, whose seats are counted in the vendor's database.
 
@@ -356,7 +363,7 @@ Each role has a few things that only it can do. The pages that follow explain wh
 **Customers' administrators**
 
 - Run `elm-server` under the operating system's service manager (a Windows service, systemd, or launchd) so that it restarts on its own.
-  - With the default 10-minute lease, apps keep working if the server is back within about 6 minutes 40 seconds.
+  - With the default 10-minute lease, apps keep working if the server is back within about 6 minutes 40 seconds (clients renew every third of the lease, so two thirds of it are left).
   - `elm-server` aims to listen within 1 second of starting; on a Linux test machine it took about 0.1 s.
 - Keep the server license fresh. Either let the server refresh online, or carry refresh files at least once every 37 days with the default 30-day token and 7-day grace period.
 - Keep the server's data folder private. It holds the server's installation key, the administrator token, and the borrow record.

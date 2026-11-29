@@ -107,9 +107,9 @@ See the [trust chain](trust-chain.md) for how rotation works.
 - A thief who holds a leaked signing key can write an old `iat`. They can make tokens that look as if they were signed while the certificate was valid.
 - The defense is the trust store's list of revoked key IDs, which reaches devices only in a new version of the app.
 - A vendor whose signing key leaks must:
-  1. rotate the key,
-  2. ship an app update with the revoked key ID,
-  3. re-issue licenses with the new key.
+  - rotate the key,
+  - ship an app update with the revoked key ID,
+  - re-issue licenses with the new key.
 
 ## Short-lived tokens instead of revocation lists
 
@@ -263,7 +263,8 @@ For the record's files, lines, and how to verify it, see [Logs](../reference/log
   - a length no longer than the license allows;
   - an end that comes neither after the server license's own end plus its grace period, nor after the feature's own end.
 - The server license expires (by default after 30 days) and is refreshed from `elm-service`. Each refresh checks the server's `seq`, so a copied server is found.
-- The client accepts the server's TLS certificate when the operating system trusts it, or when its key matches the key the server license names. The server's administrator decides which, not the app developer, who cannot know.
+- The client accepts the server's TLS certificate when the operating system trusts it, or when its key matches the key the server license names. The server's administrator decides which kind of certificate the server uses, not the app developer.
+- The app developer cannot know which kind each customer's server uses, so the client takes either.
 
 **Reason.**
 
@@ -382,7 +383,7 @@ sequenceDiagram
     B->>S: The code
     S->>I: Exchange the code for tokens
     I-->>S: Tokens
-    Note over S: The service keeps the tokens and makes a session
+    Note over S: The service checks the ID token, decides the role, and makes a session
     S-->>B: Only the session cookie __Host-elm-session<br/>(HttpOnly, Secure, SameSite=Lax)
     B->>S: A request that changes state:<br/>the session cookie and a custom header
 ```

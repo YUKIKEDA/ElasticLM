@@ -100,13 +100,13 @@ The grace period is the time a license still works after its expiry (see [Expiry
 
 A license can give each feature an expiry apart from its own. That expiry has no grace period.
 
+A borrow can therefore be shorter than the period asked for. Check its `ExpiresAt` (C: `elm_lease_expires_at`).
+
 ### Near the end of a lease
 
-So a borrow can be shorter than the period asked for. Check its `ExpiresAt` (C: `elm_lease_expires_at`).
+A held lease is still renewed every third of its lease time. No renewal moves the lease's end past the end of the license or the feature. So near that end the renewals come closer together, and then the lease ends.
 
-A held lease is still renewed every third of its lease time. No renewal moves its end past that end. So near the end the renewals come closer together, and then the lease ends.
-
-When the time of its next renewal has passed its end, the client makes the lease `Lost` without asking the server. `LastError` is `ELM_EXPIRED`, with this message, or with the error of an earlier failed renewal:
+When the time of its next renewal has passed its end, the client makes the lease `Lost` without asking the server. `LastError` is the error of an earlier failed renewal or, when there was none, `ELM_EXPIRED` with this message:
 
 ```text
 The lease expired before it was renewed.
@@ -268,7 +268,9 @@ How the server reads the `seq` of a renewal:
 
 ```mermaid
 flowchart TD
-    R["A renewal arrives with seq and retry"] --> Q{"Is seq the last one the server issued?"}
+    R["A renewal arrives with seq and retry"] --> S{"Has deny stopped the lease?"}
+    S -- yes --> X["ELM_CLONE_DETECTED, whatever the seq"]
+    S -- no --> Q{"Is seq the last one the server issued?"}
     Q -- yes --> N["A normal renewal: a new token with seq + 1"]
     Q -- no --> P{"Is seq one behind, with the request<br/>that got the last token in retry?"}
     P -- yes --> Same["A retry: the same token again, its areq names the earlier request"]
@@ -276,6 +278,8 @@ flowchart TD
     C -- deny --> D["Stop the lease, keep its seats until it expires,<br/>answer ELM_CLONE_DETECTED"]
     C -- flag --> F["Record the clone and renew as usual"]
 ```
+
+A lease restored by a reclaim takes no retry: the server does not know the request that got its token, so a `seq` one behind is a clone.
 
 ### Release
 
@@ -359,7 +363,11 @@ The client does not trust a lease because a server sent it. Each time it receive
 
 1. The signature: on premises, with the server key that the verified server license names (below); on the hosted service, with a vendor signing key certified for leases by a root key in the app's trust store.
 2. `prd` is the app's product and `cnf.jkt` is this device's installation key.
-3. On premises: the license, feature, and seat count, the lease or borrow length, and the end date are all within the server license. The end is no later than the server license's expiry plus its grace period, and no later than the feature's own expiry in the server license, which has no grace period.
+3. On premises, the lease is within the server license:
+   - the license, the feature, and the seat count;
+   - the lease or borrow length;
+   - the end date: no later than the server license's expiry plus its grace period;
+   - and no later than the feature's own expiry in the server license, which has no grace period.
 4. The clock checks, as for license files (see [license files and verification](license-files-and-verification.md)).
 
 If a check fails, the lease is not used (`ELM_LEASE_OUT_OF_BOUNDS` or the error of the failed step).
@@ -389,7 +397,7 @@ A borrowed lease read from disk has no request to compare with. It was compared 
 On premises, the client also checks the version of an acquisition or a borrow, because the lease token does not carry it.
 
 - When the app passed a feature version (`version`, C: `feature_version`) and the server license gives that feature a version range ([`ver`](../reference/formats.md#license-token-elm-licensejws)), the version must be in the range.
-- Otherwise the call fails with `ELM_FEATURE_VERSION_NOT_LICENSED`. The client keeps and saves no lease, and it asks the server to release what it issued for this request (see [When an answer is lost](#when-an-answer-is-lost)).
+- If it is not in the range, the call fails with `ELM_FEATURE_VERSION_NOT_LICENSED`. The client keeps and saves no lease, and it asks the server to release what it issued for this request (see [When an answer is lost](#when-an-answer-is-lost)).
 - When the app passes no version, neither the server nor the client checks the range.
 
 A server that follows its license refuses a version outside the range itself, with the same code. So the client's check matters only for a server that does not: one whose key was taken out, or one that was changed.
@@ -402,8 +410,17 @@ On the hosted service the client checks neither the version nor the feature's ex
 
 - the server's installation key and, when the vendor binds them, its machine fingerprints (`cnf.jkt`, `fp`), so it works only on that machine;
 - the features, each with its seats and, when the vendor sets them, its version range and its own expiry (`feat`: `id`, `seats`, `ver`, `exp`);
-- the lease time, longest borrow (0 means none), overage percentage, early borrow returns allowed in 30 days to one installation and to the whole server, and what to do when a copied app installation renews a lease (`lease`, `borrow`, `overage`, `brl`, `sbrl`, `clone`);
+- the lending rules, in the claims below;
 - its expiry and grace period (`exp`, `grace`), by default 30 days after issue from the server policy's `tokenLifetime`.
+
+| Claim | What it holds |
+| --- | --- |
+| `lease` | The lease time |
+| `borrow` | The longest borrow (0 means none) |
+| `overage` | The overage percentage |
+| `brl` | The early borrow returns allowed in 30 days to one installation |
+| `sbrl` | The early borrow returns allowed in 30 days to the whole server |
+| `clone` | What to do when a copied app installation renews a lease |
 
 The claims a server license must have, and the answer of `GET /v1/server/license`, are in [Token and file formats](../reference/formats.md#server-license).
 

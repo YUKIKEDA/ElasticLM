@@ -76,7 +76,21 @@ It refuses to start unless some certificate certifies this key, chains to a root
 
 One certificate may cover both `license` and `lease`, or separate ones may.
 
+The service checks the current time here because it signs new tokens with the key, and a certificate's period is when the key may make new signatures. Verifiers compare the token's `iat` instead (see [Validity and the issue time](#validity-and-the-issue-time)).
+
 The on-premises license server does not use a vendor signing key at all. It signs leases with its own installation key, and the vendor grants that key its authority through the server license (see below).
+
+### Key IDs
+
+A key ID (`kid`) is a short name for a public key, computed from the key itself: its JWK thumbprint (RFC 7638, SHA-256, base64url).
+
+Anyone can compute it from the public key, and `elm key thumbprint` prints it.
+
+A token's header names the signing key by its `kid`, and a certificate's header names the root key the same way.
+
+Because the ID is derived from the key, a certificate that claims one key ID but carries a different key is caught: the verifier checks that the thumbprint of `jwk` equals `sub` (both are described in the next section).
+
+The exact text that is hashed is in [Token and file formats](../reference/formats.md#key-ids).
 
 ### Key certificates
 
@@ -92,7 +106,7 @@ A verifier accepts only the type it expects, so one kind of token cannot be pass
 
 A certificate's payload carries:
 
-- `sub`: the key ID of the certified public key (key IDs are explained below);
+- `sub`: the key ID of the certified public key;
 - `jwk`: the certified public key itself;
 - `use`: what the key may sign, one or more of `license`, `lease`, and `log`;
 - `nbf` and `exp`: the start and end of the validity period.
@@ -125,8 +139,8 @@ A token is accepted when its `iat` falls between the certificate's `nbf` and `ex
 
 ```mermaid
 flowchart LR
-    T["A token signed by the certified key"] --> Q{"Is its iat between the certificate's nbf and exp,<br/>widened by the allowed clock skew?"}
-    Q -- yes --> A["Accepted, also after the certificate's exp has passed"]
+    T["A token signed by the certified key"] --> Q{"Does at least one candidate certificate's period<br/>(nbf to exp, widened by the allowed clock skew) contain its iat?"}
+    Q -- yes --> A["Passes the certificate check, also after the certificate's exp has passed"]
     Q -- no --> X["ELM_CERTIFICATE_EXPIRED"]
 ```
 
@@ -137,18 +151,6 @@ If the certificate were checked against the current time, every license would st
 The cost of this rule is that a signing key's period does not limit a thief. Someone who steals a signing key can write a token with an `iat` inside the old period, and the certificate check passes.
 
 The defence against that is the list of revoked key IDs, described below.
-
-### Key IDs
-
-A key ID (`kid`) is a short name for a public key, computed from the key itself: its JWK thumbprint (RFC 7638, SHA-256, base64url).
-
-Anyone can compute it from the public key, and `elm key thumbprint` prints it.
-
-A token's header names the signing key by its `kid`, and a certificate's header names the root key the same way.
-
-Because the ID is derived from the key, a certificate that claims one key ID but carries a different key is caught: the verifier checks that the thumbprint of `jwk` equals `sub`.
-
-The exact text that is hashed is in [Token and file formats](../reference/formats.md#key-ids).
 
 ### The trust store
 
@@ -318,7 +320,7 @@ The steps to replace and revoke a leaked key are in [Revoke a signing key](../ho
 
 ### The list of revoked key IDs
 
-The answer is the list of revoked key IDs in the trust store. When a key ID is on that list, the verifier:
+Against a leaked signing key, the defence is the list of revoked key IDs in the trust store. When a key ID is on that list, the verifier:
 
 - rejects any license or cloud lease token signed by that key with `ELM_KEY_REVOKED`, before it reads the payload;
 - ignores certificates for that key.

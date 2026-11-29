@@ -79,7 +79,8 @@ The vendor holds the keys, issues licenses, and usually runs `elm-service`.
 - Every license, lease, and key certificate is signed with ECDSA P-256 (ES256).
 - Each is verified over the exact bytes received, so an edited payload fails.
 - The verifier uses only keys that chain from a root key in the app's trust store through a key certificate.
-- The token header's `alg` must match the key's record and never chooses the key or algorithm. So `none` or a swapped algorithm is refused.
+- The token header's `alg` must be `ES256`. The verifier never takes the key or the algorithm from the token.
+- So `none` or a swapped algorithm is refused.
 - Each kind of token has its own `typ`, so a lease cannot pass as a license.
 - The root key is kept offline and is used only to certify signing keys.
 
@@ -119,7 +120,7 @@ People and systems use it in three ways.
 
 **Admin UI sessions:**
 
-- The admin UI signs in through the service. The service keeps the tokens and gives the browser only a session cookie (`__Host-elm-session`, `HttpOnly`, `Secure`, `SameSite=Lax`).
+- The admin UI signs in through the service. The service does the token exchange and gives the browser only a session cookie (`__Host-elm-session`, `HttpOnly`, `Secure`, `SameSite=Lax`).
 - The database keeps only the cookie's hash.
 - Requests that change something need a custom header.
 - When the browser sends an `Origin`, it must be the service's own.

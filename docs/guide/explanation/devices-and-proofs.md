@@ -29,7 +29,7 @@ A second, weaker signal is the machine fingerprint, derived from the operating s
 
 - It helps to notice a license file that was copied to another device.
 - It limits trials.
-- It limits early borrow returns.
+- It limits early borrow returns: a borrow is a long lease for use away from the network, and an early return gives it back before its end (see [Early return](floating-licenses.md#early-return)).
 
 ```mermaid
 flowchart LR
@@ -199,7 +199,7 @@ Every request that changes state, and every request that returns information bou
 
 A proof is a compact JWS with the type `elm-proof+jws`, signed with ES256 by the installation key. Its header names the key by thumbprint (`kid`). Its payload has these claims:
 
-| Claim | What it holds | What it stops |
+| Claim | What it holds | Why it is there |
 | --- | --- | --- |
 | `htm` | The HTTP method | Using a proof for a different operation |
 | `htu` | The request URI, normalized, without query and fragment | Sending the proof to another path or another server |
@@ -228,7 +228,7 @@ Refreshes, deactivations, lease renewals, and returns of normal leases do not ca
 
 `bdy` is the part DPoP lacks. Without it, an attacker in the middle could keep the proof and change the body.
 
-This is also why a refresh puts the activation ID in the path and the sequence number in the body. The query string is not part of `htu`, so a value there would not be protected.
+This is also why a refresh puts the activation ID in the path and the sequence number in the body (the counter that goes up with each new file, used for [clone detection](activation.md#clone-detection-with-the-sequence-number)). The query string is not part of `htu`, so a value there would not be protected.
 
 #### How the URI is compared
 

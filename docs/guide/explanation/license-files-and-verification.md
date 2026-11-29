@@ -127,7 +127,7 @@ flowchart LR
         Certs["certificates: 1 to 4 elm-cert+jws"]
     end
     Signing["Signing key"] -->|signs| Lic
-    Root["Root key (its public key is in the app's trust store)"] -->|signs| Certs
+    Root["Root key (its public key is in the app's trust store)"] -->|"signs (at least one certificate must be signed by a root in the trust store)"| Certs
     Certs -->|"certify the key that signed the token"| Signing
 ```
 
@@ -150,7 +150,7 @@ flowchart TD
     S2["2 Signer's kid on the revoked list?"]
     S3["3 Collect certificates: trusted root, not revoked,<br/>correct signature, use license, sub equals kid"]
     S4["4 Token signature under the certified key"]
-    S4b["Payload follows the claim rules,<br/>iss equals kid"]
+    S4b["4 Then the payload: follows the claim rules,<br/>iss equals kid"]
     S5["5 Token iat inside a candidate certificate's period"]
     S6["6 Token iat not in the future"]
     S7["7 Clock guard: clock not set back"]
@@ -207,9 +207,9 @@ flowchart TD
 9. **Product.** `prd` must equal the requirement's product ID, or the result is `ELM_WRONG_PRODUCT`.
 10. **Machine.**
     - If the token has `cnf`, the requirement's installation identity must have the same key thumbprint, or the result is `ELM_WRONG_INSTALLATION`.
-    - Then, unless `fpm` is `ignore`, `fp` is compared with the machine's fingerprints.
-    - If the machine yields no fingerprint at all, the result is `ELM_FINGERPRINT_UNAVAILABLE`.
-    - If they do not match as `fpm` says, it is `ELM_FINGERPRINT_MISMATCH`.
+    - Then, unless `fpm` is `ignore`, `fp` is compared with the machine's fingerprints:
+      - If the machine yields no fingerprint at all, the result is `ELM_FINGERPRINT_UNAVAILABLE`.
+      - If they do not match as `fpm` says, it is `ELM_FINGERPRINT_MISMATCH`.
 11. **Expiry.**
     - Without `exp`, the token passes.
     - Between `exp` and `exp + grace`, it passes in the grace period.
@@ -328,7 +328,7 @@ flowchart TD
     C -- no --> W["Keep the later of the clock and the last time seen"]
 ```
 
-1. For every token that passes steps 1 to 6, the guard records the later of the current time and the token's `iat` as the "last time seen". It records nothing when step 2 below finds the clock set back.
+1. For every token that passes steps 1 to 6 of the order of checks, the guard records the later of the current time and the token's `iat` as the "last time seen". It records nothing when the check in the next item finds the clock set back.
 2. If the current time is earlier than the last time seen minus the allowed skew, the clock has been set back, and the result is `ELM_CLOCK_TAMPERED`.
 3. The state is kept in a file.
    - In .NET, `FileClockGuard`.
