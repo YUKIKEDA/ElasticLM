@@ -324,10 +324,13 @@ ELM_FUNCTION(int32_t, elm_client_create, (const elm_client_options* options, elm
  * wait is the sum of: another operation of the same client, the automatic renewal and reclaim included (no bound); and
  * the sends, at most 30 s each: up to 14 to acquire or borrow, up to 9 to release from a server (8 from the hosted
  * service); listing sends nothing. These counts include, before the request, the resend of one release still owed for
- * an acquisition whose answer did not come or was not taken, and, after an acquisition or a borrow whose answer does not
- * come or is not taken, the release of the lease the server may have issued for it, which the call sends before it
- * returns that error; to a server that takes the connection and does not answer, a call can so take about 60 s. A
- * request that never left the device sends no release, so a call whose connection is refused returns at once.
+ * an acquisition or a borrow whose answer did not come or was not taken, and, after an acquisition or a borrow whose
+ * answer does not come or is not taken, the release of the lease the server may have issued for it, which the call sends
+ * before it returns that error. To a server that takes the connection and does not answer, an acquisition or a borrow
+ * so takes about 60 s, about 90 s when a release is still owed, and about 30 s while the client holds no server license
+ * (on premises) or no nonce from the server, as on its first call: the request that fetches one gets no answer, and
+ * no acquisition, borrow, or release is sent. These waits do not count a wait for another operation of the same client.
+ * A request that never left the device sends no release, so a call whose connection is refused returns at once.
  * retry_after_seconds may be NULL; otherwise it gets 0, or when to try again after a refusal (seconds, rounded up),
  * such as ELM_SERVER_RECOVERING after a server starts. On success *out is a new lease;
  * free it with elm_lease_free. count is at least 1; the server refuses more seats than it has. An answer whose lease is
@@ -338,7 +341,8 @@ ELM_FUNCTION(int32_t, elm_client_create, (const elm_client_options* options, elm
 ELM_FUNCTION(int32_t, elm_client_acquire_lease, (elm_client* client, const char* feature_id, const char* feature_version, int32_t count, elm_lease** out, int64_t* retry_after_seconds))
 
 /* A borrow is not renewed and stays HELD after its expiry: check elm_lease_expires_at. period_seconds is 1 to
- * 3162240000. */
+ * 3162240000. It answers ELM_REQUEST_MISMATCH and ELM_FEATURE_VERSION_NOT_LICENSED, and asks the server to release the
+ * lease it may have issued, as elm_client_acquire_lease does; it also asks for that release when it cannot save the borrow. */
 ELM_FUNCTION(int32_t, elm_client_borrow_lease, (elm_client* client, const char* feature_id, int64_t period_seconds, const char* feature_version, int32_t count, elm_lease** out, int64_t* retry_after_seconds))
 
 /* Returns a lease this client made (another client's is ELM_INVALID_ARGUMENT). A lease that is not a borrow is RELEASED

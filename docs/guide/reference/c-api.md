@@ -365,7 +365,10 @@ Notes on `elm_client_acquire_lease`:
 - It returns `ELM_REQUEST_MISMATCH` when the lease in the answer is not the answer to this request. The lease in that answer is neither kept nor returned.
 - From an on-premises server, it returns `ELM_FEATURE_VERSION_NOT_LICENSED` when `feature_version` is outside the version range (`ver`) that the server license gives the feature, even if the server lent the lease. The client then asks the server to release it.
 - When the answer does not come or is not taken, the client asks the server to release the lease, if any, that it issued for this request, before the function returns (see [When an answer is lost](../explanation/floating-licenses.md#when-an-answer-is-lost)).
-  - To a server that takes the connection and does not answer, the call can so take about 60 seconds.
+  - To a server that takes the connection and does not answer, each request of the call waits 30 seconds for its answer. Not counting a wait for another operation of the same client, such as an automatic renewal, the call takes from about 30 to about 90 seconds:
+    - About 60 seconds: the acquire, then its release.
+    - About 90 seconds when a release is still owed from an earlier call: the call sends it first, before the acquire.
+    - About 30 seconds while the client holds no server license (on premises) or no nonce from the server, as on its first call: the request that fetches one gets no answer, and the call sends no acquire or release.
   - A request that never left the device sends no release, so a call whose connection is refused returns at once.
 
 Notes on `elm_client_borrow_lease`:

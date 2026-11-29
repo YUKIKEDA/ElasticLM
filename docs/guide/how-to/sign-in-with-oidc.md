@@ -378,7 +378,7 @@ Never type a code that you did not ask for yourself: someone who sends you a cod
 
 ## Sign in to the admin UI
 
-Over plain `http`, whether a browser can sign in here depends on the browser: [Plain http and Secure cookies](#plain-http-and-secure-cookies) says why.
+This guide has not been tried in a browser. Over plain `http`, whether a browser can sign in here depends on the browser: [Plain http and Secure cookies](#plain-http-and-secure-cookies) says why.
 
 Open `http://127.0.0.1:8080/` in a browser, and sign in as `alice`.
 

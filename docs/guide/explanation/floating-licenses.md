@@ -347,7 +347,11 @@ sequenceDiagram
 
 Either way, the call returns the error of the acquire or the borrow. The release raises no `LeaseStateChanged` event.
 
-The release has its own limit of 30 seconds. So an acquire to a server that takes the connection and does not answer can take about 60 seconds.
+The release has its own limit of 30 seconds. So an acquire to a server that takes the connection and does not answer takes from about 30 to about 90 seconds, not counting a wait for another operation of the same client, such as an automatic renewal:
+
+- About 60 seconds: the acquire, then its release.
+- About 90 seconds when a release is still owed from an earlier call: the client sends it first, before the acquire (see [When the release does not get through](#when-the-release-does-not-get-through)).
+- About 30 seconds while the client holds no server license (on premises) or no nonce from the server, as on its first call: the request that fetches one gets no answer, and the client sends no acquire or release.
 
 An acquire or a borrow that never left the device sends no release, because the server never saw it. Such a call is one of these:
 
@@ -691,7 +695,7 @@ Because clients renew at one third of the lease time, a lease has from two third
 
 `elm-server` aims to listen within 1 second of starting. On GitHub Actions' Linux runner (`ubuntu-latest`) it took from about 0.1 to 0.35 seconds.
 
-With the OS's service manager restarting it, a crash or an upgrade does not stop the apps. Only a machine down longer than the time left on their leases does.
+With the OS's service manager restarting it, a crash or an upgrade does not stop the apps. Only a machine that is still down at the last retried renewal before a lease ends does (see [Renewal and retries](#renewal-and-retries)). With the default lease, one down for more than 10 minutes stops every app that holds only normal leases.
 
 A longer `leaseDuration` lengthens both sides: apps survive a longer outage, and new users wait longer after a restart.
 

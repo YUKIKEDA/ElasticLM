@@ -378,7 +378,7 @@ Each role has a few things that only it can do. The pages that follow explain wh
 | --- | --- |
 | Offline only | Not affected: the file needs no network and works until its expiry plus its grace period. |
 | Hosted activation | The last token's expiry plus its grace period: up to 37 days after the last refresh with the defaults. |
-| Cloud or on-premises floating | The current lease ends: from about two thirds of one lease length to one lease length after the network goes away, by default from about 6 minutes 40 seconds to 10 minutes. A borrowed lease lasts until its own end. |
+| Cloud or on-premises floating | At least the current lease ends: from about two thirds of one lease length to one lease length after the network goes away, by default from about 6 minutes 40 seconds to 10 minutes. It stops then unless a renewal, retried after the network is back, gets through before the lease ends (see the retries above). A borrowed lease lasts until its own end. |
 
 ## Where to read next
 

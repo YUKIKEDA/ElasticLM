@@ -201,7 +201,8 @@ See [where the key is stored](../explanation/devices-and-proofs.md#where-the-key
 
 The lease is outside its server license in one of these ways:
 
-- It was issued under another server license than the one the client uses now. Only the client checks this: a reclaim on `elm-server` does not refuse a lease for it.
+- It was issued under another server license file than the one the client uses now. Only the client checks this: a reclaim on `elm-server` takes a lease issued under an earlier server license file, as long as the lease fits the current one.
+- It was issued under another license ID than the server license's. Both the client and a reclaim on `elm-server` refuse it.
 - It has a feature or a seat count that the server license does not have.
 - It is too long.
 - It is past the end of the server license or the feature's own end.
