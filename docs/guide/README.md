@@ -2,9 +2,9 @@
 
 ElasticLM lets the vendor of a .NET or C/C++ application issue licenses, check them on their customers' machines, and count concurrent use. This documentation is for the people who issue the licenses, the developers who build the checks into an app, and the administrators who run a license server. It assumes you know your own platform.
 
-> **Status:** During the trial, ElasticLM is distributed as GitHub prereleases on the [Releases page](https://github.com/YUKIKEDA/ElasticLM/releases). If no prerelease is there yet, you can build the programs and packages that the tutorials download by following [Build from source](https://github.com/YUKIKEDA/ElasticLM/blob/main/CONTRIBUTING.md#build-from-source) in `CONTRIBUTING.md`. These pages describe the `main` branch.
+> **Status:** During the trial, ElasticLM is distributed as GitHub prereleases on the [Releases page](https://github.com/YUKIKEDA/ElasticLM/releases).
 >
-> The tutorials, the how-to guides, and the reference are still being written. [Pages that are ready](#pages-that-are-ready) lists what you can read now.
+> Each prerelease includes this documentation as `elasticlm-docs-<version>.zip`. Extract it and open `index.html` to read the pages that describe that prerelease. [All pages](#all-pages) lists every page.
 
 ## How the documentation is organized
 
@@ -134,16 +134,16 @@ To look up an exact name, use one of these pages:
 - [.NET API](reference/dotnet-api.md)
 - [C API](reference/c-api.md)
 
-## Pages that are ready
+## All pages
 
-The tutorials are still being written. These are ready:
+Tutorials:
 
 - [Issue a license and verify it in a .NET app](tutorials/verify-a-license-offline.md)
 - [Run the hosted activation service and activate a .NET app online](tutorials/activate-an-app-online.md)
 - [Run a license server and lease a floating license in a .NET app](tutorials/use-a-floating-license.md)
 - [Issue a license and verify it in a C app](tutorials/verify-a-license-in-c.md)
 
-The how-to guides are still being written. These are ready:
+How-to guides:
 
 - [Set up a policy](how-to/set-up-a-policy.md)
 - [Offer a trial](how-to/offer-a-trial.md)
@@ -169,17 +169,17 @@ The how-to guides are still being written. These are ready:
 - [Activate a server license with elm-service](how-to/activate-a-server-license-with-elm-service.md)
 - [Run elm-server as a system service](how-to/run-elm-server-as-a-system-service.md)
 
-The reference is partly written. It covers:
+Reference:
 
-- the `elm` commands;
-- the configuration of `elm-server` and `elm-service`;
-- the administration API;
-- the device protocol;
-- the token and file formats;
-- the error codes;
-- the logs;
-- the .NET API;
-- the C API.
+- the `elm` commands
+- the configuration of `elm-server` and `elm-service`
+- the administration API
+- the device protocol
+- the token and file formats
+- the error codes
+- the logs
+- the .NET API
+- the C API
 
 The explanation pages in [Where to start](#where-to-start) explain how ElasticLM works.
 

@@ -2,9 +2,9 @@
 
 ElasticLM を使うと、.NET や C/C++ アプリのベンダーは、ライセンスを発行し、顧客のマシンでそのライセンスを検証し、同時使用数を数えられる。このドキュメントの読者は、ライセンスを発行する人、アプリに検証を組み込む開発者、ライセンスサーバーを運用する管理者だ。自分が使うプラットフォームの知識は前提にする。
 
-> **状況:** 試験公開のあいだ、ElasticLM は [Releases のページ](https://github.com/YUKIKEDA/ElasticLM/releases)で GitHub のプレリリースとして配布する。そこにプレリリースがまだなければ、チュートリアルでダウンロードするプログラムとパッケージは、`CONTRIBUTING.md` の [Build from source](https://github.com/YUKIKEDA/ElasticLM/blob/main/CONTRIBUTING.md#build-from-source) に従って自分でビルドできる。各ページは `main` ブランチの内容を説明している。
+> **状況:** 試験公開のあいだ、ElasticLM は [Releases のページ](https://github.com/YUKIKEDA/ElasticLM/releases)で GitHub のプレリリースとして配布する。
 >
-> チュートリアル、ハウツーガイド、リファレンスはまだ執筆中だ。いま読めるページは[書き終えたページ](#書き終えたページ)に挙げる。
+> 各プレリリースには、このドキュメントが `elasticlm-docs-<版>.zip` として入っている。展開して `index.html` を開けば、そのプレリリースの内容を説明するページを読める。全部のページは[ページの一覧](#ページの一覧)に挙げる。
 
 ## ドキュメントの構成
 
@@ -134,16 +134,16 @@ ElasticLM がなぜこう作られているのかは、[設計上の選択](expl
 - [.NET API](reference/dotnet-api.md)
 - [C API](reference/c-api.md)
 
-## 書き終えたページ
+## ページの一覧
 
-チュートリアルはまだ執筆中だ。次のチュートリアルは書き終えている。
+チュートリアル:
 
 - [ライセンスを発行して .NET のアプリで確かめる](tutorials/verify-a-license-offline.md)
 - [SaaS 型のアクティベーションサービスを動かして .NET のアプリをオンラインでアクティベーションする](tutorials/activate-an-app-online.md)
 - [ライセンスサーバーを動かして .NET のアプリでフローティングライセンスのリースを受ける](tutorials/use-a-floating-license.md)
 - [ライセンスを発行して C のアプリで確かめる](tutorials/verify-a-license-in-c.md)
 
-ハウツーガイドはまだ執筆中だ。次のハウツーガイドは書き終えている。
+ハウツーガイド:
 
 - [ポリシーを設定する](how-to/set-up-a-policy.md)
 - [トライアルを提供する](how-to/offer-a-trial.md)
@@ -169,7 +169,7 @@ ElasticLM がなぜこう作られているのかは、[設計上の選択](expl
 - [elm-service でサーバーライセンスをアクティベーションする](how-to/activate-a-server-license-with-elm-service.md)
 - [elm-server を OS のサービスとして動かす](how-to/run-elm-server-as-a-system-service.md)
 
-リファレンスは一部を書き終えている。書き終えているのは次の部分だ。
+リファレンス:
 
 - `elm` のコマンド
 - `elm-server` と `elm-service` の設定
