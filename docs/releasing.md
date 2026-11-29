@@ -137,7 +137,9 @@ release is published (design §20.7, T28).
    example with `docker buildx imagetools inspect <image>`), and update them in a pull request if they changed. Raising
    `DOTNET_SDK_VERSION` always changes the Alpine image's tag and digest. The base of the `elm-service` image, in
    `eng/container/Dockerfile`, is raised by Dependabot's pull requests; merge the open one before the release.
-3. Release a candidate first: the owner tags the merge commit on `main` with `v<version>-rc.1` and pushes the tag. An
+3. Release a candidate first: the owner tags the merge commit on `main` with `v<version>-rc.1` and pushes the tag.
+   Before the tag, check that the date of the version's `CHANGELOG.md` section is the day of the tag, and correct it in a
+   pull request if not: `release.yml` reads the section but not its date. An
    rc tag (a version with a suffix) publishes only a GitHub prerelease, after the same approval of the environment
    `release` (step 6): the `publish` job pushes nothing to nuget.org or GHCR and attests no image, and the `pages` job
    does not run, so the documentation site is not published (design §20.5, "V1e で変えること"; roadmap row V1e0a).
