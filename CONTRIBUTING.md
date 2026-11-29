@@ -61,7 +61,7 @@ dotnet pack src/ElasticLM.Licensing -c Release -o <work-folder>/packages
 dotnet pack src/ElasticLM.Client -c Release -o <work-folder>/packages
 ```
 
-These packages have the version of `VersionPrefix` (`0.1.0`) with no prerelease suffix. The tutorials' `dotnet add ... --prerelease --source packages` also takes a version that is not a prerelease, so the pages work as written. When you pack the same version again, your app still gets the copy that NuGet saved the first time in its global packages folder, not the new one: `dotnet nuget locals global-packages --list` shows where the folder is, and you delete its folders `elasticlm.client` and `elasticlm.licensing` (or clear it with `dotnet nuget locals global-packages --clear`) before the next `dotnet add` or `dotnet run`.
+These packages have the version of `VersionPrefix` (`1.0.0`) with no prerelease suffix. The tutorials' `dotnet add ... --prerelease --source packages` also takes a version that is not a prerelease, so the pages work as written. When you pack the same version again, your app still gets the copy that NuGet saved the first time in its global packages folder, not the new one: `dotnet nuget locals global-packages --list` shows where the folder is, and you delete its folders `elasticlm.client` and `elasticlm.licensing` (or clear it with `dotnet nuget locals global-packages --clear`) before the next `dotnet add` or `dotnet run`.
 
 To run the marked steps of `README.md`, the tutorials, and the how-to guides as the CI step "Guide steps" does, pack the two packages into one folder with a prerelease suffix of your own, such as `-p:VersionSuffix=local.1`, and run:
 
@@ -78,9 +78,9 @@ The how-to guides that run `elm-service` in a container use an image named `elm-
 ```shell
 ./eng/release/Publish-Rid.ps1 -Rid linux-x64 -OutDir publish -LogDir publish-logs
 ./eng/release/Test-Publish.ps1 -Rid linux-x64 -PublishDir publish -LogDir publish-logs -RecordGlibcOnly
-./eng/release/Pack-Rid.ps1 -Rid linux-x64 -Version 0.1.0 -PublishDir publish -OutDir archives
+./eng/release/Pack-Rid.ps1 -Rid linux-x64 -Version 1.0.0 -PublishDir publish -OutDir archives
 docker buildx create --name elm-builder --driver docker-container --use
-./eng/container/Build-Image.ps1 -Version 0.1.0 -Revision (git rev-parse HEAD) -ArchiveDir archives -Platform linux/amd64 -Format docker -OutFile elm-service.tar
+./eng/container/Build-Image.ps1 -Version 1.0.0 -Revision (git rev-parse HEAD) -ArchiveDir archives -Platform linux/amd64 -Format docker -OutFile elm-service.tar
 docker load --input elm-service.tar
 ```
 
@@ -96,4 +96,4 @@ To run the steps of the container, PostgreSQL, and OIDC how-to guides as the rel
 
 ## Versioning
 
-Packages and binaries are versioned with SemVer from `VersionPrefix` in `Directory.Build.props`. Before 1.0, a minor version may break the public API, the license token format, or the wire protocol; `CHANGELOG.md` says so when it does. Nothing is published yet. How a release is cut and published is in `docs/releasing.md`.
+Packages and binaries are versioned with SemVer from `VersionPrefix` in `Directory.Build.props`. Before 1.0, a minor version may break the public API, the license token format, or the wire protocol; `CHANGELOG.md` says so when it does. The first release is the preview `1.0.0-rc.1`, published only as a GitHub prerelease; nuget.org and GHCR get only versions without a suffix. How a release is cut and published is in `docs/releasing.md`.

@@ -33,7 +33,7 @@
   <PropertyGroup Condition="'$(ElmIsSrcProject)' == 'true'">
     <IsAotCompatible>true</IsAotCompatible>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
-    <VersionPrefix>0.1.0</VersionPrefix>
+    <VersionPrefix>1.0.0</VersionPrefix>
     <Authors>YUKIKEDA</Authors>
     <Copyright>Copyright (c) 2026 YUKIKEDA and contributors</Copyright>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
