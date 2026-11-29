@@ -103,7 +103,10 @@ elm-server [--config <settings.json>] [--set-aside-broken-records]
 注意:
 
 - `publicUrls`: クライアントのプルーフには、クライアントがプルーフを送った先の URL が入る。サーバーは、これらの URL のどれかが入ったプルーフだけを受け入れる。DNS の別名など、マシンのホスト名とは違う名前でクライアントがサーバーに接続するときは、その URL をここに入れる。省略したときは、`listen` のホストが `0.0.0.0` か `[::]` なら `https://<host name>:<port>/` と `https://localhost:<port>/`、それ以外なら `listen` の URL になる。
-- `license`: 実行ファイルのフォルダー（`Program Files` や `/usr/local/bin` の下など）には、書き込めないことが多い。`license` には、データフォルダーの `server.elmlic` のように、実行ファイルとは別の場所のファイルを指定する。サーバーライセンスのファイルを書き込むコマンド（[`elm server activate`](elm-cli.md#elm-server-activate)、[`elm server refresh`](elm-cli.md#elm-server-refresh)、[`elm server import`](elm-cli.md#elm-server-import)）は、`--license` でそのパスを指定する必要があり、サーバーの設定は読まない。これらのコマンドには、`license` と同じパスを渡す。
+- `license`: 実行ファイルのフォルダー（`Program Files` や `/usr/local/bin` の下など）には、書き込めないことが多い。`license` には、データフォルダーの `server.elmlic` のように、実行ファイルとは別の場所のファイルを指定する。サーバーライセンスのファイルを書き込むコマンドは、`--license` でそのパスを指定する必要があり、サーバーの設定は読まない。これらのコマンドには、`license` と同じパスを渡す。該当するコマンドは次のとおり。
+  - [`elm server activate`](elm-cli.md#elm-server-activate)
+  - [`elm server refresh`](elm-cli.md#elm-server-refresh)
+  - [`elm server import`](elm-cli.md#elm-server-import)
 - `dataDirectory`: インストール鍵をマシン全体用に保存する同じ製品のアプリは、そのマシンで同じ既定のフォルダーを使う。サーバーには専用のフォルダーを指定する。
 
 ### データフォルダー

@@ -310,6 +310,9 @@ Microsoft Entra ID では、テナントにアプリケーションを 2 つ登�
 
 ## 関連するページ
 
-- `elm-service` の設定の [`oidc`](../reference/service-configuration.md#oidc)、[`dataProtection`](../reference/service-configuration.md#dataprotection)、[`session`](../reference/service-configuration.md#session)。
+- `elm-service` の設定:
+  - [`oidc`](../reference/service-configuration.md#oidc)
+  - [`dataProtection`](../reference/service-configuration.md#dataprotection)
+  - [`session`](../reference/service-configuration.md#session)
 - [`elm admin login`](../reference/elm-cli.md#elm-admin-login) と [`elm admin logout`](../reference/elm-cli.md#elm-admin-logout)。
 - [セキュリティモデル](../explanation/security-model.md): サインインが守るものと、守らないもの。
