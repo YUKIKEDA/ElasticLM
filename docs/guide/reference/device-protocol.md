@@ -41,18 +41,21 @@ The client takes `cnf.jkt` from the server license that `GET /v1/server/license`
 1. Record the certificate, so that its key can be compared once the server license has verified.
 2. Fetch and verify the server license.
 3. Only then, when the OS did not validate the certificate, compare its key with `cnf.jkt`.
+4. Check the pin. When the app set `ExpectedServerLicenseId` (C: `expected_server_license_id`), the server license's ID must equal it. Otherwise its ID and `cnf.jkt` must equal the pin saved at the first connection to that URL, when there is one. The client then keeps this license's ID and `cnf.jkt` as the pin (see [The server license](../explanation/floating-licenses.md#the-server-license-how-the-client-trusts-an-on-premises-server)).
 
-On a mismatch they discard the answer and report `ELM_SERVER_PIN_MISMATCH`.
+On a mismatch in step 3 or 4 they discard the answer and report `ELM_SERVER_PIN_MISMATCH`.
 
 ```mermaid
 flowchart TD
     S(["First connection to elm-server"]) --> R["Record the certificate"]
     R --> F["Fetch GET /v1/server/license and verify the server license"]
     F --> A{"Did the OS validate the certificate?"}
-    A -->|yes| OK["The client accepts the certificate"]
+    A -->|yes| P{"Does the server license match the pin?"}
     A -->|no| C{"Is the certificate's key a P-256 key whose thumbprint is the cnf.jkt?"}
-    C -->|yes| OK
+    C -->|yes| P
     C -->|no| X["Discard the answer and report ELM_SERVER_PIN_MISMATCH"]
+    P -->|yes| OK["The client accepts the server"]
+    P -->|no| X
 ```
 
 On later connections, a certificate that the OS validates is accepted. Any other certificate is accepted only when its key is the key of the server license the client verified; another key gets `ELM_SERVER_PIN_MISMATCH`. The next request then checks the server again as on a first connection.

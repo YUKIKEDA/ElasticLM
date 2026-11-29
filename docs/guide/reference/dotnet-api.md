@@ -333,7 +333,7 @@ The client for activation and leases. It depends on `ElasticLM.Licensing` and ch
 The values of `ActivationState`:
 
 - `None`: no activation is kept.
-- `Active`: an activation is kept, and since this client started or last kept a license file, no refresh has failed or been refused and the service has not reported a clone.
+- `Active`: an activation is kept, and since this client started or last kept a license file, no refresh has failed or been refused and the service has not reported a clone. A deactivation (`DeactivateAsync` that succeeds, or `CreateDeactivationProofAsync`) ends it, and the state goes back to `None`.
 - `RefreshFailing`: refreshes fail. The kept file is used until it ends.
 - `Refused`: the service refused the license: revoked, suspended, or expired.
 - `CloneDetected`: the service found another copy of this installation. The automatic refresh stops.

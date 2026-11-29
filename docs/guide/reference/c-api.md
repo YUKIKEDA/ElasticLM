@@ -148,7 +148,7 @@ Two inputs are not strings: the license file of `elm_verifier_verify` and the se
   - It may be `NULL`.
   - It gets `0`, or, when the server refused with a time to wait (such as `ELM_SERVER_RECOVERING` or `ELM_RATE_LIMITED`), that time in seconds, rounded up. Unlike the other outputs, it gets that time on a failure.
   - The library does not wait by itself.
-- The functions whose Returns column names a type other than `void` never fail. With a `NULL` handle they return `NULL`, `0`, or `-1`, as the tables below say, and they do not change the error message.
+- Only the functions whose Returns column says Error number report a failure. The functions that return another value never fail: with a `NULL` handle they return `NULL`, `0`, or `-1`, as the tables below say, and they do not change the error message.
 - No .NET exception leaves the library. An internal failure is `ELM_INTERNAL_ERROR` (`99`).
 
 ### Structs

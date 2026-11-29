@@ -333,7 +333,7 @@ LicenseVerificationResult result = verifier.Verify(File.ReadAllBytes(args[1]), r
 `ActivationState` の値:
 
 - `None`: 何も保存していない。
-- `Active`: アクティベーションを保存していて、このクライアントが始まってから、または最後にライセンスファイルを保存してから、トークンの更新に失敗も拒否もされておらず、サービスがクローンを報告していない。
+- `Active`: アクティベーションを保存していて、このクライアントが始まってから、または最後にライセンスファイルを保存してから、トークンの更新に失敗も拒否もされておらず、サービスがクローンを報告していない。アクティベーション解除（成功した `DeactivateAsync` か、`CreateDeactivationProofAsync`）で終わり、状態は `None` に戻る。
 - `RefreshFailing`: トークンの更新に失敗している。保存したファイルを期限まで使う。
 - `Refused`: サービスがライセンスを拒否した。失効、一時停止、または期限切れ。
 - `CloneDetected`: サービスがこのインストールの別のコピーを見つけた。自動のトークンの更新は止まる。

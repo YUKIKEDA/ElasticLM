@@ -44,7 +44,7 @@ The "HTTP status" column:
 
 - `ELM_NONCE_REQUIRED`: the client sends the request once more with the new nonce from the answer. The app sees the code only when the second request gets it too.
 - A lease renewal runs in the background. When it fails, what the client does depends on the code:
-  - `ELM_UNKNOWN_LEASE` from `elm-server`: the client reclaims its leases.
+  - `ELM_UNKNOWN_LEASE` from `elm-server`: the client reclaims its leases once, then renews the lease again. When that renewal gets `ELM_UNKNOWN_LEASE` again, the client does not reclaim again in that renewal: it tries again as for any other code.
   - `ELM_UNKNOWN_LEASE` from `elm-service`: the lease is lost.
   - `ELM_CLONE_DETECTED`: the lease is lost.
   - Any other code: the client tries again after 15 seconds, then 30, then every 60 seconds until the lease expires.
@@ -61,6 +61,12 @@ flowchart TD
     C -->|"ELM_UNKNOWN_LEASE from elm-service"| L["The lease is lost"]
     C -->|"ELM_CLONE_DETECTED"| L
     C -->|"Any other code"| T["The client tries again after 15 s, then 30 s, then every 60 s until the lease expires"]
+    R -->|"The server refuses to reclaim this lease"| L
+    R -->|"The reclaim request fails"| T
+    R -->|"The server reclaims the lease"| N["The client renews the lease once more"]
+    N -->|"It succeeds"| H["The lease is held"]
+    N -->|"ELM_CLONE_DETECTED"| L
+    N -->|"Any other code, ELM_UNKNOWN_LEASE included"| T
 ```
 
 Every other failure goes back to the app, including those of an acquire, a borrow, an activation, and a trial.

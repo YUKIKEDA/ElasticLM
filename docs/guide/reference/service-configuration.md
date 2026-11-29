@@ -393,8 +393,8 @@ The service finds an administrator by the issuer and the value of the claim that
 - The API keys of an old administrator stop working after `apiKeys.inactiveAdminDays`, because nobody signs in as that administrator any more.
 - [Change the identity claim](../how-to/sign-in-with-oidc.md#change-the-identity-claim) in the OIDC how-to guide says how to change it on a running service.
 
-- At most identity providers, `sub` and `oid` have values of different forms, so a new value never equals an existing administrator's value: each person gets a new administrator, as above.
-- At one where the two are the same, each person stays on their own administrator.
+- At most identity providers, `sub` and `oid` have values of different forms, so each person gets a new administrator, as above.
+- At one where the two are the same, each person stays on their own administrator. Nobody lands on another person's administrator.
 
 ### The admin UI's sign-in
 

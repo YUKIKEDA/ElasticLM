@@ -123,6 +123,8 @@ What such a header and another `alg` get depends on which of the [token types](#
 
 A token left without a certificate for its key, once such certificates are skipped, gets `ELM_UNTRUSTED_KEY`.
 
+The header is checked in this order: its members and the types of their values, then `alg`, then `typ`, then that `kid` is not empty. The first check that fails gives the code. So a header with another member and another `alg` gets the code of the last column, and a header with another `alg` and a wrong `typ` gets the code of the `alg` column.
+
 Member names are compared exactly, case included. So a token cannot carry its own key, and one kind of token cannot be passed off as another.
 
 The programs write some characters inside JSON strings as `\uXXXX` escapes: `+`, `<`, `>`, `&`, `'`, `"`, `` ` ``, and every character outside ASCII. So the header of a certificate reads `"typ":"elm-cert\u002Bjws"`, as in the examples on this page. A JSON parser reads an escape as the character itself, so a reader must decode the JSON and compare the values, not the raw text.
