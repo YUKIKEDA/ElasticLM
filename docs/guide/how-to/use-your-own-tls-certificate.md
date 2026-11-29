@@ -21,8 +21,8 @@ Type the commands in the folder of the tutorial, with its `tools` folder on your
 If the server is stopped, start it again in a second terminal, as in [Start the server](../tutorials/use-a-floating-license.md#start-the-server). After each start, it refuses new leases for a while, and the app waits:
 
 - Normally for a minute, the lease time of the tutorial's server license.
-- Longer, up to the end of a borrowed lease, if an app borrowed one before the start.
-- Shorter, once the apps reclaim leases for every seat.
+- Longer, when leases that an earlier run or an earlier server license issued can still be valid after that minute.
+- Shorter, once the reclaimed leases and the borrows the server kept fill every seat.
 
 The examples use the values of the tutorial: the product `acme-cad`, the feature `pro`, and the server at `https://127.0.0.1:7070`. Replace them with your own.
 
