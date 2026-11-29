@@ -4,7 +4,24 @@ sidebar_position: 7
 
 # Revoke a license
 
-This guide is for a vendor who runs `elm-service` and ends a license for good: a contract ended, a payment was refunded, or a license key was shared with people who did not buy it. A revoked license gets no new license file and no lease, and it cannot be resumed; to stop a license for a while instead, suspend it with [`POST /v1/admin/licenses/{id}/suspend`](../reference/administration-api.md#post-v1adminlicensesidsuspend). Revocation reaches a device at its next activation or refresh: the license file that a device already keeps stays valid until it expires. The guide starts where `elm-service` is running at `http://127.0.0.1:8080`, your terminal has one of its API keys in the environment variable `ELM_API_KEY`, and the service has a product with a feature. [Run the hosted activation service and activate a .NET app online](../tutorials/activate-an-app-online.md) sets all of this up; [License states](../explanation/activation.md#license-states) explains what each state allows.
+This guide is for a vendor who runs `elm-service` and ends a license for good: a contract ended, a payment was refunded, or a license key was shared with people who did not buy it.
+
+A revoked license:
+
+- gets no new license file and no lease;
+- cannot be resumed.
+
+To stop a license for a while instead, suspend it with [`POST /v1/admin/licenses/{id}/suspend`](../reference/administration-api.md#post-v1adminlicensesidsuspend).
+
+Revocation reaches a device at its next activation or refresh. The license file that a device already keeps stays valid until it expires.
+
+The guide starts where:
+
+- `elm-service` is running at `http://127.0.0.1:8080`;
+- your terminal has one of its API keys in the environment variable `ELM_API_KEY`;
+- the service has a product with a feature.
+
+[Run the hosted activation service and activate a .NET app online](../tutorials/activate-an-app-online.md) sets all of this up. [License states](../explanation/activation.md#license-states) explains what each state allows.
 
 The figure shows when a revocation reaches a device:
 
@@ -25,12 +42,30 @@ sequenceDiagram
 
 ## Before you start
 
-Type the commands in the folder of the tutorial, with its `tools` folder on your `PATH`. The app below also uses the root public key `root.pub.pem`, the folder `packages` with the two ElasticLM packages, and the file `nuget.config` in the tutorial folder.
+Type the commands in the folder of the tutorial, with its `tools` folder on your `PATH`.
+
+The app below also uses these files in the tutorial folder:
+
+- the root public key `root.pub.pem`
+- the folder `packages` with the two ElasticLM packages
+- the file `nuget.config`
+
+If something from the tutorial is missing:
 
 - If the service is stopped, start it again in a second terminal, as in [Start the service](../tutorials/activate-an-app-online.md#start-the-service).
-- If `ELM_API_KEY` is not set, for example because you closed the terminal, make a new API key with `elm-service setup --config service.json`, and read it into `ELM_API_KEY` as in [Set up the service](../tutorials/activate-an-app-online.md#set-up-the-service). `elm-service setup` makes a new key each time it runs, also while the service runs, and the keys it made before stay valid.
+- If `ELM_API_KEY` is not set, for example because you closed the terminal:
+  1. Make a new API key with `elm-service setup --config service.json`.
+  2. Read it into `ELM_API_KEY` as in [Set up the service](../tutorials/activate-an-app-online.md#set-up-the-service).
 
-The examples use the values of the tutorial: the product `acme-cad`, its feature `pro`, and the service at `http://127.0.0.1:8080`. Replace them with your own. In the files below, `<product-id>` is the `id` of your product, which this command lists with the product's `code`:
+  `elm-service setup` makes a new key each time it runs, also while the service runs. The keys it made before stay valid.
+
+The examples use the values of the tutorial. Replace them with your own:
+
+- the product `acme-cad`
+- its feature `pro`
+- the service at `http://127.0.0.1:8080`
+
+In the files below, `<product-id>` is the `id` of your product. This command lists it with the product's `code`:
 
 <!-- steps:run -->
 ```shell
@@ -43,13 +78,19 @@ elm admin request GET /v1/admin/products --url http://127.0.0.1:8080
 {"items":[{"id":"01960000-0000-7000-8000-000000000101","code":"acme-cad","name":"ACME CAD","trialPolicyId":null,"createdAt":"2026-01-15T09:30:00Z"}]}
 ```
 
-In the outputs below, the IDs, the license key, and the times are fake. On your machine they are different every time. Here the device and the connected computer are the same machine.
+In the outputs below, the IDs, the license key, and the times are fake. On your machine they are different every time.
 
 ## Prepare a license to revoke
 
-To see what revocation does, this section creates a license and activates a device with it, by the offline exchange of [Activate a device without a network](activate-a-device-without-a-network.md), whose app this guide uses. To revoke a license you already have, find its `id` with [`GET /v1/admin/licenses`](../reference/administration-api.md#get-v1adminlicenses), and skip to [Revoke the license](#revoke-the-license).
+To see what revocation does, this section creates a license and activates a device with it. It uses the offline exchange of [Activate a device without a network](activate-a-device-without-a-network.md), and that guide's app.
 
-Create a policy and a license with the feature `pro` under it. The policy has only a name, so it takes the defaults:
+In that exchange, the device makes a request file, and `elm offline process` hands it in to `elm-service` from a connected computer: a computer that reaches the service. Here the device and the connected computer are the same machine.
+
+To revoke a license you already have, find its `id` with [`GET /v1/admin/licenses`](../reference/administration-api.md#get-v1adminlicenses), and skip to [Revoke the license](#revoke-the-license).
+
+In steps 1 and 2, write the file, then run the command below it.
+
+1. Create a policy. It has only a name, so it takes the defaults:
 
 <!-- steps:file path=revoke-policy.json -->
 ```json
@@ -61,7 +102,7 @@ Create a policy and a license with the feature `pro` under it. The policy has on
 elm admin request POST /v1/admin/policies --body revoke-policy.json --url http://127.0.0.1:8080
 ```
 
-The `id` at the start of the answer is the policy's ID, `<revoke-policy-id>` in the next file:
+2. Create a license with the feature `pro` under the policy. In the next file, `<revoke-policy-id>` is the policy's ID: the `id` at the start of the answer above.
 
 <!-- steps:file path=revoke-license.json -->
 ```json
@@ -75,7 +116,9 @@ elm admin request POST /v1/admin/licenses --body revoke-license.json --url http:
 
 The `key` at the end of the answer is the license key, `<revoke-license-key>` below.
 
-If you made `offline-app` in [Activate a device without a network](activate-a-device-without-a-network.md#create-the-app) or in another guide, such as [Rotate the signing key](rotate-the-signing-key.md), use it, and skip to the activation of `customer-data` below: `dotnet new` refuses to create it again. Otherwise create the app, and add the `ElasticLM.Client` package to it from `packages`:
+3. Create the app `offline-app`, and add the `ElasticLM.Client` package to it from `packages`.
+   - If you made `offline-app` in [Activate a device without a network](activate-a-device-without-a-network.md#create-the-app) or in another guide, such as [Rotate the signing key](rotate-the-signing-key.md), use it, and skip to step 5, the activation of `customer-data`: `dotnet new` refuses to create it again.
+   - Otherwise, create it:
 
 <!-- steps:run -->
 ```shell
@@ -83,9 +126,12 @@ dotnet new console -o offline-app
 dotnet add offline-app package ElasticLM.Client --prerelease --source packages
 ```
 
-`dotnet add` also keeps a copy of the packages in NuGet's global packages folder; `dotnet nuget locals global-packages --list` shows where it is, also when the environment variable `NUGET_PACKAGES` moves it. That folder holds the packages of every project on this machine: once you have tried ElasticLM, delete only its folders `elasticlm.licensing` and `elasticlm.client` there.
+**Note:** `dotnet add` also keeps a copy of the packages in NuGet's global packages folder:
 
-Replace the content of `offline-app/Program.cs` with this code, the same as in [Activate a device without a network](activate-a-device-without-a-network.md#create-the-app):
+- `dotnet nuget locals global-packages --list` shows where it is, also when the environment variable `NUGET_PACKAGES` moves it.
+- That folder holds the packages of every project on this machine. Once you have tried ElasticLM, delete only its folders `elasticlm.licensing` and `elasticlm.client` there.
+
+4. Replace the content of `offline-app/Program.cs` with this code, the same as in [Activate a device without a network](activate-a-device-without-a-network.md#create-the-app):
 
 <!-- sample: samples/ActivateOffline/Program.cs -->
 <!-- steps:file path=offline-app/Program.cs -->
@@ -250,7 +296,12 @@ static int Refused(LicenseError error)
 }
 ```
 
-Activate the data folder `customer-data` with the license key: make a request (`request` calls `CreateActivationRequestAsync`), hand it in with `elm offline process`, and import the answer (`import` calls `ImportResponseAsync`, then `Check`). Note the license's ID, which the app prints:
+5. Activate the data folder `customer-data` with the license key. The three commands below:
+   1. make a request (`request` calls `CreateActivationRequestAsync`);
+   2. hand it in with `elm offline process`;
+   3. import the answer (`import` calls `ImportResponseAsync`, then `Check`).
+
+   Note the license's ID, which the app prints:
 
 <!-- steps:run capture=revoke-license-id pattern="license: ([0-9a-f]{8}-[0-9a-f-]{27})" -->
 ```shell
@@ -259,7 +310,11 @@ elm offline process --url http://127.0.0.1:8080 --in customer.elmreq --out custo
 dotnet run --project offline-app -- root.pub.pem customer-data import customer.elmresp
 ```
 
-The app prints the request file, `elm offline process` the activation, the license, and the sequence number of the answer, and the app then the feature, the license's ID, the sequence number, and the expiry:
+The output comes in this order:
+
+- the app: the request file;
+- `elm offline process`: the activation, the license, and the sequence number of the answer;
+- the app then: the feature, the license's ID, the sequence number, and the expiry.
 
 ```text
 file: customer.elmreq
@@ -270,7 +325,20 @@ sequence: 1
 expires: 2026-02-14 09:30:00Z
 ```
 
-`<revoke-license-id>` below is that ID, the `id` of the license. Delete `customer.elmreq` now that its answer is imported: a request file holds the license key.
+`<revoke-license-id>` below is that ID, the `id` of the license.
+
+6. Delete `customer.elmreq` now that its answer is imported: a request file holds the license key.
+   - In PowerShell, type:
+
+     ```powershell
+     Remove-Item customer.elmreq
+     ```
+
+   - In Bash or zsh, type:
+
+     ```shell
+     rm customer.elmreq
+     ```
 
 ## Revoke the license
 
@@ -287,11 +355,20 @@ elm admin request POST /v1/admin/licenses/<revoke-license-id>/revoke --url http:
 {"id":"01960000-0000-7000-8000-000000000304","productId":"01960000-0000-7000-8000-000000000101","policyId":"01960000-0000-7000-8000-000000000203","name":"Former customer","features":[{"code":"pro","ver":null,"seats":null,"expiresAt":null}],"maxActivations":null,"state":"revoked","createdAt":"2026-01-15T09:30:00Z","expiresAt":null,"suspendedAt":null,"revokedAt":"2026-01-15T09:31:00Z","meta":{},"deactivations":0}
 ```
 
-Revocation cannot be undone: a resume or an extension of the license is refused with `409` and `ELM_CONFLICT`, and revoking it again changes nothing. The admin UI's page of a license revokes it too.
+Revocation cannot be undone:
+
+- A resume or an extension of the license is refused with `409` and `ELM_CONFLICT`.
+- Revoking it again changes nothing.
+
+The admin UI's page of a license revokes it too.
 
 ## Check that devices are refused
 
-The service refuses every new activation with the license, before it counts the devices. Make an activation request in a new data folder, `new-device-data`, as another device would, and hand it in:
+### A new device
+
+The service refuses every new activation with the license, before it counts the devices.
+
+Make an activation request in a new data folder, `new-device-data`, as another device would, and hand it in:
 
 <!-- steps:run capture=activation-refused stream=stderr pattern="(ELM_LICENSE_REVOKED):" exit=1 -->
 ```shell
@@ -299,14 +376,18 @@ dotnet run --project offline-app -- root.pub.pem new-device-data request <revoke
 elm offline process --url http://127.0.0.1:8080 --in new-device.elmreq --out new-device.elmresp
 ```
 
-The app makes the request file without asking the service, and `elm offline process` prints the service's refusal and ends with exit code 1:
+The app makes the request file without asking the service. `elm offline process` prints the service's refusal and ends with exit code 1:
 
 ```text
 file: new-device.elmreq
 error: ELM_LICENSE_REVOKED: The license is revoked.
 ```
 
-The service refuses the refresh of the activated device the same way. Make the refresh request of `customer-data` (`refresh` calls `CreateRefreshRequestAsync`), and hand it in:
+### The activated device
+
+The service refuses the refresh of the activated device the same way.
+
+Make the refresh request of `customer-data` (`refresh` calls `CreateRefreshRequestAsync`), and hand it in:
 
 <!-- steps:run capture=refresh-refused stream=stderr pattern="(ELM_LICENSE_REVOKED):" exit=1 -->
 ```shell
@@ -319,14 +400,43 @@ file: customer-refresh.elmreq
 error: ELM_LICENSE_REVOKED: The license is revoked.
 ```
 
-Delete `new-device.elmreq` and `customer-refresh.elmreq`: no answer will come for them, and they hold the license key.
+Delete `new-device.elmreq` and `customer-refresh.elmreq`:
 
-An app that activates or refreshes online gets the same code from `ActivateAsync` or `RefreshAsync`, and a client that refreshes on its own goes to the state `Refused`.
+- no answer will come for them;
+- they hold the license key.
+
+In PowerShell, type:
+
+```powershell
+Remove-Item new-device.elmreq, customer-refresh.elmreq
+```
+
+In Bash or zsh, type:
+
+```shell
+rm new-device.elmreq customer-refresh.elmreq
+```
+
+### Apps that work online
+
+- An app that activates or refreshes online gets the same code from `ActivateAsync` or `RefreshAsync`.
+- A client that refreshes on its own goes to the state `Refused`.
 
 ## What revocation does not reach
 
-- **The license file on the device.** The device keeps the license file it has, and `Check` accepts it until it expires, and for its grace period after: with the defaults, up to 30 days and 7 more. The device is not told, since there is no revocation list that it fetches. To make revocation reach devices sooner, give licenses a policy with a shorter `tokenLifetime` and `gracePeriod` before you sell them, as in [Set up a policy](set-up-a-policy.md). [Security model](../explanation/security-model.md#on-the-licensees-machine) explains this limit.
-- **License files issued by hand.** A license file that `elm license issue` signed, or an unbound license file that the service issued with [`POST /v1/admin/licenses/{id}/file`](../reference/administration-api.md#post-v1adminlicensesidfile), stays valid until its own expiry. A file without an expiry can be stopped only by revoking the key that signed it, which stops every other file of that key too; see [Revoke a signing key](revoke-a-signing-key.md).
+- **The license file on the device.**
+  - The device keeps the license file it has.
+  - `Check` accepts it until it expires, and for its grace period after: with the defaults, up to 30 days and 7 more.
+  - The device is not told, since there is no revocation list that it fetches.
+  - To make revocation reach devices sooner, give licenses a policy with a shorter `tokenLifetime` and `gracePeriod` before you sell them, as in [Set up a policy](set-up-a-policy.md).
+  - [Security model](../explanation/security-model.md#on-the-licensees-machine) explains this limit.
+- **License files issued by hand.**
+  - These files stay valid until their own expiry:
+    - a license file that `elm license issue` signed;
+    - an unbound license file that the service issued with [`POST /v1/admin/licenses/{id}/file`](../reference/administration-api.md#post-v1adminlicensesidfile).
+  - A file without an expiry can be stopped only by revoking the key that signed it. That stops every other file of that key too; see [Revoke a signing key](revoke-a-signing-key.md).
+
+## Codes on this page
 
 | Code | What happened | What to do |
 | --- | --- | --- |

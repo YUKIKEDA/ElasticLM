@@ -4,18 +4,38 @@ sidebar_position: 14
 
 # Run without a network
 
-This guide is for a developer whose app activates online with `elm-service` and must keep working when the network or the service is down. The app keeps the license file of its activation in its data folder, checks it at each start with no network, and refreshes it online now and then. The guide starts where `elm-service` is running at `http://127.0.0.1:8080`, your terminal has one of its API keys in the environment variable `ELM_API_KEY`, and the service has a product with a feature. [Run the hosted activation service and activate a .NET app online](../tutorials/activate-an-app-online.md) sets all of this up; [Activation](../explanation/activation.md) explains the refresh.
+This guide is for a developer whose app activates online with `elm-service` and must keep working when the network or the service is down.
+
+The app keeps the license file of its activation in its data folder. It checks the file at each start with no network, and refreshes it online now and then. [Activation](../explanation/activation.md) explains the refresh.
+
+The guide starts where:
+
+- `elm-service` is running at `http://127.0.0.1:8080`.
+- Your terminal has one of its API keys in the environment variable `ELM_API_KEY`.
+- The service has a product with a feature.
+
+[Run the hosted activation service and activate a .NET app online](../tutorials/activate-an-app-online.md) sets all of this up.
 
 <!-- steps:after page=docs/guide/tutorials/activate-an-app-online.md -->
 
 ## Before you start
 
-Type the commands in the folder of the tutorial, with its `tools` folder on your `PATH`. The steps below use the root public key `root.pub.pem`, the folder `packages` with the two ElasticLM packages, and the file `nuget.config` in the tutorial folder.
+Type the commands in the folder of the tutorial, with its `tools` folder on your `PATH`. The steps below use these files of the tutorial folder:
+
+- The root public key `root.pub.pem`.
+- The folder `packages` with the two ElasticLM packages.
+- The file `nuget.config`.
+
+Check two things first:
 
 - If the service is stopped, start it again in a second terminal, as in [Start the service](../tutorials/activate-an-app-online.md#start-the-service).
-- If `ELM_API_KEY` is not set, for example because you closed the terminal, make a new API key with `elm-service setup --config service.json`, and read it into `ELM_API_KEY` as in [Set up the service](../tutorials/activate-an-app-online.md#set-up-the-service).
+- If `ELM_API_KEY` is not set, for example because you closed the terminal:
+  1. Make a new API key with `elm-service setup --config service.json`.
+  2. Read it into `ELM_API_KEY` as in [Set up the service](../tutorials/activate-an-app-online.md#set-up-the-service).
 
-The examples use the values of the tutorial: the product `acme-cad`, its feature `pro`, and the service at `http://127.0.0.1:8080`. Replace them with your own. In the file below, `<product-id>` is the `id` of your product, which this command lists with the product's `code`:
+The examples use the values of the tutorial: the product `acme-cad`, its feature `pro`, and the service at `http://127.0.0.1:8080`. Replace them with your own.
+
+In the file below, `<product-id>` is the `id` of your product. This command lists it with the product's `code`:
 
 <!-- steps:run -->
 ```shell
@@ -32,7 +52,14 @@ In the outputs below, the IDs, the license key, and the times are fake. On your 
 
 ## Create a license to try with
 
-Create a policy and a license with the feature `pro` under it, so that this guide does not use up an activation of the tutorial's license. The policy has only a name, so it takes the defaults: the license itself does not expire, while each license file that the service issues for an activation expires after 30 days, has a grace period of 7 days, and is refreshed from 20 days before its expiry:
+Create a policy and a license with the feature `pro` under it, so that this guide does not use up an activation of the tutorial's license.
+
+The policy has only a name, so it takes the defaults:
+
+- The license itself does not expire.
+- Each license file that the service issues for an activation expires after 30 days.
+- It has a grace period of 7 days.
+- It is refreshed from 20 days before its expiry.
 
 <!-- steps:file path=resilient-policy.json -->
 ```json
@@ -60,7 +87,8 @@ The `key` at the end of the answer is the license key, `<resilient-license-key>`
 
 ## Create the app
 
-If you made `resilient` in [Handle errors](handle-errors.md#create-the-app), use it, and skip to [Activate online](#activate-online): `dotnet new` refuses to create it again. Otherwise create the app in the folder `resilient`, and add the `ElasticLM.Client` package to it from `packages`:
+- If you made `resilient` in [Handle errors](handle-errors.md#create-the-app), use it, and skip to [Activate online](#activate-online). `dotnet new` refuses to create it again.
+- Otherwise create the app in the folder `resilient`, and add the `ElasticLM.Client` package to it from `packages`:
 
 <!-- steps:run -->
 ```shell
@@ -68,7 +96,10 @@ dotnet new console -o resilient
 dotnet add resilient package ElasticLM.Client --prerelease --source packages
 ```
 
-`dotnet add` also keeps a copy of the packages in NuGet's global packages folder; `dotnet nuget locals global-packages --list` shows where it is, also when the environment variable `NUGET_PACKAGES` moves it. That folder holds the packages of every project on this machine: once you have tried ElasticLM, delete only its folders `elasticlm.licensing` and `elasticlm.client` there.
+`dotnet add` also keeps a copy of the packages in NuGet's global packages folder:
+
+- `dotnet nuget locals global-packages --list` shows where it is, also when the environment variable `NUGET_PACKAGES` moves it.
+- That folder holds the packages of every project on this machine. Once you have tried ElasticLM, delete only its folders `elasticlm.licensing` and `elasticlm.client` there.
 
 Replace the content of `resilient/Program.cs` with this code, the same as in [Handle errors](handle-errors.md#create-the-app):
 
@@ -268,7 +299,24 @@ static void PrintExpiry(VerifiedLicense license)
 }
 ```
 
-The app has three commands. `activate` calls `ActivateAsync`, `check` calls `Check`, and `refresh` calls `RefreshAsync`. After a success, each prints its result and the expiry of the kept license file. After a failure, it prints what the app does on one line that is the same on every system, such as `keeps working: ELM_NETWORK_ERROR`, then the reason, which may hold the system's own words, and for `refresh` the client's state. `check` gives the client no service URL, to show that it reaches no service; a real app gives the URL also when it only checks, so that the client refreshes in the background.
+The app has three commands:
+
+| Command | Calls |
+| --- | --- |
+| `activate` | `ActivateAsync` |
+| `check` | `Check` |
+| `refresh` | `RefreshAsync` |
+
+After a success, each prints its result and the expiry of the kept license file.
+
+After a failure, it prints, in this order:
+
+1. What the app does, on one line that is the same on every system, such as `keeps working: ELM_NETWORK_ERROR`.
+2. The wait, as `retry after:` and the seconds, when the answer gives one (`RetryAfter`).
+3. The reason, which may hold the system's own words.
+4. For `refresh`, the client's state.
+
+`check` gives the client no service URL, to show that it reaches no service. A real app gives the URL also when it only checks, so that the client refreshes in the background.
 
 ## Activate online
 
@@ -292,7 +340,10 @@ grace period ends: 2026-02-21 09:30:00Z
 activated: pro
 ```
 
-The client keeps the license file of the activation in `resilient-data`, signed by the service. It expires 30 days after the activation; the app may use it for 7 more days, the grace period.
+The client keeps the license file of the activation in `resilient-data`, signed by the service.
+
+- It expires 30 days after the activation.
+- The app may use it for 7 more days, the grace period.
 
 ## Check with no network
 
@@ -308,11 +359,24 @@ dotnet run --project resilient -- root.pub.pem resilient-data check
 valid: pro
 ```
 
-It prints the same expiry as above. `Check` verifies the file against the root public key, the product, the feature, and this installation's key and machine fingerprints, all on this machine. It works the same on a machine that is offline, and while the service is down.
+It prints the same expiry as above.
+
+`Check` verifies the file against these, all on this machine:
+
+- The root public key.
+- The product.
+- The feature.
+- This installation's key and machine fingerprints.
+
+It works the same on a machine that is offline, and while the service is down.
 
 ## See a refresh fail
 
-To see what happens when the service cannot be reached, refresh against an address that does not answer, `http://127.0.0.1:8081`. A real app embeds its service URL; the guide changes it here only to stand in for a network that is down. Give `refresh` only the service that activated the data folder, or an address that does not answer: another service does not know the activation, and the client would remove the kept file.
+To see what happens when the service cannot be reached, refresh against an address that does not answer, `http://127.0.0.1:8081`.
+
+A real app embeds its service URL. The guide changes it here only to stand in for a network that is down.
+
+Give `refresh` only the service that activated the data folder, or an address that does not answer. Another service does not know the activation, and the client would remove the kept file.
 
 <!-- steps:run exit=1 -->
 ```shell
@@ -364,13 +428,63 @@ stateDiagram-v2
     E --> V: a refresh works
 ```
 
-- **The kept license file keeps working** until its expiry and then for its grace period: 30 and 7 days with the defaults of the policy. `Check` returns `Valid` with `InGracePeriod` `true` during the grace period; after it, `Check` fails with `ELM_EXPIRED`, and the app needs a refresh, which needs the network. [Expiry and grace period](../explanation/license-files-and-verification.md#expiry-and-grace-period) explains the times.
-- **The client refreshes on its own** while the app runs, from the start of the refresh window (20 days before the expiry by default). When a refresh fails, it tries again an hour later, or after the service's `Retry-After` when that is longer (at most a day), and the app keeps working. This needs a client with the service URL. `RefreshAsync` refreshes at once.
-- **`State` and `StateChanged` say how the refresh goes**: `RefreshFailing` after a failure, `Active` again after a refresh that works, `Refused` when the license was revoked, suspended, or expired, and `CloneDetected` when the service saw a copy. The state is that of the running client: a new process starts at `Active` whenever it has a kept activation, so this guide's `check` does not show it.
-- **The clock is checked too.** The client keeps the time it last saw, and a clock set back before it makes `Check` fail with `ELM_CLOCK_TAMPERED`; a refresh that works resets it. Someone who deletes the clock guard's state in the data folder can still set the clock back as far as the issue time (`iat`) of the token in the license file. [Clock rollback detection and its limits](../explanation/license-files-and-verification.md#clock-rollback-detection-and-its-limits) explains this.
-- **A device that is never online** activates and refreshes with files instead; see [Activate a device without a network](activate-a-device-without-a-network.md).
+### The kept license file keeps working
 
-A floating license from `elm-server` behaves differently: a lease must be renewed while the app holds it. When the server cannot be reached, the client retries the renewal (after 15 seconds, 30 seconds, then every 60 seconds), the lease's state becomes `Retrying`, and it becomes `Lost` when the lease expires. To work away from the network, the app borrows a seat with `BorrowLeaseAsync` before it leaves, and reads its borrows with `GetBorrowedLeases` at the next start, with no network. [Floating licenses](../explanation/floating-licenses.md) explains leases and borrows.
+The kept license file works until its expiry and then for its grace period: 30 and 7 days with the defaults of the policy.
+
+- During the grace period, `Check` returns `Valid` with `InGracePeriod` `true`.
+- After it, `Check` fails with `ELM_EXPIRED`. The app then needs a refresh, which needs the network.
+
+[Expiry and grace period](../explanation/license-files-and-verification.md#expiry-and-grace-period) explains the times.
+
+### The client refreshes on its own
+
+The client refreshes on its own while the app runs, from the start of the refresh window (20 days before the expiry by default). This needs a client with the service URL.
+
+When a refresh fails, the app keeps working. The client tries again an hour later, or after the service's `Retry-After` when that is longer (at most a day).
+
+`RefreshAsync` refreshes at once.
+
+### `State` and `StateChanged` say how the refresh goes
+
+| State | When |
+| --- | --- |
+| `RefreshFailing` | After a failure. |
+| `Active` | Again after a refresh that works. |
+| `Refused` | When the license was revoked, suspended, or expired. |
+| `CloneDetected` | When the service saw a copy. |
+
+The state is that of the running client. A new process starts at `Active` whenever it has a kept activation, so this guide's `check` does not show it.
+
+### The clock is checked too
+
+The client keeps the time it last saw.
+
+- A clock set back before it makes `Check` fail with `ELM_CLOCK_TAMPERED`.
+- A refresh that works resets it.
+
+Someone who deletes the clock guard's state in the data folder can still set the clock back as far as the issue time (`iat`) of the token in the license file. [Clock rollback detection and its limits](../explanation/license-files-and-verification.md#clock-rollback-detection-and-its-limits) explains this.
+
+### A device that is never online
+
+A device that is never online activates and refreshes with files instead; see [Activate a device without a network](activate-a-device-without-a-network.md).
+
+### A floating license
+
+A floating license from `elm-server` behaves differently: a lease must be renewed while the app holds it.
+
+When the server cannot be reached:
+
+- The client retries the renewal after 15 seconds, 30 seconds, then every 60 seconds.
+- The lease's state becomes `Retrying`.
+- It becomes `Lost` when the lease expires.
+
+To work away from the network:
+
+1. Before it leaves, the app borrows a seat with `BorrowLeaseAsync`.
+2. At the next start, with no network, it reads its borrows with `GetBorrowedLeases`.
+
+[Floating licenses](../explanation/floating-licenses.md) explains leases and borrows.
 
 ## See also
 

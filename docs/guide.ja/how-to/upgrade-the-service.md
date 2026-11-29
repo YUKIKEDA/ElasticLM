@@ -4,7 +4,14 @@ sidebar_position: 18
 
 # サービスをアップグレードする
 
-このガイドは、`elm-service` を 1 つのノードと SQLite で動かしていて、それを新しいバージョンに移すベンダーの運用担当者に向けている。新しいバージョンにはデータベースのマイグレーションが加わっていることがあり、サービスは起動時にそれを適用する。マイグレーションを元に戻す手段はない。新しいバージョンがデータベースにマイグレーションを適用すると、古いバージョンはそのデータベースを拒否する。そのため、このガイドでは、まずバックアップを取り、それからサービスを止め、実行ファイルを置き換えて、もう一度起動する。このガイドは、[SaaS 型のアクティベーションサービスを動かして .NET のアプリをオンラインでアクティベーションする](../tutorials/activate-an-app-online.md)の設定で、`elm-service` が `http://127.0.0.1:8080` で動いている状態から始める。
+このガイドは、`elm-service` を 1 つのノードと SQLite で動かしていて、それを新しいバージョンに移すベンダーの運用担当者に向けている。
+
+- 新しいバージョンにはデータベースのマイグレーションが加わっていることがあり、サービスは起動時にそれを適用する。
+- マイグレーションを元に戻す手段はない。新しいバージョンがデータベースにマイグレーションを適用すると、古いバージョンはそのデータベースを拒否する。
+
+そのため、このガイドでは、まずバックアップを取り、それからサービスを止め、実行ファイルを置き換えて、もう一度起動する。
+
+このガイドは、[SaaS 型のアクティベーションサービスを動かして .NET のアプリをオンラインでアクティベーションする](../tutorials/activate-an-app-online.md)の設定で、`elm-service` が `http://127.0.0.1:8080` で動いている状態から始める。
 
 手順の順序と、元に戻し方を図に示す。
 
@@ -25,12 +32,29 @@ flowchart TD
 
 コマンドは、チュートリアルのフォルダーで、その `tools` フォルダーを `PATH` に足した状態で打つ。
 
-- サービスが止まっていたら、[サービスを起動する](../tutorials/activate-an-app-online.md#サービスを起動する)のとおりに、2 つ目のターミナルでもう一度起動する。
-- ターミナルを閉じたなどの理由で `ELM_API_KEY` が設定されていなければ、`elm-service setup --config service.json` で新しい API キーを作り、[サービスを準備する](../tutorials/activate-an-app-online.md#サービスを準備する)のとおりに `ELM_API_KEY` に読み込む。`elm-service setup` は、サービスが動いているときも含め、実行するたびに新しいキーを作る。前に作ったキーも有効なままだ。
+サービスや API キーがないときは、次のようにする。
 
-`elm-service` には `--version` オプションがない。バージョンは、`elm-service-<version>-<RID>.zip` のような、取り出したアーカイブの名前にある。今動かしているバージョンを書き留め、新しいバージョンをしばらく動かすまで、そのアーカイブを取っておく。
+- **サービスが止まっている:** [サービスを起動する](../tutorials/activate-an-app-online.md#サービスを起動する)のとおりに、2 つ目のターミナルでもう一度起動する。
+- **`ELM_API_KEY` が設定されていない**（ターミナルを閉じたときなど）:
+  1. `elm-service setup --config service.json` で新しい API キーを作る。
+  2. [サービスを準備する](../tutorials/activate-an-app-online.md#サービスを準備する)のとおりに、`ELM_API_KEY` に読み込む。
 
-新しいバージョンのアーカイブ `elm-service-<version>-<RID>` を [Releases のページ](https://github.com/YUKIKEDA/ElasticLM/releases)からダウンロードし、チュートリアルと同じように、`SECURITY.md` の [Checking a download](https://github.com/YUKIKEDA/ElasticLM/blob/main/SECURITY.md#checking-a-download) のとおりに確かめる。設定の変更がないか、リリースノートを読む。このガイドで置き換えるのは `elm-service` だけだ。同じリリースの `elm` ツールは別のアーカイブ `elm-<version>-<RID>` に入っていて、同じ方法で置き換える。
+  `elm-service setup` は、サービスが動いているときも含め、実行するたびに新しいキーを作る。前に作ったキーも有効なままだ。
+
+### 今動かしているバージョンを書き留める
+
+`elm-service` には `--version` オプションがない。バージョンは、`elm-service-<version>-<RID>.zip` のような、展開したアーカイブの名前にある。
+
+1. 今動かしているバージョンを書き留める。
+2. 新しいバージョンをしばらく動かすまで、そのアーカイブを取っておく。
+
+### 新しいバージョンを手に入れる
+
+1. 新しいバージョンのアーカイブ `elm-service-<version>-<RID>` を [Releases のページ](https://github.com/YUKIKEDA/ElasticLM/releases)からダウンロードする。
+2. チュートリアルと同じように、`SECURITY.md` の [Checking a download](https://github.com/YUKIKEDA/ElasticLM/blob/main/SECURITY.md#checking-a-download) のとおりに確かめる。
+3. 設定の変更がないか、リリースノートを読む。
+
+このガイドで置き換えるのは `elm-service` だけだ。同じリリースの `elm` ツールは別のアーカイブ `elm-<version>-<RID>` に入っていて、同じ方法で置き換える。
 
 ## データベースをバックアップする
 
@@ -47,12 +71,26 @@ elm-service backup --config service.json --out before-upgrade.db
 backup: before-upgrade.db, schema version 10
 ```
 
-新しいバージョンのままでよいと確かめられるまで、このファイルを取っておく。古いバージョンに戻す手段はこれしかない。どこに置くか、ほかに何を取っておくかは、[サービスをバックアップして復元する](back-up-and-restore-the-service.md)で説明している。
+新しいバージョンのままでよいと確かめられるまで、このファイルを取っておく。古いバージョンに戻す手段はこれしかない。
+
+どこに置くか、ほかに何を取っておくかは、[サービスをバックアップして復元する](back-up-and-restore-the-service.md)で説明している。
 
 ## 実行ファイルを置き換えてサービスを起動する
 
 1. 2 つ目のターミナルで Ctrl+C を押して、サービスを止める。
-2. チュートリアルと同じように、新しいアーカイブを、古いファイルを上書きして `tools` フォルダーに展開する。Windows では `Expand-Archive elm-service-<version>-<RID>.zip -DestinationPath tools -Force`、Linux と macOS では `tar -xzf elm-service-<version>-<RID>.tar.gz -C tools` だ。
+2. チュートリアルと同じように、新しいアーカイブを、古いファイルを上書きして `tools` フォルダーに展開する。
+   - Windows:
+
+     ```powershell
+     Expand-Archive elm-service-<version>-<RID>.zip -DestinationPath tools -Force
+     ```
+
+   - Linux と macOS:
+
+     ```shell
+     tar -xzf elm-service-<version>-<RID>.tar.gz -C tools
+     ```
+
 3. `ELM_SIGNING_PASSPHRASE` がまだ設定されている 2 つ目のターミナルで、サービスをもう一度起動する。
 
 <!-- steps:background ready=http://127.0.0.1:8080/health -->
@@ -60,16 +98,23 @@ backup: before-upgrade.db, schema version 10
 elm-service --config service.json
 ```
 
-新しいバージョンにマイグレーションがあれば、サービスは起動時にそれを適用し、どれを適用したかをログに出す。この行は、Web ホストのエントリー（アドレス、`Application started`、`Content root path`）のあとに出る。
+ログには次のように出る。
 
-```text
-info: elm-service[3]
-      Schema versions applied: 11
-```
+- **新しいバージョンにマイグレーションがある:** サービスは起動時にそれを適用し、どれを適用したかをログに出す。この行は、Web ホストのエントリー（アドレス、`Application started`、`Content root path`）のあとに出る。
 
-新しいマイグレーションがなければ、ログにこの行は出ない。どちらの場合も、ログは `service.started` の行で終わる。リリースノートに別の指示がない限り、設定ファイルはそのままでよい。
+  ```text
+  info: elm-service[3]
+        Schema versions applied: 11
+  ```
 
-チュートリアルの製品を読むなどして、サービスがこれまでのデータを返すことを確かめる。
+- **新しいマイグレーションがない:** ログにこの行は出ない。
+- **どちらの場合も:** ログは `service.started` の行で終わる。
+
+リリースノートに別の指示がない限り、設定ファイルはそのままでよい。
+
+### サービスを確かめる
+
+チュートリアルの製品を読むなどして、サービスがこれまでのデータを返すことを確かめる。`<product-id>` は製品の `id` で、`elm admin request GET /v1/admin/products --url http://127.0.0.1:8080` で製品の `code` と一緒に一覧できる。
 
 <!-- steps:run capture=product-code pattern="(acme-cad)" -->
 ```shell
@@ -77,6 +122,8 @@ elm admin request GET /v1/admin/products/<product-id> --url http://127.0.0.1:808
 ```
 
 `elm` は製品 `acme-cad` を表示する。
+
+### 複数のノードで動かすとき
 
 SQLite で動かせるのは 1 つのノードだけだ。PostgreSQL で複数のノードを動かすときは、サービスをまた使い始める前に、すべてのノードを新しいバージョンに移す。新しいバージョンがマイグレーションしたデータベースでは、古いバージョンのノードは起動しない。
 
@@ -88,7 +135,24 @@ SQLite で動かせるのは 1 つのノードだけだ。PostgreSQL で複数�
 The database has schema version 11, which this elm-service does not know; it is older than the database.
 ```
 
-マイグレーションのないアップグレードなら、データベースは古いバージョンが知っている形のままなので、古いバージョンはこれまでどおりそのデータベースで起動する。マイグレーションのあとで戻すには、サービスを止め、[バックアップを復元する](back-up-and-restore-the-service.md#バックアップを復元する)のとおりに `before-upgrade.db` を復元し、古いバージョンの実行ファイルを `tools` に戻して起動する。そうすると、バックアップの後のことはすべてなくなる。何がなくなるかは[復元で取り消されるもの](back-up-and-restore-the-service.md#復元で取り消されるもの)に挙げている。
+マイグレーションのないアップグレードなら、データベースは古いバージョンが知っている形のままだ。古いバージョンは、これまでどおりそのデータベースで起動する。
+
+古いバージョンの実行ファイルを戻すには、取っておいた古いバージョンのアーカイブを、[実行ファイルを置き換えてサービスを起動する](#実行ファイルを置き換えてサービスを起動する)の手順 2 と同じように、新しいバージョンのファイルを上書きして `tools` に展開する。
+
+マイグレーションのないアップグレードから戻すには、次のようにする。
+
+1. サービスを止める。
+2. 古いバージョンの実行ファイルを `tools` に戻す。
+3. 起動する。
+
+マイグレーションのあとで戻すには、次のようにする。
+
+1. サービスを止める。
+2. [バックアップを復元する](back-up-and-restore-the-service.md#バックアップを復元する)のとおりに、`before-upgrade.db` を復元する。
+3. 古いバージョンの実行ファイルを `tools` に戻す。
+4. 起動する。
+
+そうすると、バックアップを取ったあとのことはすべてなくなる。何がなくなるかは[復元で取り消されるもの](back-up-and-restore-the-service.md#復元で取り消されるもの)に挙げている。
 
 ## 関連するページ
 

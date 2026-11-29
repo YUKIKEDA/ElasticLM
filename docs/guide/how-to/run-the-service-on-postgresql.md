@@ -4,19 +4,35 @@ sidebar_position: 20
 
 # Run the service on PostgreSQL
 
-This guide is for the vendor's operator who runs `elm-service` on PostgreSQL: the database that several nodes of the service can share, where SQLite serves one node only. It prepares a database and a role for the service, moves the settings of [Run the hosted activation service and activate a .NET app online](../tutorials/activate-an-app-online.md) to PostgreSQL, backs the database up with `pg_dump` and restores it with `pg_restore`, and says what several nodes share and in which order they move to a new version. To try it, the guide starts PostgreSQL in a container on a Linux host with Docker; on Windows or macOS, follow it in a Linux virtual machine, or in a Linux distribution of WSL with Docker in it. With a PostgreSQL server of your own, skip the container and run the same SQL there.
+This guide is for the vendor's operator who runs `elm-service` on PostgreSQL: the database that several nodes of the service can share, where SQLite serves one node only.
+
+The guide:
+
+- Prepares a database and a role for the service.
+- Moves the settings of [Run the hosted activation service and activate a .NET app online](../tutorials/activate-an-app-online.md) to PostgreSQL.
+- Backs the database up with `pg_dump` and restores it with `pg_restore`.
+- Says what several nodes share and in which order they move to a new version.
+
+To try it, the guide starts PostgreSQL in a container on a Linux host with Docker. In other setups:
+
+- On Windows or macOS, follow it in a Linux virtual machine, or in a Linux distribution of WSL with Docker in it.
+- With a PostgreSQL server of your own, skip the container and run the same SQL there.
 
 <!-- steps:after page=docs/guide/tutorials/activate-an-app-online.md -->
 
 ## Before you start
 
-Type the commands in the folder of the tutorial, with its `tools` folder on your `PATH`. The service runs in a second terminal, as in [Start the service](../tutorials/activate-an-app-online.md#start-the-service), with `ELM_SIGNING_PASSPHRASE` set there.
+- Type the commands in the folder of the tutorial, with its `tools` folder on your `PATH`.
+- The service runs in a second terminal, as in [Start the service](../tutorials/activate-an-app-online.md#start-the-service), with `ELM_SIGNING_PASSPHRASE` set there.
+- `elm-service` works with PostgreSQL 15 to 18.
 
-`elm-service` works with PostgreSQL 15 to 18. The service does not move the tutorial's data from SQLite: it starts on PostgreSQL with an empty database, and you create the products, policies, and licenses there again.
+The service does not move the tutorial's data from SQLite. It starts on PostgreSQL with an empty database, and you create the products, policies, and licenses there again.
 
 ## Start a PostgreSQL server to try
 
-Start PostgreSQL 18 in a container, on the host's loopback address only. The password is for trying only: never use such a value on a server you keep. `ss -ltn 'sport = :5432'` prints only its header line when the port is free. If a PostgreSQL of your own already listens on port 5432, use another host port, such as `-p 127.0.0.1:5433:5432`, and that port in the connection string below.
+1. Check that port 5432 is free. `ss -ltn 'sport = :5432'` prints only its header line when the port is free.
+   - If a PostgreSQL of your own already listens on port 5432, use another host port, such as `-p 127.0.0.1:5433:5432`, and that port in the connection string below.
+2. Start PostgreSQL 18 in a container, on the host's loopback address only. The password is for trying only: never use such a value on a server you keep.
 
 <!-- steps:run -->
 ```shell
@@ -28,7 +44,9 @@ The second line waits until the server takes connections over TCP: the container
 
 ## Create the role and the database
 
-The service connects as its own role, which owns its database and nothing else. Write the SQL into a file, with a password of your own in place of `try-only-elm`; use the same password in the connection strings below:
+The service connects as its own role, which owns its database and nothing else.
+
+1. Write the SQL into a file, with a password of your own in place of `try-only-elm`. Use the same password in the connection strings below:
 
 <!-- steps:file path=create-elm.sql -->
 ```sql
@@ -37,7 +55,9 @@ CREATE DATABASE elm OWNER elm;
 CREATE DATABASE elm_restored OWNER elm;
 ```
 
-The second database, `elm_restored`, is for trying a restore below. Run the file in the container with `psql`:
+The second database, `elm_restored`, is for trying a restore below.
+
+2. Run the file in the container with `psql`:
 
 <!-- steps:run -->
 ```shell
@@ -45,18 +65,30 @@ docker cp create-elm.sql elm-postgres:/tmp/
 docker exec elm-postgres psql -U postgres -v ON_ERROR_STOP=1 -f /tmp/create-elm.sql
 ```
 
-On a server of your own, run it with your administrator's role: `psql -h <host> -U <admin-role> -v ON_ERROR_STOP=1 -f create-elm.sql`. The service creates its tables in the database itself, when it runs `setup` or starts.
+On a server of your own, run it with your administrator's role:
+
+```shell
+psql -h <host> -U <admin-role> -v ON_ERROR_STOP=1 -f create-elm.sql
+```
+
+The service creates its tables in the database itself, when it runs `setup` or starts.
 
 ## Point the service at PostgreSQL
 
-Replace the content of `database.connection` with the connection string of PostgreSQL. It holds the role's password, so on Linux and macOS make the file readable by its owner only with `chmod 600 database.connection`:
+1. Replace the content of `database.connection` with the connection string of PostgreSQL:
 
 <!-- steps:file path=database.connection -->
 ```text
 Host=127.0.0.1;Port=5432;Database=elm;Username=elm;Password=try-only-elm
 ```
 
-In `service.json`, change `database.provider` to `postgres`:
+2. The file holds the role's password. On Linux and macOS, make it readable by its owner only:
+
+   ```shell
+   chmod 600 database.connection
+   ```
+
+3. In `service.json`, change `database.provider` to `postgres`:
 
 <!-- steps:file path=service.json -->
 ```json
@@ -82,31 +114,48 @@ In `service.json`, change `database.provider` to `postgres`:
 }
 ```
 
-The connection string is Npgsql's, as in [elm-service configuration](../reference/service-configuration.md#database). The server to try listens on the host's loopback address, so the connection needs no TLS. For a server you reach over a network, set `SSL Mode=VerifyFull` and `Root Certificate` to the PEM file of the CA that signed the server's certificate, for example:
+### A server over a network
+
+The connection string is Npgsql's, as in [elm-service configuration](../reference/service-configuration.md#database). The server to try listens on the host's loopback address, so the connection needs no TLS.
+
+For a server you reach over a network, set these, as in the example below:
+
+- `SSL Mode=VerifyFull`.
+- `Root Certificate` to the PEM file of the CA that signed the server's certificate.
 
 ```text
 Host=db.example.com;Port=5432;Database=elm;Username=elm;Password=example-password;SSL Mode=VerifyFull;Root Certificate=/etc/elm-service/db-ca.pem
 ```
 
-For such a server, `setup` and the service stop with exit code 2 when `SSL Mode` is not `VerifyFull`, `VerifyCA`, or `Disable`, or when `Root Certificate` names a file that does not exist. [PostgreSQL over a network](../reference/service-configuration.md#postgresql-over-a-network) says what each mode checks and where Npgsql looks for the CA without `Root Certificate`.
+For such a server, `setup` and the service stop with exit code 2 in these cases:
 
-Prepare the new database and make its first API key, as in the tutorial:
+- `SSL Mode` is not `VerifyFull`, `VerifyCA`, or `Disable`.
+- `Root Certificate` names a file that does not exist.
+
+[PostgreSQL over a network](../reference/service-configuration.md#postgresql-over-a-network) says what each mode checks, and where Npgsql looks for the CA without `Root Certificate`.
+
+### Set up and start the service
+
+1. Prepare the new database and make its first API key, as in the tutorial:
 
 <!-- steps:run capture=pg-api-key env=ELM_API_KEY -->
 ```shell
 elm-service setup --config service.json
 ```
 
-`setup` creates the tables in `elm` and prints a new API key on its first line. Read it into `ELM_API_KEY` as in [Set up the service](../tutorials/activate-an-app-online.md#set-up-the-service): the tutorial's key lives in the SQLite database and does not work here.
+`setup` creates the tables in `elm` and prints a new API key on its first line.
 
-Press Ctrl+C in the second terminal, and start the service there again; `ELM_SIGNING_PASSPHRASE` is still set in that terminal:
+2. Read the key into `ELM_API_KEY` as in [Set up the service](../tutorials/activate-an-app-online.md#set-up-the-service). The tutorial's key lives in the SQLite database and does not work here.
+3. Press Ctrl+C in the second terminal, and start the service there again. `ELM_SIGNING_PASSPHRASE` is still set in that terminal:
 
 <!-- steps:background ready=http://127.0.0.1:8080/health -->
 ```shell
 elm-service --config service.json
 ```
 
-Its line `service.started` now says `database Postgres`. Create the product again, in the first terminal:
+Its line `service.started` now says `database Postgres`.
+
+4. Create the product again, in the first terminal:
 
 <!-- steps:run capture=pg-product-id pattern="([0-9a-f]{8}-[0-9a-f-]{27})" -->
 ```shell
@@ -117,7 +166,12 @@ Its `id` is `<pg-product-id>` below.
 
 ## Back up with pg_dump
 
-`elm-service backup` copies a SQLite database only; for PostgreSQL, use PostgreSQL's `pg_dump`, which takes a consistent copy while the service runs. Use a `pg_dump` of the server's major version or newer: here, the one in the server's container. Write the copy in the custom format (`-Fc`), which `pg_restore` reads, and copy it out of the container:
+`elm-service backup` copies a SQLite database only. For PostgreSQL, use PostgreSQL's `pg_dump`, which takes a consistent copy while the service runs.
+
+- Use a `pg_dump` of the server's major version or newer: here, the one in the server's container.
+- Write the copy in the custom format (`-Fc`), which `pg_restore` reads.
+
+Write the copy, and copy it out of the container:
 
 <!-- steps:run -->
 ```shell
@@ -125,41 +179,62 @@ docker exec elm-postgres pg_dump -U elm -d elm -Fc -f /tmp/elm.dump
 docker cp elm-postgres:/tmp/elm.dump elm.dump
 ```
 
-On a server of your own, run `pg_dump -h <host> -U elm -d elm -Fc -f elm.dump` on a machine with PostgreSQL's client tools. Keep the copy where only you can read it, as [Back up and restore the service](back-up-and-restore-the-service.md#back-up-the-database) says for the SQLite file: it holds the same data. Keep the files outside the database too, as that guide lists.
+On a server of your own, run this on a machine with PostgreSQL's client tools:
+
+```shell
+pg_dump -h <host> -U elm -d elm -Fc -f elm.dump
+```
+
+- Keep the copy where only you can read it, as [Back up and restore the service](back-up-and-restore-the-service.md#back-up-the-database) says for the SQLite file: it holds the same data.
+- Keep the files outside the database too, as that guide lists.
 
 ## Restore with pg_restore
 
-Restore the copy into the second database. `--no-owner` makes the restoring role, `elm`, the owner of what it creates:
+1. Restore the copy into the second database. `--no-owner` makes the restoring role, `elm`, the owner of what it creates:
 
 <!-- steps:run -->
 ```shell
 docker exec elm-postgres pg_restore -U elm -d elm_restored --no-owner /tmp/elm.dump
 ```
 
-To check it, point the service at `elm_restored`:
+2. To check it, point the service at `elm_restored`:
 
 <!-- steps:file path=database.connection -->
 ```text
 Host=127.0.0.1;Port=5432;Database=elm_restored;Username=elm;Password=try-only-elm
 ```
 
-Press Ctrl+C in the second terminal, and start the service there again:
+3. Press Ctrl+C in the second terminal, and start the service there again:
 
 <!-- steps:background ready=http://127.0.0.1:8080/health -->
 ```shell
 elm-service --config service.json
 ```
 
-Read the product back:
+4. Read the product back:
 
 <!-- steps:run capture=pg-product-code pattern="(acme-cad)" -->
 ```shell
 elm admin request GET /v1/admin/products/<pg-product-id> --url http://127.0.0.1:8080
 ```
 
-`elm` prints the product `acme-cad`. To restore in production, stop every node, restore into an empty database (drop the database and create it again, or create a new one and change the connection string of every node), and start the nodes again. A restore takes back everything since the backup, as [What a restore takes back](back-up-and-restore-the-service.md#what-a-restore-takes-back) lists; save the audit log first, as [Restore a backup](back-up-and-restore-the-service.md#restore-a-backup) says.
+`elm` prints the product `acme-cad`.
 
-When you are done trying, point `database.connection` back at `Database=elm`, and restart the service; or go back to the tutorial's SQLite with `Data Source=service.db` and `"provider": "sqlite"`.
+When you are done trying, do one of these:
+
+- Point `database.connection` back at `Database=elm`, and restart the service.
+- Or go back to the tutorial's SQLite with `Data Source=service.db` and `"provider": "sqlite"`.
+
+### Restore in production
+
+A restore takes back everything since the backup, as [What a restore takes back](back-up-and-restore-the-service.md#what-a-restore-takes-back) lists.
+
+1. Save the audit log first, as [Restore a backup](back-up-and-restore-the-service.md#restore-a-backup) says.
+2. Stop every node.
+3. Restore into an empty database, in one of these ways:
+   - Drop the database and create it again.
+   - Or create a new one and change the connection string of every node.
+4. Start the nodes again.
 
 ## Run several nodes
 
@@ -170,7 +245,11 @@ Every node of the service connects to the same database, and holds the same:
 - root public keys and revoked key IDs (`trust`);
 - key encryption key of the admin UI's sign-in (`dataProtection.kekFile`), when the admin UI's sign-in is on.
 
-Each node has its own `node.name`, so that each writes its own usage log file. Put the nodes behind one load balancer whose address is in `publicUrls` of every node, and set the rate limits per node, as [Limit request rates](limit-request-rates.md#several-nodes-and-restarts) says.
+What differs per node, and how to put the nodes together:
+
+- Each node has its own `node.name`, so that each writes its own usage log file.
+- Put the nodes behind one load balancer whose address is in `publicUrls` of every node.
+- Set the rate limits per node, as [Limit request rates](limit-request-rates.md#several-nodes-and-restarts) says.
 
 The figure shows the nodes and what they share:
 
@@ -187,18 +266,33 @@ flowchart LR
 
 ## Upgrade several nodes
 
-A new version applies its database migrations when it starts, under a lock of PostgreSQL that lets one node migrate while the others wait. After a migration, a node of the older version does not start on the database: it ends with exit code 1 and `The database has schema version <n>, which this elm-service does not know; it is older than the database.` So:
+A new version applies its database migrations when it starts. It does that under a lock of PostgreSQL that lets one node migrate while the others wait.
+
+After a migration, a node of the older version does not start on the database. It ends with exit code 1 and this line:
+
+```text
+The database has schema version <n>, which this elm-service does not know; it is older than the database.
+```
+
+So:
 
 1. Back up the database with `pg_dump`, as above.
 2. Stop every node.
 3. Start one node with the new version, and wait for its `service.started`. It applies the migrations, and its log lists them under `Schema versions applied`.
 4. Start the other nodes with the new version.
 
-Stop every node of the older version before the first node of the new version starts, so that no node of the older version works on the database while it is migrated. To go back to the older version, restore the backup of step 1 into an empty database and start the older version, as [Upgrade the service](upgrade-the-service.md#go-back-to-the-old-version) says.
+Stop every node of the older version before the first node of the new version starts. Then no node of the older version works on the database while it is migrated.
+
+To go back to the older version, restore the backup of step 1 into an empty database and start the older version, as [Upgrade the service](upgrade-the-service.md#go-back-to-the-old-version) says.
 
 ## Stop and remove the PostgreSQL container
 
-The container of this guide is for trying only. Stop the service first, then stop the container and remove it together with its data volume, which holds the databases and the roles' password hashes: `docker stop elm-postgres`, then `docker rm -v elm-postgres`. Delete `elm.dump` and `create-elm.sql` from the tutorial folder too.
+The container of this guide is for trying only.
+
+1. Stop the service.
+2. Stop the container: `docker stop elm-postgres`.
+3. Remove it together with its data volume, which holds the databases and the roles' password hashes: `docker rm -v elm-postgres`.
+4. Delete `elm.dump` and `create-elm.sql` from the tutorial folder too.
 
 ## See also
 

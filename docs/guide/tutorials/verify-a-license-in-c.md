@@ -4,7 +4,13 @@ sidebar_position: 4
 
 # Issue a license and verify it in a C app
 
-In this tutorial you create a vendor's keys, issue a license with them, and write a small C program that links `libelasticlm`, the ElasticLM library for C, and checks the license on your machine, with no network. It is for anyone new to ElasticLM who can use a terminal and build a C program. [Issue a license and verify it in a .NET app](verify-a-license-offline.md) does the same in .NET.
+This tutorial is for anyone new to ElasticLM who can use a terminal and build a C program. In it you check a license in a C program on your machine, with no network. [Issue a license and verify it in a .NET app](verify-a-license-offline.md) does the same in .NET.
+
+In this tutorial you:
+
+- Create a vendor's keys.
+- Issue a license with them.
+- Write a small C program that links `libelasticlm`, the ElasticLM library for C, and checks the license.
 
 The figure shows the files you make with `elm` and what the program reads:
 
@@ -27,41 +33,127 @@ You need a C compiler:
 - On Linux, `cc`, which is gcc or clang.
 - On macOS, the Xcode Command Line Tools (`xcode-select --install`).
 
-To check the files you download, you also need the [GitHub CLI](https://cli.github.com/), `gh`; nothing else in this tutorial uses it.
+To check the files you download, you also need the [GitHub CLI](https://cli.github.com/), `gh`. Nothing else in this tutorial uses it.
 
-On Windows, open "x64 Native Tools Command Prompt" from the Start menu, then type `powershell` in it, and type every command of this page in that PowerShell. The prompt sets up the compiler `cl` for 64-bit x64 programs, and PowerShell keeps that setup. Do not use "Developer Command Prompt": it builds 32-bit x86 programs, which cannot link the x64 library. On a Windows ARM64 machine, open "ARM64 Native Tools Command Prompt" instead and take the `win-arm64` archives below. On Linux and macOS, use any terminal.
+### Create the tutorial folder
 
-Create an empty folder for this tutorial. Open a terminal in that folder and type every command of this page there. The Native Tools prompt opens in another folder, so on Windows type `cd` and the path of the tutorial folder in its PowerShell first.
+Create an empty folder for this tutorial.
 
-You download the `elm` tool and the library from a GitHub prerelease. Open the [Releases page](https://github.com/YUKIKEDA/ElasticLM/releases) and take the newest release marked "Pre-release". The release that GitHub marks "Latest" is never a prerelease, so do not go by that mark.
+### Open a terminal
 
-From the release's Assets, save these three files in the tutorial folder, where `<RID>` names your system: one of `win-x64`, `win-arm64`, `linux-x64`, `linux-arm64`, `linux-musl-x64`, `osx-arm64` (a Mac with Apple silicon), and `osx-x64` (a Mac with an Intel processor):
+- **On Windows:**
+  1. Open "x64 Native Tools Command Prompt" from the Start menu.
+  2. Type `powershell` in it.
+  3. The Native Tools prompt opens in another folder. So in its PowerShell, type `cd` and the path of the tutorial folder.
+  4. Type every command of this page in that PowerShell.
 
-- The archive `elm-<version>-<RID>`, a `.zip` file for Windows and a `.tar.gz` file for the others.
-- The archive `libelasticlm-<version>-<RID>`, of the same kind.
-- `SHA256SUMS`, the list of the files' hashes.
+  The prompt sets up the compiler `cl` for 64-bit x64 programs, and PowerShell keeps that setup.
+  - Do not use "Developer Command Prompt": it builds 32-bit x86 programs, which cannot link the x64 library.
+  - On a Windows ARM64 machine, open "ARM64 Native Tools Command Prompt" instead, and take the `win-arm64` archives below.
+- **On Linux and macOS:** open any terminal in the tutorial folder, and type every command of this page there.
 
-Take the archives whose names do not end in `-symbols`: those hold only debug symbols.
+### Download the files
 
-Before you extract or use anything, check the two archives in the tutorial folder as described in [Checking a download](https://github.com/YUKIKEDA/ElasticLM/blob/main/SECURITY.md#checking-a-download) in `SECURITY.md`. That section also says which Linux and macOS versions the programs need.
+You download the `elm` tool and the library from a GitHub prerelease.
 
-On macOS, then remove the quarantine attribute from the two archives, as that section says: type `xattr -d com.apple.quarantine elm-<version>-<RID>.tar.gz` and the same for the `libelasticlm` archive. A web browser puts that attribute on each file it downloads, and `tar` gives it to every file it extracts from such an archive; Gatekeeper does not open a file that carries it and is not notarized. `gh release download` and `curl` do not put it: then `xattr` prints `No such xattr: com.apple.quarantine`, and there is nothing to remove.
+1. Open the [Releases page](https://github.com/YUKIKEDA/ElasticLM/releases) and take the newest release marked "Pre-release". The release that GitHub marks "Latest" is never a prerelease, so do not go by that mark.
+2. From the release's Assets, save these three files in the tutorial folder:
+   - The archive `elm-<version>-<RID>`, a `.zip` file for Windows and a `.tar.gz` file for the others.
+   - The archive `libelasticlm-<version>-<RID>`, of the same kind.
+   - `SHA256SUMS`, the list of the files' hashes.
 
-Extract the `elm` archive into a folder named `tools`. In PowerShell on Windows, type `Expand-Archive elm-<version>-<RID>.zip -DestinationPath tools`; on Linux and macOS, type `mkdir -p tools` and then `tar -xzf elm-<version>-<RID>.tar.gz -C tools`. `tools` then holds `elm` (`elm.exe` on Windows), the command-line tool that creates keys and issues licenses, and `LICENSE`.
+   `<RID>` names your system. It is one of:
+   - `win-x64`
+   - `win-arm64`
+   - `linux-x64`
+   - `linux-arm64`
+   - `linux-musl-x64`
+   - `osx-arm64` (a Mac with Apple silicon)
+   - `osx-x64` (a Mac with an Intel processor)
+
+   Take the archives whose names do not end in `-symbols`: those hold only debug symbols.
+3. Before you extract or use anything, check the two archives in the tutorial folder as described in [Checking a download](https://github.com/YUKIKEDA/ElasticLM/blob/main/SECURITY.md#checking-a-download) in `SECURITY.md`. That section also says which Linux and macOS versions the programs need.
+4. On macOS, then remove the quarantine attribute from the two archives, as that section says:
+
+   ```shell
+   xattr -d com.apple.quarantine elm-<version>-<RID>.tar.gz
+   xattr -d com.apple.quarantine libelasticlm-<version>-<RID>.tar.gz
+   ```
+
+   Why this is needed:
+   - A web browser puts that attribute on each file it downloads.
+   - `tar` gives it to every file it extracts from such an archive.
+   - Gatekeeper does not open a file that carries it and is not notarized.
+
+   `gh release download` and `curl` do not put it. In that case, `xattr` prints this line, and there is nothing to remove:
+
+   ```text
+   No such xattr: com.apple.quarantine
+   ```
+
+### Put the files in place
+
+1. Extract the `elm` archive into a folder named `tools`.
+   - In PowerShell on Windows, type `Expand-Archive elm-<version>-<RID>.zip -DestinationPath tools`.
+   - On Linux and macOS, type:
+
+     ```shell
+     mkdir -p tools
+     tar -xzf elm-<version>-<RID>.tar.gz -C tools
+     ```
+
+   `tools` then holds:
+   - `elm` (`elm.exe` on Windows), the command-line tool that creates keys and issues licenses.
+   - `LICENSE`.
 
 <!-- steps:prebuilt name=elm -->
 
-Add the `tools` folder to your `PATH` in this terminal, so that the command `elm` runs it. In PowerShell on Windows, type `$env:PATH = "$PWD/tools;$env:PATH"`; in Bash or zsh, type `export PATH="$PWD/tools:$PATH"`.
+2. Add the `tools` folder to your `PATH` in this terminal, so that the command `elm` runs it.
+   - In PowerShell on Windows, type `$env:PATH = "$PWD/tools;$env:PATH"`.
+   - In Bash or zsh, type `export PATH="$PWD/tools:$PATH"`.
+3. Extract the `libelasticlm` archive into a folder named `app`, where you also write and build your program. The files are at the top of the archive, so extracting it as it is would put them in the tutorial folder itself.
+   - In PowerShell on Windows, type `Expand-Archive libelasticlm-<version>-<RID>.zip -DestinationPath app`.
+   - On Linux and macOS, type:
 
-Extract the `libelasticlm` archive into a folder named `app`, where you also write and build your program. The files are at the top of the archive, so extracting it as it is would put them in the tutorial folder itself. In PowerShell on Windows, type `Expand-Archive libelasticlm-<version>-<RID>.zip -DestinationPath app`; on Linux and macOS, type `mkdir -p app` and then `tar -xzf libelasticlm-<version>-<RID>.tar.gz -C app`. `app` then holds the library (`elasticlm.dll` and the import library `elasticlm.lib` on Windows, `libelasticlm.so` on Linux, `libelasticlm.dylib` on macOS), the header `elasticlm.h`, and `LICENSE`.
+     ```shell
+     mkdir -p app
+     tar -xzf libelasticlm-<version>-<RID>.tar.gz -C app
+     ```
+
+   `app` then holds:
+   - The library: `elasticlm.dll` and the import library `elasticlm.lib` on Windows, `libelasticlm.so` on Linux, `libelasticlm.dylib` on macOS.
+   - The header `elasticlm.h`.
+   - `LICENSE`.
 
 <!-- steps:prebuilt name=libelasticlm -->
 
 ## Create the keys
 
-You need two keys: a root key, which your app trusts, and a signing key, which signs licenses. The root key certifies the signing key, so that your app accepts what the signing key signs.
+You need two keys:
 
-`elm` keeps each private key in a file encrypted with a passphrase. When it creates a key, it asks for a new passphrase, at least 12 characters long, and asks you to repeat it. When a later command uses the key, it asks for that passphrase again. Nothing is shown while you type it. Use the same passphrase for both keys in this tutorial. If the environment variable `ELM_KEY_PASSPHRASE` is set, `elm` takes the passphrase from it and does not ask, so the lines that ask for it in the outputs below do not appear. To set it in this terminal, type `$env:ELM_KEY_PASSPHRASE = '<passphrase>'` in PowerShell, or `export ELM_KEY_PASSPHRASE='<passphrase>'` in Bash or zsh. This is for scripts and terminals where nobody can type; in real use, do not keep a passphrase in a script. See [Passphrases](../reference/elm-cli.md#passphrases) in the `elm` reference.
+- A root key, which your app trusts.
+- A signing key, which signs licenses.
+
+The root key certifies the signing key, so that your app accepts what the signing key signs.
+
+### Passphrases
+
+`elm` keeps each private key in a file encrypted with a passphrase:
+
+- When it creates a key, it asks for a new passphrase, at least 12 characters long, and asks you to repeat it.
+- When a later command uses the key, it asks for that passphrase again.
+- Nothing is shown while you type it.
+
+Use the same passphrase for both keys in this tutorial.
+
+If the environment variable `ELM_KEY_PASSPHRASE` is set, `elm` takes the passphrase from it and does not ask. The lines that ask for it in the outputs below then do not appear. To set it in this terminal:
+
+- In PowerShell, type `$env:ELM_KEY_PASSPHRASE = '<passphrase>'`.
+- In Bash or zsh, type `export ELM_KEY_PASSPHRASE='<passphrase>'`.
+
+This is for scripts and terminals where nobody can type. In real use, do not keep a passphrase in a script. See [Passphrases](../reference/elm-cli.md#passphrases) in the `elm` reference.
+
+### Create and certify the keys
 
 In the outputs below, the key IDs, the token ID, and the dates are fake. On your machine they are different every time.
 
@@ -119,7 +211,9 @@ uses: license
 valid: 2026-01-15 09:30:00Z to 2027-01-15 09:30:00Z
 ```
 
-`signing.cert` is the key certificate. It is valid for one year: during that time the signing key may sign new licenses. The dates do not limit how long the licenses it signed stay valid; [Key certificates](../explanation/trust-chain.md#key-certificates) explains this under "Validity and the issue time".
+`signing.cert` is the key certificate. It is valid for one year: during that time the signing key may sign new licenses.
+
+The dates do not limit how long the licenses it signed stay valid. [Key certificates](../explanation/trust-chain.md#key-certificates) explains this under "Validity and the issue time".
 
 ## Issue a license
 
@@ -139,7 +233,11 @@ license ID: first-license
 token ID: FAKEjti000000000000001
 ```
 
-`first.elmlic` is the license file. It holds the signed license and the signing key's certificate. With `--trust`, `elm` verifies the new license against the root public key and writes the file only if it passes. The license is not bound to a device, so it is valid on any machine.
+`first.elmlic` is the license file:
+
+- It holds the signed license and the signing key's certificate.
+- With `--trust`, `elm` verifies the new license against the root public key and writes the file only if it passes.
+- The license is not bound to a device, so it is valid on any machine.
 
 ## Create the app
 
@@ -248,29 +346,65 @@ int main(int argc, char** argv)
 }
 ```
 
-The program makes a verifier from the root public key, the one key it trusts. `struct_size` tells the library which version of each structure the program was built with, and the fields left at zero take their defaults: no revoked key IDs, and no clock guard, so the program does not notice a clock set back ([Clock rollback detection and its limits](../explanation/license-files-and-verification.md#clock-rollback-detection-and-its-limits) explains the guards that do). It then verifies the license file: the signatures, the certificate, the expiry, the product `acme-cad`, and the feature `pro`. The requirement's `installation` is `NULL`, which says that the program uses only licenses that are not bound to a device. It prints `valid` with the license's ID, or `invalid` with the error number and the reason.
+The program makes a verifier from the root public key, the one key it trusts:
 
-This program reads the root public key from a file to keep the tutorial short; a real app embeds the text of `root.pub.pem` in its code, for example as a string constant.
+- `struct_size` tells the library which version of each structure the program was built with.
+- The fields left at zero take their defaults: no revoked key IDs, and no clock guard. So the program does not notice a clock set back. [Clock rollback detection and its limits](../explanation/license-files-and-verification.md#clock-rollback-detection-and-its-limits) explains the guards that do.
+
+It then verifies the license file:
+
+- The signatures.
+- The certificate.
+- The expiry.
+- The product `acme-cad`.
+- The feature `pro`.
+
+The requirement's `installation` is `NULL`, which says that the program uses only licenses that are not bound to a device.
+
+It prints `valid` with the license's ID, or `invalid` with the error number and the reason.
+
+This program reads the root public key from a file to keep the tutorial short. A real app embeds the text of `root.pub.pem` in its code, for example as a string constant.
 
 ## Build the app
 
-The library is in `app`, beside the program you build, which is where the program looks for it when it starts: Windows looks for a DLL in the program's folder first, and the option `-Wl,-rpath,...` below tells Linux and macOS to look there.
+The library is in `app`, beside the program you build. That is where the program looks for it when it starts:
 
-On Windows, build with `cl` and link the import library `elasticlm.lib`. `cl` also writes the object file `app.obj` in the tutorial folder:
+- Windows looks for a DLL in the program's folder first.
+- The option `-Wl,-rpath,...` below tells Linux and macOS to look there.
+
+### On Windows
+
+Build with `cl` and link the import library `elasticlm.lib`. `cl` also writes the object file `app.obj` in the tutorial folder:
 
 <!-- steps:run os=windows -->
 ```shell
 cl /nologo /std:c11 app/app.c app/elasticlm.lib /Fe:app/app.exe
 ```
 
-On Linux, `-L app -lelasticlm` links `libelasticlm.so` from `app`, and `$ORIGIN` names the program's folder. Keep the single quotes: they keep the shell from reading `$ORIGIN` as a variable, in Bash, zsh, and PowerShell alike:
+### On Linux
+
+- `-L app -lelasticlm` links `libelasticlm.so` from `app`.
+- `$ORIGIN` names the program's folder.
+- Keep the single quotes: they keep the shell from reading `$ORIGIN` as a variable, in Bash, zsh, and PowerShell alike.
+
+Build:
 
 <!-- steps:run os=linux -->
 ```shell
 cc -std=c11 -o app/app app/app.c -L app -lelasticlm '-Wl,-rpath,$ORIGIN'
 ```
 
-On macOS, first make sure that no file in `app` still carries the quarantine attribute, for example because you extracted the library before you removed the attribute from its archive; then build. `xattr -dr` goes through the whole folder and ends without an error also where there is no attribute. `@executable_path` names the program's folder; keep the single quotes here too, since PowerShell would read the commas as a list. `cc` builds for the Mac you are on, so the archive's `<RID>` must match it:
+### On macOS
+
+The commands below do two things:
+
+1. `xattr -dr` makes sure that no file in `app` still carries the quarantine attribute. A file may still carry it, for example, because you extracted the library before you removed the attribute from its archive. `xattr -dr` goes through the whole folder, and ends without an error also where there is no attribute.
+2. `cc` then builds the program.
+   - `@executable_path` names the program's folder.
+   - Keep the single quotes here too, since PowerShell would read the commas as a list.
+   - `cc` builds for the Mac you are on, so the archive's `<RID>` must match it.
+
+Type both:
 
 <!-- steps:run os=macos -->
 ```shell
@@ -278,11 +412,15 @@ xattr -dr com.apple.quarantine app
 cc -std=c11 -o app/app app/app.c -L app -lelasticlm '-Wl,-rpath,@executable_path'
 ```
 
-[C API](../reference/c-api.md) lists the files, options, and search paths of each system, and what the library needs at run time: on Linux, glibc 2.28 or newer (musl for `linux-musl-x64`) and OpenSSL. The CA certificates that the page also names are for HTTPS only, which this program does not use.
+### What the library needs
+
+[C API](../reference/c-api.md) lists the files, options, and search paths of each system, and what the library needs at run time. On Linux, it needs glibc 2.28 or newer (musl for `linux-musl-x64`) and OpenSSL.
+
+The C API page also names CA certificates, but they are for HTTPS only, which this program does not use.
 
 ## Run the app
 
-Run the program with the root public key and the license file. The line is the same on every system; on Windows, PowerShell runs `app/app.exe`:
+Run the program with the root public key and the license file. The line is the same on every system. On Windows, PowerShell runs `app/app.exe`:
 
 <!-- steps:run -->
 ```shell
@@ -296,6 +434,8 @@ The program prints:
 valid: license first-license, product acme-cad, feature pro
 ```
 
+### If the program prints something else
+
 If it prints `invalid:` instead, the number after it says what failed. `elasticlm.h` defines each number with the name of its error code:
 
 | Number | Code | Likely cause in this tutorial | What to do |
@@ -305,13 +445,26 @@ If it prints `invalid:` instead, the number after it says what failed. `elasticl
 | `11` | `ELM_FEATURE_NOT_LICENSED` | The license was issued without `--feature pro`. | Issue the license again with `--feature pro` and `--force`. |
 | `2` | `ELM_MALFORMED` | The second argument is not a license file, such as `signing.cert`. | Pass `first.elmlic`. |
 
-If the program prints a line that starts with `error: A root key is not a P-256 public key in PEM.`, the first argument is not a public key file: check the order of the two arguments. An `error: cannot read` line names the file it could not read. [Error codes](../reference/error-codes.md) lists every code.
+The program may also print an `error:` line:
 
-If the program does not start at all, it did not find the library: check that `elasticlm.dll`, `libelasticlm.so`, or `libelasticlm.dylib` is in `app`, beside the program. On Windows, PowerShell then prints nothing, and `$LASTEXITCODE` is `-1073741515` (`0xC0000135`, a DLL that is not found).
+- A line that starts with `error: A root key is not a P-256 public key in PEM.`: the first argument is not a public key file. Check the order of the two arguments.
+- An `error: cannot read` line: it names the file it could not read.
+
+[Error codes](../reference/error-codes.md) lists every code.
+
+### If the program does not start
+
+If the program does not start at all:
+
+- **What you see:** on Windows, PowerShell prints nothing, and `$LASTEXITCODE` is `-1073741515` (`0xC0000135`, a DLL that is not found).
+- **Cause:** the program did not find the library.
+- **What to do:** check that `elasticlm.dll`, `libelasticlm.so`, or `libelasticlm.dylib` is in `app`, beside the program.
 
 ## What you made
 
-You created a root key and a signing key, certified the signing key, issued a license, and verified it offline in a C program linked with `libelasticlm`. Keep `root.key.pem` offline in a real product: it only certifies signing keys, and anyone who holds it can make licenses that your app accepts.
+You created a root key and a signing key, certified the signing key, issued a license, and verified it offline in a C program linked with `libelasticlm`.
+
+Keep `root.key.pem` offline in a real product. It only certifies signing keys, and anyone who holds it can make licenses that your app accepts.
 
 To learn more:
 

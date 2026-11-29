@@ -4,7 +4,17 @@ sidebar_position: 3
 
 # ライセンスサーバーを動かして .NET のアプリでフローティングライセンスのリースを受ける
 
-このチュートリアルでは、顧客が自分のネットワークで動かすライセンスサーバー `elm-server` を動かし、ある機能のシートを 2 つ含むサーバーライセンスを与える。そして、シートのリースを受けて返却し、1 時間だけシートを借用する小さな .NET のコンソールアプリを書く。フローティングライセンスは、アプリをどのマシンで動かすかではなく、アプリのコピーをいくつ同時に動かすかを制限する。詳しくは[フローティングライセンス](../explanation/floating-licenses.md)で説明している。ElasticLM を初めて使う人のうち、ターミナルと `dotnet` コマンドを使える人に向けている。このチュートリアルは単独で進められるので、ほかのチュートリアルを先に終えておく必要はない。
+このチュートリアルは、ElasticLM を初めて使う人のうち、ターミナルと `dotnet` コマンドを使える人向けだ。顧客が自分のネットワークで動かすライセンスサーバー `elm-server` を動かし、.NET のアプリでそこからフローティングライセンスのリースを受ける。
+
+フローティングライセンスは、アプリをどのマシンで動かすかではなく、アプリのコピーをいくつ同時に動かすかを制限する。詳しくは[フローティングライセンス](../explanation/floating-licenses.md)で説明している。
+
+このチュートリアルでは、次のことをする。
+
+- `elm-server` を動かす。
+- ある機能のシートを 2 つ含むサーバーライセンスを与える。
+- シートのリースを受けて返却し、1 時間だけシートを借用する小さな .NET のコンソールアプリを書く。
+
+このチュートリアルは単独で進められる。ほかのチュートリアルを先に終えておく必要はない。
 
 動かすプログラムと、そのあいだのリクエストを図に示す。
 
@@ -31,38 +41,91 @@ sequenceDiagram
 次のものが要る。
 
 - .NET 10 SDK。`dotnet --list-sdks` の一覧に、`10.` で始まるバージョンがなければならない。
-- マシンのポート 7070 が空いていること。サーバーはこのポートで待ち受ける。空いていれば、PowerShell の `Get-NetTCPConnection -LocalPort 7070 -ErrorAction SilentlyContinue` も、Linux と macOS の `lsof -i :7070` も、何も表示しない。
+- マシンのポート 7070 が空いていること。サーバーはこのポートで待ち受ける。空いていれば、次のコマンドは何も表示しない。
+  - PowerShell: `Get-NetTCPConnection -LocalPort 7070 -ErrorAction SilentlyContinue`
+  - Linux と macOS: `lsof -i :7070`
 - ダウンロードしたファイルを確かめるための [GitHub CLI](https://cli.github.com/)（`gh`）。このチュートリアルで `gh` を使うのは、この確認のときだけだ。
 - Windows では、Windows 10 バージョン 1803 か Windows Server 2019、またはそれ以降。`elm-server` に要る。
 
-このチュートリアル用に、ホームフォルダー（Windows ではユーザーフォルダー。`C:\Users\<you>\elm-tutorial` など）の中に空のフォルダーを作る。そのフォルダーでターミナルを開き、このページのコマンドはすべてそこで打つ。サーバーは自分の秘密鍵をこの中のフォルダーに置く。パスの途中のフォルダーをほかのユーザーが変えられる場所（`/tmp` や、ドライブのルートの直下のフォルダーなど）では、サーバーはデータフォルダーを断る（[サーバーが受け付けるフォルダー](../reference/server-configuration.md#サーバーが受け付けるフォルダー)）。
+### チュートリアルのフォルダーを作る
 
-フォルダーのパスは短くする。絶対パスは、UTF-8 で、Windows と Linux では 84 バイトまで、macOS では 80 バイトまでにする。ASCII 以外の文字は、1 文字で 2〜4 バイトを使う。サーバーはこのフォルダーの中の `server-data` にソケットのファイルを置き、ソケットのファイルのパスには上限がある（[データフォルダー](../reference/server-configuration.md#データフォルダー)）。
+1. このチュートリアル用に、ホームフォルダーの中に空のフォルダーを作る。Windows ではユーザーフォルダーの中で、`C:\Users\<you>\elm-tutorial` などになる。
+2. フォルダーのパスは短くする。絶対パスは、UTF-8 で次のバイト数までにする。
+   - Windows と Linux では 84 バイトまで。
+   - macOS では 80 バイトまで。
 
-Linux と macOS では、このフォルダーにグループやほかのユーザーが書き込めてはならない。そのフォルダーで `chmod go-w .` と打てば、グループとほかのユーザーは確実に書き込めなくなる。
+   ASCII 以外の文字は、1 文字で 2〜4 バイトを使う。
+3. そのフォルダーでターミナルを開く。このページのコマンドはすべてそこで打つ。
+4. Linux と macOS では、このフォルダーにグループやほかのユーザーが書き込めてはならない。確実にそうするには、そのフォルダーで `chmod go-w .` と打つ。
 
-`elm` ツール、`elm-server`、`ElasticLM.Licensing` と `ElasticLM.Client` のパッケージは、GitHub のプレリリースからダウンロードする。[Releases のページ](https://github.com/YUKIKEDA/ElasticLM/releases)を開き、「Pre-release」のラベルが付いたリリースのうち、いちばん新しいものを使う。GitHub が「Latest」のラベルを付けるのはプレリリースでないリリースだけなので、そのラベルを目安にしない。
+上の条件のうち 2 つには、次の理由がある。
 
-リリースの Assets から、次のファイルをチュートリアルのフォルダーに保存する。
+- サーバーは自分の秘密鍵を、チュートリアルのフォルダーの中のフォルダーに置く。パスの途中のフォルダーをほかのユーザーが変えられる場所（`/tmp` や、ドライブのルートの直下のフォルダーなど）では、サーバーはそのフォルダーを断る（[サーバーが受け付けるフォルダー](../reference/server-configuration.md#サーバーが受け付けるフォルダー)）。
+- サーバーはこのフォルダーの中の `server-data` にソケットのファイルを置き、ソケットのファイルのパスには上限がある（[データフォルダー](../reference/server-configuration.md#データフォルダー)）。
 
-- 自分のシステムに合うアーカイブ `elm-<version>-<RID>` と `elm-server-<version>-<RID>`。`<RID>` は `win-x64`、`win-arm64`、`linux-x64`、`linux-arm64`、`linux-musl-x64`、`osx-arm64`、`osx-x64` のどれかだ。Windows 用は `.zip` ファイル、それ以外は `.tar.gz` ファイルになっている。名前が `-symbols` で終わるアーカイブにはデバッグシンボルしか入っていないので、そうでないほうを取る。
-- `ElasticLM.Client.<version>.nupkg` と `ElasticLM.Licensing.<version>.nupkg`。アプリは `ElasticLM.Client` を使い、`ElasticLM.Client` は `ElasticLM.Licensing` に依存するので、両方が要る。同じ名前の `.snupkg` ファイルは、パッケージのデバッグシンボルなので要らない。
-- ファイルのハッシュの一覧 `SHA256SUMS`。
+### ファイルをダウンロードする
 
-展開したり使ったりする前に、チュートリアルのフォルダーにあるアーカイブとパッケージを、`SECURITY.md` の [Checking a download](https://github.com/YUKIKEDA/ElasticLM/blob/main/SECURITY.md#checking-a-download) のとおりに確かめる。この節には、ダウンロードしたプログラムを macOS で動かす方法と、プログラムに必要な Linux と macOS のバージョンも書いてある。
+`elm` ツール、`elm-server`、`ElasticLM.Licensing` と `ElasticLM.Client` のパッケージは、GitHub のプレリリースからダウンロードする。
 
-2 つのアーカイブを `tools` という名前のフォルダーに展開する。Windows の PowerShell では `Expand-Archive elm-<version>-<RID>.zip -DestinationPath tools` と打ってから `Expand-Archive elm-server-<version>-<RID>.zip -DestinationPath tools -Force` と打つ。どちらのアーカイブにも同じ `LICENSE` ファイルが入っていて、`-Force` を付けると 2 つ目で上書きできる。Linux と macOS では `mkdir -p tools` と打ってから、`tar -xzf elm-<version>-<RID>.tar.gz -C tools` と `tar -xzf elm-server-<version>-<RID>.tar.gz -C tools` を打つ。これで `tools` には `elm` と `elm-server`（Windows では `elm.exe` と `elm-server.exe`）が入る。`elm` は鍵を作りライセンスを発行するコマンドラインツールで、`elm-server` はライセンスサーバーだ。
+1. [Releases のページ](https://github.com/YUKIKEDA/ElasticLM/releases)を開き、「Pre-release」のラベルが付いたリリースのうち、いちばん新しいものを使う。GitHub が「Latest」のラベルを付けるのはプレリリースでないリリースだけなので、そのラベルを目安にしない。
+2. リリースの Assets から、次のファイルをチュートリアルのフォルダーに保存する。
+   - 自分のシステムに合うアーカイブ `elm-<version>-<RID>` と `elm-server-<version>-<RID>`。
+     - `<RID>` は `win-x64`、`win-arm64`、`linux-x64`、`linux-arm64`、`linux-musl-x64`、`osx-arm64`、`osx-x64` のどれかだ。
+     - Windows 用は `.zip` ファイル、それ以外は `.tar.gz` ファイルになっている。
+     - 名前が `-symbols` で終わるアーカイブにはデバッグシンボルしか入っていないので、そうでないほうを取る。
+   - `ElasticLM.Client.<version>.nupkg` と `ElasticLM.Licensing.<version>.nupkg`。
+     - アプリは `ElasticLM.Client` を使い、`ElasticLM.Client` は `ElasticLM.Licensing` に依存するので、両方が要る。
+     - 同じ名前の `.snupkg` ファイルは、パッケージのデバッグシンボルなので要らない。
+   - ファイルのハッシュの一覧 `SHA256SUMS`。
+3. 展開したり使ったりする前に、チュートリアルのフォルダーにあるアーカイブとパッケージを、`SECURITY.md` の [Checking a download](https://github.com/YUKIKEDA/ElasticLM/blob/main/SECURITY.md#checking-a-download) のとおりに確かめる。この節には、ダウンロードしたプログラムを macOS で動かす方法と、プログラムに必要な Linux と macOS のバージョンも書いてある。
+
+### ファイルを置く
+
+1. 2 つのアーカイブを `tools` という名前のフォルダーに展開する。
+   - Windows の PowerShell:
+
+     ```powershell
+     Expand-Archive elm-<version>-<RID>.zip -DestinationPath tools
+     Expand-Archive elm-server-<version>-<RID>.zip -DestinationPath tools -Force
+     ```
+
+     どちらのアーカイブにも同じ `LICENSE` ファイルが入っていて、`-Force` を付けると 2 つ目で上書きできる。
+   - Linux と macOS:
+
+     ```shell
+     mkdir -p tools
+     tar -xzf elm-<version>-<RID>.tar.gz -C tools
+     tar -xzf elm-server-<version>-<RID>.tar.gz -C tools
+     ```
+
+   これで `tools` には `elm` と `elm-server`（Windows では `elm.exe` と `elm-server.exe`）が入る。
+   - `elm` は、鍵を作りライセンスを発行するコマンドラインツールだ。
+   - `elm-server` は、ライセンスサーバーだ。
 
 <!-- steps:prebuilt name=elm -->
 <!-- steps:prebuilt name=elm-server -->
 
-`elm` と `elm-server` というコマンドで `tools` の中のプログラムが動くように、このターミナルで `tools` フォルダーを `PATH` に足す。Windows の PowerShell では `$env:PATH = "$PWD/tools;$env:PATH"` と打ち、Bash か zsh では `export PATH="$PWD/tools:$PATH"` と打つ。
+2. `elm` と `elm-server` というコマンドで `tools` の中のプログラムが動くように、このターミナルで `tools` フォルダーを `PATH` に足す。
+   - Windows の PowerShell では `$env:PATH = "$PWD/tools;$env:PATH"` と打つ。
+   - Bash か zsh では `export PATH="$PWD/tools:$PATH"` と打つ。
+3. 2 つのパッケージを `packages` という名前のフォルダーに移す。
+   - PowerShell:
 
-2 つのパッケージを `packages` という名前のフォルダーに移す。PowerShell では `New-Item -ItemType Directory packages | Out-Null` と打ってから `Move-Item ElasticLM.*.nupkg packages` と打つ。Bash か zsh では `mkdir -p packages` と打ってから `mv ElasticLM.*.nupkg packages/` と打つ。
+     ```powershell
+     New-Item -ItemType Directory packages | Out-Null
+     Move-Item ElasticLM.*.nupkg packages
+     ```
+
+   - Bash か zsh:
+
+     ```shell
+     mkdir -p packages
+     mv ElasticLM.*.nupkg packages/
+     ```
 
 <!-- steps:prebuilt name=packages -->
 
-チュートリアルのフォルダーに、次の内容で `nuget.config` という名前のファイルを作る。このファイルがあると、アプリは名前が `ElasticLM.` で始まるパッケージを `packages` からだけ取り、ほかのパッケージはすべて nuget.org から取る。パス `packages` は、`nuget.config` があるフォルダーからの相対パスだ。このチュートリアルで使う ElasticLM のパッケージは GitHub のプレリリースのもので、nuget.org に同じ名前のパッケージがあっても、それは ElasticLM のものではない。このパッケージソースの対応付けによって、そのようなパッケージは決して使われない。
+4. チュートリアルのフォルダーに、次の内容で `nuget.config` という名前のファイルを作る。
 
 <!-- steps:file path=nuget.config -->
 ```xml
@@ -84,11 +147,39 @@ Linux と macOS では、このフォルダーにグループやほかのユー�
 </configuration>
 ```
 
+このファイルの働きは次のとおりだ。
+
+- このファイルがあると、アプリは名前が `ElasticLM.` で始まるパッケージを `packages` からだけ取り、ほかのパッケージはすべて nuget.org から取る。
+- パス `packages` は、`nuget.config` があるフォルダーからの相対パスだ。
+- このチュートリアルで使う ElasticLM のパッケージは GitHub のプレリリースのものだ。nuget.org に同じ名前のパッケージがあっても、それは ElasticLM のものではなく、このパッケージソースの対応付けによって、そのようなパッケージは決して使われない。
+
 ## 鍵を作る
 
-鍵は 2 つ要る。アプリとサーバーが信頼するルート鍵と、ライセンスに署名する署名鍵だ。署名鍵が署名したものが受け入れられるように、ルート鍵が署名鍵を証明する。
+鍵は 2 つ要る。
 
-`elm` は、それぞれの秘密鍵をパスフレーズで暗号化したファイルに保存する。鍵を作るときは、12 文字以上の新しいパスフレーズを尋ね、もう一度入力させる。あとのコマンドがその鍵を使うときは、そのパスフレーズをまた尋ねる。入力中は何も表示されない。このチュートリアルでは、2 つの鍵に同じパスフレーズを使う。環境変数 `ELM_KEY_PASSPHRASE` が設定されていれば、`elm` はパスフレーズをそこから取り、尋ねない。そのため、下の出力にあるパスフレーズを尋ねる行は表示されない。このターミナルで設定するには、PowerShell では `$env:ELM_KEY_PASSPHRASE = '<passphrase>'`、Bash か zsh では `export ELM_KEY_PASSPHRASE='<passphrase>'` と打つ。これはスクリプトや、誰も入力できないターミナルのためのものだ。実際の運用では、スクリプトにパスフレーズを書いておかない。詳しくは、`elm` のリファレンスの[パスフレーズ](../reference/elm-cli.md#パスフレーズ)を参照。
+- アプリとサーバーが信頼するルート鍵。
+- ライセンスに署名する署名鍵。
+
+署名鍵が署名したものが受け入れられるように、ルート鍵が署名鍵を証明する。
+
+### パスフレーズ
+
+`elm` は、それぞれの秘密鍵をパスフレーズで暗号化したファイルに保存する。
+
+- 鍵を作るときは、12 文字以上の新しいパスフレーズを尋ね、もう一度入力させる。
+- あとのコマンドがその鍵を使うときは、そのパスフレーズをまた尋ねる。
+- 入力中は何も表示されない。
+
+このチュートリアルでは、2 つの鍵に同じパスフレーズを使う。
+
+環境変数 `ELM_KEY_PASSPHRASE` が設定されていれば、`elm` はパスフレーズをそこから取り、尋ねない。そのときは、下の出力にあるパスフレーズを尋ねる行は表示されない。このターミナルで設定するには、次のように打つ。
+
+- PowerShell では `$env:ELM_KEY_PASSPHRASE = '<passphrase>'` と打つ。
+- Bash か zsh では `export ELM_KEY_PASSPHRASE='<passphrase>'` と打つ。
+
+これはスクリプトや、誰も入力できないターミナルのためのものだ。実際の運用では、スクリプトにパスフレーズを書いておかない。詳しくは、`elm` のリファレンスの[パスフレーズ](../reference/elm-cli.md#パスフレーズ)を参照。
+
+### 鍵を作って証明する
 
 下の出力にある鍵 ID、サーバーのインストール鍵、トークン ID、マシンフィンガープリント、日時は架空の値だ。手元のマシンでは毎回違う値になる。
 
@@ -144,7 +235,9 @@ uses: license
 valid: 2026-01-15 09:30:00Z to 2027-01-15 09:30:00Z
 ```
 
-`signing.cert` が鍵証明書だ。有効期間は 1 年で、そのあいだ署名鍵は新しいライセンスに署名してよい。この有効期間は、署名鍵が署名したライセンスがいつまで有効かを制限しないので、ライセンスの期限はずっとあとでもよい。この点は、[鍵証明書](../explanation/trust-chain.md#鍵証明書)の「有効期間と発行時刻」で説明している。
+`signing.cert` が鍵証明書だ。有効期間は 1 年で、そのあいだ署名鍵は新しいライセンスに署名してよい。
+
+この有効期間は、署名鍵が署名したライセンスがいつまで有効かを制限しないので、ライセンスの期限はずっとあとでもよい。この点は、[鍵証明書](../explanation/trust-chain.md#鍵証明書)の「有効期間と発行時刻」で説明している。
 
 ## サーバーを準備する
 
@@ -169,9 +262,17 @@ valid: 2026-01-15 09:30:00Z to 2027-01-15 09:30:00Z
 - `dataDirectory` は、サーバーが自分の鍵と記録を置くフォルダーだ。
 - `trust.rootKeys` は、サーバーがサーバーライセンスを受け入れるルート公開鍵の一覧だ。
 
-パスは、サーバーを起動したフォルダーからの相対パスだ。また、サーバーは、`elm server` のコマンドのために、ソケットのファイル（`server-data` の `admin.sock`）でも待ち受ける。このマシンのプログラムどうしが、ポートの代わりに接続に使うファイルだ。これに設定は要らない。すべての設定は [elm-server の設定](../reference/server-configuration.md)に挙げている。
+パスは、サーバーを起動したフォルダーからの相対パスだ。
 
-サーバーライセンスは、サーバーのインストール鍵を通して 1 つのサーバーに紐付く。インストール鍵は、サーバーが初めて起動したときに作る鍵ペアだ。鍵を作り、そのサムプリント（鍵の短い名前）を見るために、サーバーを一度起動する。
+また、サーバーは、`elm server` のコマンドのために、ソケットのファイル（`server-data` の `admin.sock`）でも待ち受ける。ソケットのファイルは、このマシンのプログラムどうしが、ポートの代わりに接続に使うファイルだ。これに設定は要らない。
+
+すべての設定は [elm-server の設定](../reference/server-configuration.md)に挙げている。
+
+### サーバーのインストール鍵を得る
+
+サーバーライセンスは、サーバーのインストール鍵を通して 1 つのサーバーに紐付く。インストール鍵は、サーバーが初めて起動したときに作る鍵ペアだ。
+
+鍵を作り、そのサムプリント（鍵の短い名前）を見るために、サーバーを一度起動する。
 
 <!-- steps:run capture=server-key stream=stderr exit=1 pattern="installation key ([A-Za-z0-9_-]{43})" -->
 ```shell
@@ -184,15 +285,60 @@ elm-server --config server.json
 error: The server license 'server.elmlic' does not exist. Ask the vendor for a server license bound to this server: installation key FAKE-SERVER-KEY-00000000000000000000000000K, fingerprints 00000000000000000000000000000001, 00000000000000000000000000000002. Or activate one with elm server activate, or elm server activate-request offline.
 ```
 
-`installation key` のあとの値がサムプリントだ。43 文字で、`-` と `_` を含むことがある。鍵そのものは `server-data` に残る。`fingerprints` のあとの値は、このマシンのマシンフィンガープリントだ。`--fingerprint` を付けて発行したライセンスはマシンにも紐付くが、このチュートリアルではこの値を使わない。実際の運用では、顧客の管理者がこのサムプリントをベンダーに送り、ベンダーがサーバーライセンスを発行する。
+この行には次の値がある。
 
-Linux と macOS では、チュートリアルのフォルダーにグループやほかのユーザーが書き込めると、サーバーは代わりに `error: The folder '…/server-data' is not safe for secrets: its parent folder '…' is writable by group or others.` と、それに続くもう 1 文を表示し、やはり終了コード 1 で終わる。チュートリアルのフォルダーで `chmod go-w .` と打ち、同じ `elm-server` コマンドをもう一度打つ。先に `server-data` を消す必要はない。行が、チュートリアルのフォルダーではなく、どのユーザーも書き込める `/tmp` のような、その上のフォルダーを示すときは、チュートリアルのフォルダーをホームフォルダーの中に移す。そこでターミナルを開き、その `tools` フォルダーをもう一度 `PATH` に加え、同じ `elm-server` コマンドを打つ。
+- `installation key` のあとの値がサムプリントだ。43 文字で、`-` と `_` を含むことがある。鍵そのものは `server-data` に残る。
+- `fingerprints` のあとの値は、このマシンのマシンフィンガープリントだ。`--fingerprint` を付けて発行したライセンスはマシンにも紐付く。このチュートリアルではこの値を使わない。
 
-Windows では、チュートリアルのフォルダーが、Authenticated Users（S-1-5-11）にフォルダーの変更を許すドライブにあるときも、サーバーは同じように止まる。ドライブのルートの直下のフォルダー（`C:\elm` など）の下にあるときも、そのフォルダーが同じ権利を与えるので止まる。行は上のフォルダーを示し、`(S-1-5-11) delete or replace what is in it. Correct the owner or the access of that folder, or use a folder elsewhere; removing this folder does not help.` で終わる。チュートリアルのフォルダーをユーザーフォルダーの中に移し、そこでターミナルを開く。その `tools` フォルダーをもう一度 `PATH` に加え、同じ `elm-server` コマンドを打つ。
+実際の運用では、顧客の管理者がこのサムプリントをベンダーに送り、ベンダーがサーバーライセンスを発行する。
 
-サーバーが代わりに `error: The path of the administration socket …` と表示したときは、チュートリアルのフォルダーのパスが長すぎる。フォルダーを、ホームフォルダーの中のパスの短い場所に移し、そこでターミナルを開く。その `tools` フォルダーをもう一度 `PATH` に加え、同じ `elm-server` コマンドを打つ。
+### サーバーが別のエラーを表示したとき
 
-サーバーライセンスを発行する。機能 `pro` のシートを 2 つ含み、サーバーの鍵に紐付けたライセンスだ。`<server-key>` は、サーバーが表示したサムプリントに置き換える。43 文字すべてを正確に写す。
+サーバーは、代わりに次のどれかのエラーを表示することがある。そのときも、終了コード 1 で終わる。
+
+- **ほかのユーザーが変えられるフォルダー（Linux と macOS）。** サーバーは次の行と、それに続くもう 1 文を表示する。
+
+  ```text
+  error: The folder '…/server-data' is not safe for secrets: its parent folder '…' is writable by group or others.
+  ```
+
+  - **原因:** チュートリアルのフォルダーに、グループやほかのユーザーが書き込める。
+  - **対処:** チュートリアルのフォルダーで `chmod go-w .` と打ち、同じ `elm-server` コマンドをもう一度打つ。先に `server-data` を消す必要はない。
+  - **行が、チュートリアルのフォルダーではなく、その上のフォルダーを示すとき**（どのユーザーも書き込める `/tmp` など）:
+    1. チュートリアルのフォルダーをホームフォルダーの中に移す。
+    2. そこでターミナルを開く。
+    3. その `tools` フォルダーをもう一度 `PATH` に足す。
+    4. 同じ `elm-server` コマンドを打つ。
+- **ほかのユーザーが変えられるフォルダー（Windows）。** 行は、ほかのユーザーが変えられるフォルダー（チュートリアルのフォルダーか、その上のフォルダー）を示し、次の文で終わる。
+
+  ```text
+  (S-1-5-11) delete or replace what is in it. Correct the owner or the access of that folder, or use a folder elsewhere; removing this folder does not help.
+  ```
+
+  - **原因:** チュートリアルのフォルダーが、次のどちらかの場所にある。
+    - Authenticated Users（S-1-5-11）にフォルダーの変更を許すドライブ。
+    - ドライブのルートの直下のフォルダー（`C:\elm` など）か、その下。そのフォルダーも同じ権利を与える。
+  - **対処:**
+    1. チュートリアルのフォルダーをユーザーフォルダーの中に移す。
+    2. そこでターミナルを開く。
+    3. その `tools` フォルダーをもう一度 `PATH` に足す。
+    4. 同じ `elm-server` コマンドを打つ。
+- **長すぎるパス。** サーバーは次のように表示する。
+
+  ```text
+  error: The path of the administration socket …
+  ```
+
+  - **原因:** チュートリアルのフォルダーのパスが長すぎる。
+  - **対処:**
+    1. フォルダーを、ホームフォルダーの中のパスの短い場所に移す。
+    2. そこでターミナルを開く。
+    3. その `tools` フォルダーをもう一度 `PATH` に足す。
+    4. 同じ `elm-server` コマンドを打つ。
+
+### サーバーライセンスを発行する
+
+サーバーライセンスを発行する。機能 `pro` のシートを 2 つ含み、サーバーの鍵に紐付けたライセンスだ。`<server-key>` は、サーバーが表示したサムプリントに置き換える。43 文字すべてを正確に入れる。
 
 <!-- steps:run -->
 ```shell
@@ -218,14 +364,25 @@ token ID: FAKEjti000000000000002
 
 ## サーバーを起動する
 
-チュートリアルのフォルダーで 2 つ目のターミナルを開き、1 つ目のターミナルと同じ方法で、`tools` フォルダーをその `PATH` にも足す。`PATH` はターミナルごとに別だからだ。そこでサーバーを起動する。
+1. チュートリアルのフォルダーで 2 つ目のターミナルを開く。
+2. 1 つ目のターミナルと同じ方法で、`tools` フォルダーをその `PATH` にも足す。`PATH` はターミナルごとに別だからだ。
+3. そこでサーバーを起動する。
 
 <!-- steps:background ready=https://127.0.0.1:7070/v1/server/license -->
 ```shell
 elm-server --config server.json
 ```
 
-サーバーは動き続け、ログを表示する。各エントリーは、`info:` で始まってエントリーの出どころを示す行と、そのあとにインデントして続くメッセージからなる。最初のいくつかのエントリーは、サーバーが動く Web ホストが出す。待ち受けるアドレスとソケットのファイル、`Application started. Press Ctrl+C to shut down.`、ホスティング環境、`Content root path` だ。`Content root path` は `elm-server` の実行ファイルがあるフォルダーで、`server.json` の中のパスとは関係ない。探す行は `server.started` で、サーバーが起動したことを示す。
+サーバーは動き続け、ログを表示する。各エントリーは、`info:` で始まってエントリーの出どころを示す行と、そのあとにインデントして続くメッセージからなる。
+
+最初のいくつかのエントリーは、サーバーが動く Web ホストが出す。
+
+- 待ち受けるアドレスとソケットのファイル。
+- `Application started. Press Ctrl+C to shut down.`
+- ホスティング環境。
+- `Content root path`。これは `elm-server` の実行ファイルがあるフォルダーで、`server.json` の中のパスとは関係ない。
+
+探す行は `server.started` で、サーバーが起動したことを示す。
 
 ```text
 info: elm-server[1]
@@ -234,13 +391,35 @@ info: elm-server[1]
 
 最後の時刻は、`+00:00` が示すとおり UTC だ。
 
-ポート 7070 がふさがっていると、サーバーは代わりに、長いスタックトレースつきで失敗をログに出し、終了コード 1 で終わる。最後の行は `error: elm-server cannot listen on https://127.0.0.1:7070/ and` で始まり、`server-data` のソケットのファイル `admin.sock` を絶対パスで示し、`Failed to bind to address https://127.0.0.1:7070: address already in use.` で終わる。そのポートを使っているプログラムを止めてから、サーバーをもう一度起動する。
+起動してから最初のリースの期間（このライセンスでは 1 分）のあいだ、サーバーは新しいリースを拒否する。再起動のあと、それまでリースを保持していたアプリがリースを再登録するのに、その時間が要るからだ。
 
-起動してから最初のリースの期間（このライセンスでは 1 分）のあいだ、サーバーは新しいリースを拒否する。再起動のあと、それまでリースを保持していたアプリがリースを再登録するのに、その時間が要るからだ。サーバーは動かしたままにして、残りの手順は 1 つ目のターミナルで進める。アプリを作るあいだに、この 1 分のほとんどが過ぎる。
+サーバーは動かしたままにして、残りの手順は 1 つ目のターミナルで進める。アプリを作るあいだに、この 1 分のほとんどが過ぎる。
+
+### ポート 7070 がふさがっているとき
+
+サーバーは、長いスタックトレースつきで失敗をログに出し、終了コード 1 で終わる。最後の行は次のとおりだ。
+
+- 次の文で始まる。
+
+  ```text
+  error: elm-server cannot listen on https://127.0.0.1:7070/ and
+  ```
+
+- `server-data` のソケットのファイル `admin.sock` を絶対パスで示す。
+- 次の文で終わる。
+
+  ```text
+  Failed to bind to address https://127.0.0.1:7070: address already in use.
+  ```
+
+そのポートを使っているプログラムを止めてから、サーバーをもう一度起動する。
 
 ## アプリを作る
 
-フォルダー `app` にコンソールアプリを作り、`packages` から `ElasticLM.Client` パッケージを追加する。`ElasticLM.Licensing` も一緒に入る。`packages` にあるのはプレリリースのバージョンだけなので、`--prerelease` を付けてプレリリースのバージョンも選べるようにする。`--source packages` を付けると、`dotnet add` はバージョンを `packages` の中だけで探す。
+フォルダー `app` にコンソールアプリを作り、`packages` から `ElasticLM.Client` パッケージを追加する。`ElasticLM.Licensing` も一緒に入る。
+
+- `packages` にあるのはプレリリースのバージョンだけなので、`--prerelease` を付けてプレリリースのバージョンも選べるようにする。
+- `--source packages` を付けると、`dotnet add` はバージョンを `packages` の中だけで探す。
 
 <!-- steps:run -->
 ```shell
@@ -248,7 +427,10 @@ dotnet new console -o app
 dotnet add app package ElasticLM.Client --prerelease --source packages
 ```
 
-`dotnet add` は、パッケージのコピーを NuGet のグローバルパッケージフォルダーにも置く。その場所は `dotnet nuget locals global-packages --list` で表示でき、環境変数 `NUGET_PACKAGES` で場所を変えたときも同じように表示できる。このフォルダーには、このマシンのすべてのプロジェクトのパッケージが入っている。ElasticLM を試し終えたら、そこにある ElasticLM のフォルダー `elasticlm.licensing` と `elasticlm.client` だけを削除する。
+`dotnet add` は、パッケージのコピーを NuGet のグローバルパッケージフォルダーにも置く。
+
+- その場所は `dotnet nuget locals global-packages --list` で表示できる。環境変数 `NUGET_PACKAGES` で場所を変えたときも同じように表示できる。
+- このフォルダーには、このマシンのすべてのプロジェクトのパッケージが入っている。ElasticLM を試し終えたら、そこにある ElasticLM のフォルダー `elasticlm.licensing` と `elasticlm.client` だけを削除する。
 
 `app/Program.cs` の中身を、次のコードに置き換える。
 
@@ -350,15 +532,31 @@ static int Refused(LicenseError error)
 }
 ```
 
-アプリは、ルート公開鍵をトラストストア（アプリが信頼するルート鍵の集まり）に読み込み、製品 `acme-cad` とサーバー `https://127.0.0.1:7070/` に対する `LicenseClient` を作る。クライアントは、2 つ目の引数のデータフォルダーに自分のファイルを置く。置くのは、サーバーがこのアプリのコピーを見分けるためのクライアント自身のインストール鍵、最初に確かめたあとのサーバーの鍵の記録、借用だ。
+アプリは、ルート公開鍵をトラストストア（アプリが信頼するルート鍵の集まり）に読み込む。そして、製品 `acme-cad` とサーバー `https://127.0.0.1:7070/` に対する `LicenseClient` を作る。
+
+クライアントは、2 つ目の引数のデータフォルダーに、次のファイルを置く。
+
+- サーバーがこのアプリのコピーを見分けるための、クライアント自身のインストール鍵。
+- 最初に確かめたあとのサーバーの鍵の記録。
+- 借用。
 
 そのあとアプリは 3 つのリクエストを送る。どれも `WithRetryAsync` を通す。`WithRetryAsync` は、サーバーの起動から 1 分が過ぎるまでのあいだ、待ってから尋ね直す。
 
-1. `AcquireLeaseAsync` は、`pro` のシート 1 つのリースを受ける。最初のリクエストでは、クライアントはサーバーライセンスも取得し、ルート公開鍵で確かめる。こうしてサーバーは、ベンダーからシートを与えられたことを証明する。接続は HTTPS で、サーバーが自分のインストール鍵から作る自己署名証明書を使う。サーバーライセンスがその鍵を指しているので、クライアントはこの証明書を受け入れる。この仕組みは [TLS](../explanation/floating-licenses.md#tls) で説明している。リースは、返却するまでクライアントがバックグラウンドで更新する。
+1. `AcquireLeaseAsync` は、`pro` のシート 1 つのリースを受ける。
+   - 最初のリクエストでは、クライアントはサーバーライセンスも取得し、ルート公開鍵で確かめる。こうしてサーバーは、ベンダーからシートを与えられたことを証明する。
+   - 接続は HTTPS で、サーバーが自分のインストール鍵から作る自己署名証明書を使う。サーバーライセンスがその鍵を指しているので、クライアントはこの証明書を受け入れる。この仕組みは [TLS](../explanation/floating-licenses.md#tls) で説明している。
+   - リースは、返却するまでクライアントがバックグラウンドで更新する。
 2. `ReleaseLeaseAsync` はリースを返却する。これでシートはふたたび空く。
-3. `BorrowLeaseAsync` は、シートを 1 時間借用する。借用は更新しない。ネットワークがなくても期限が切れるまで有効で、クライアントはそれをデータフォルダーに保存する。
+3. `BorrowLeaseAsync` は、シートを 1 時間借用する。
+   - 借用は更新しない。ネットワークがなくても期限が切れるまで有効だ。
+   - クライアントは借用をデータフォルダーに保存する。
 
-最後に `await using` がクライアントを破棄し、まだ保持しているリースを返却する。借用は残る。`LeaseResult` は、リースを持つ `Acquired` か、エラーを持つ `Failed` のどちらかで、サーバーが拒否したときはアプリがエラーコードと理由を表示する。このアプリは、チュートリアルを短くするためにルート公開鍵をファイルから読む。実際のアプリは、`root.pub.pem` のテキストを文字列の定数などとしてコードに埋め込む。
+最後に次のことが起きる。
+
+- `await using` がクライアントを破棄し、まだ保持しているリースを返却する。借用は残る。
+- `LeaseResult` は、リースを持つ `Acquired` か、エラーを持つ `Failed` のどちらかだ。サーバーが拒否したときは、アプリがエラーコードと理由を表示する。
+
+このアプリは、チュートリアルを短くするためにルート公開鍵をファイルから読む。実際のアプリは、`root.pub.pem` のテキストを文字列の定数などとしてコードに埋め込む。
 
 ## アプリを動かす
 
@@ -369,7 +567,11 @@ static int Refused(LicenseError error)
 dotnet run --project app -- root.pub.pem client-data
 ```
 
-最初の `dotnet run` はアプリをビルドするので、何も表示しないまま数秒かかる。サーバーが起動してから 1 分経っていなければ、アプリはそのあと `waiting 48 s: the server is reclaiming leases after its start` のような行を表示して待つ。それから次のように表示する。
+最初の `dotnet run` はアプリをビルドするので、何も表示しないまま数秒かかる。
+
+サーバーが起動してから 1 分経っていなければ、アプリはそのあと `waiting 48 s: the server is reclaiming leases after its start` のような行を表示して待つ。
+
+それから次のように表示する。
 
 <!-- steps:expect -->
 ```text
@@ -377,7 +579,12 @@ leased: pro
 borrowed: pro for 1 hour
 ```
 
-そのあいだ、サーバーのターミナルにはリクエストが表示される。Web ホストは、リクエストごとに、`Executing endpoint 'HTTP: POST /v1/leases'` のように、リクエストが届いたエンドポイントを示す `info:` のエントリーを 2 つ出す。サーバーは、リースを貸し出したり返してもらったりするたびに、エントリーを 1 つ出す。その中に次の行がある。ここではほかの行を省き、ID は架空の値にしている。
+そのあいだ、サーバーのターミナルにはリクエストが表示される。
+
+- Web ホストは、リクエストごとに、`Executing endpoint 'HTTP: POST /v1/leases'` のように、リクエストが届いたエンドポイントを示す `info:` のエントリーを 2 つ出す。
+- サーバーは、リースを貸し出したり返してもらったりするたびに、エントリーを 1 つ出す。
+
+その中に次の行がある。ここではほかの行を省き、ID は架空の値にしている。
 
 ```text
       lease.acquired: FAKE-LEASE-ID-00000001 pro x1 for key FAKE-APP-KEY-00000000000000000000000000000A
@@ -385,18 +592,33 @@ borrowed: pro for 1 hour
       lease.acquired: FAKE-LEASE-ID-00000002 pro x1 for key FAKE-APP-KEY-00000000000000000000000000000A
 ```
 
-サーバーがリースを貸し出し、アプリがそれを返却し、サーバーが借用を貸し出した。ログでは借用も `lease.acquired` と呼ぶ。行の最後の鍵は、アプリのインストール鍵だ。サーバーがまだリースを再登録している最中に拒否したリクエスト、つまりアプリを待たせたリクエストには、`lease.acquired` のエントリーはない。
+3 つの行は、次のことを示す。
+
+1. サーバーがリースを貸し出した。
+2. アプリがそれを返却した。
+3. サーバーが借用を貸し出した。ログでは借用も `lease.acquired` と呼ぶ。
+
+行の最後の鍵は、アプリのインストール鍵だ。サーバーがまだリースを再登録している最中に拒否したリクエスト、つまりアプリを待たせたリクエストには、`lease.acquired` のエントリーはない。
+
+### アプリがエラーを表示したとき
 
 代わりにアプリがエラーコードを表示したときは、そのコードで、何が失敗したかがわかる。
 
 | コード | このチュートリアルで考えられる原因 | 対処 |
 | --- | --- | --- |
 | `ELM_NETWORK_ERROR` | サーバーが動いていないか、別のアドレスで待ち受けている。 | [サーバーを起動する](#サーバーを起動する)のとおりに 2 つ目のターミナルでサーバーを起動し、`server.json` の `listen` が `https://127.0.0.1:7070` であることを確かめる。 |
-| `ELM_NO_SEATS` | 1 時間以内にアプリを 2 回以上動かしたので、両方のシートが借用されている。 | 次の節を参照。 |
-| `ELM_SERVER_PIN_MISMATCH` | 前に動かしたあとで `server-data` を消したので、サーバーのインストール鍵が新しくなったが、`client-data` には古いサーバーの鍵が残っている。 | [サーバーを確かめる](#サーバーを確かめる)の最後に書いた方法で、最初からやり直す。 |
+| `ELM_NO_SEATS` | 1 時間以内にアプリを 2 回以上動かしたので、両方のシートが借用されている。 | 借用した 1 時間後に借用の期限が切れるまで待つか、[最初からやり直す](#最初からやり直す)のとおりにやり直す。 |
+| `ELM_SERVER_PIN_MISMATCH` | 前に動かしたあとで `server-data` を消したので、サーバーのインストール鍵が新しくなったが、`client-data` には古いサーバーの鍵が残っている。 | [サーバーを確かめる](#サーバーを確かめる)の中の[最初からやり直す](#最初からやり直す)のとおりにやり直す。 |
 | `ELM_UNTRUSTED_KEY` | 1 つ目の引数が、`signing.pub.pem` のような、`root.pub.pem` 以外の公開鍵になっている。 | `root.pub.pem` を渡す。 |
 
-アプリが `usage: app <root-public-key.pem> <data-folder>` と表示したときは、引数がちょうど 2 つではなかった。`error: A root key is not a P-256 public key in PEM.` で始まる行を表示したときは、1 つ目の引数が公開鍵のファイルではない。ファイルが見つからないという `error:` の行には、開こうとしたパスが出る。アクセスが拒否されたという `error:` の行は、たいてい 2 つの引数の順序が逆になっていることを示す。すべてのコードは[エラーコード](../reference/error-codes.md)に挙げている。
+アプリは、次のどれかの行を表示することもある。
+
+- `usage: app <root-public-key.pem> <data-folder>`: 引数がちょうど 2 つではなかった。
+- `error: A root key is not a P-256 public key in PEM.` で始まる行: 1 つ目の引数が公開鍵のファイルではない。
+- ファイルが見つからないという `error:` の行: 開こうとしたパスが出る。
+- アクセスが拒否されたという `error:` の行: たいてい 2 つの引数の順序が逆になっている。
+
+すべてのコードは[エラーコード](../reference/error-codes.md)に挙げている。
 
 ## サーバーを確かめる
 
@@ -416,13 +638,35 @@ leases: 1
   pro: 1 of 2 seats in use (2 with overage, 1 borrowed)
 ```
 
-これらの行の前には、製品、サーバーライセンスの ID とトークン ID、その有効期限、サーバーの鍵を表示する。`serving` は、サーバーがもうリースを再登録していないことを示す。起動後の 1 分が終わったか、それより前に再登録されたリースですべてのシートが埋まったかのどちらかだ。アプリが返却したリースはもうない。残っている 1 つのリースは借用で、1 時間後に期限が切れるまで、2 つのシートのうち 1 つを使う。ライセンスは上限を超えるシートを認めていないので、超過分を含めた上限も 2 だ。
+これらの行の前には、製品、サーバーライセンスの ID とトークン ID、その有効期限、サーバーの鍵を表示する。
 
-その 1 時間のうちにアプリを動かすたびに、借用するシートが 1 つ増える。2 回目で両方のシートが借用され、3 回目は `ELM_NO_SEATS: No seats are free for the feature.` と表示して終了コード 1 で終わる。借用したシートも使用中と数えるからだ。
+上の行は次のことを示す。
 
-サーバーを止める。2 つ目のターミナルで Ctrl+C を押す。サーバーは `Application is shutting down...` と `server.stopped: 1 leases were not returned` を表示して終わる。この 1 つのリースは借用だ。サーバーは借用の記録を `server-data` に残すので、ふたたび起動しても、借用の期限が切れるまではそれを数える。
+- `serving` は、サーバーがもうリースを再登録していないことを示す。起動後の 1 分が終わったか、それより前に再登録されたリースですべてのシートが埋まったかのどちらかだ。
+- アプリが返却したリースはもうない。残っている 1 つのリースは借用で、1 時間後に期限が切れるまで、2 つのシートのうち 1 つを使う。
+- ライセンスは上限を超えるシートを認めていないので、超過分を含めた上限も 2 だ。
 
-最初からやり直すには、サーバーを止めた状態で、チュートリアルのフォルダーを丸ごと消す。そうすれば、`server-data` にあるサーバーの借用の記録と、`client-data` にあるアプリの借用のファイルの両方が消える。そのあと、`tools` と `packages` へのダウンロードも含めて、[始める前に](#始める前に)からやり直す。`server-data` だけを消してはいけない。そうすると、サーバーが新しいインストール鍵を作るので、新しいサーバーライセンスが要る。また、古い `client-data` を持つアプリは、最初に確かめたサーバーの鍵を保持しているので、新しいサーバーを `ELM_SERVER_PIN_MISMATCH` で拒否する。
+その 1 時間のうちにアプリを動かすたびに、借用するシートが 1 つ増える。借用したシートも使用中と数えるので、次のようになる。
+
+- 2 回目で両方のシートが借用される。
+- 3 回目は `ELM_NO_SEATS: No seats are free for the feature.` と表示して終了コード 1 で終わる。
+
+### サーバーを止める
+
+2 つ目のターミナルで Ctrl+C を押す。サーバーは `Application is shutting down...` と `server.stopped: 1 leases were not returned` を表示して終わる。
+
+この 1 つのリースは借用だ。サーバーは借用の記録を `server-data` に残す。そのため、ふたたび起動しても、借用の期限が切れるまではそれを数える。
+
+### 最初からやり直す
+
+1. サーバーを止める。
+2. チュートリアルのフォルダーを丸ごと消す。そうすれば、`server-data` にあるサーバーの借用の記録と、`client-data` にあるアプリの借用のファイルの両方が消える。
+3. `tools` と `packages` へのダウンロードも含めて、[始める前に](#始める前に)からやり直す。
+
+`server-data` だけを消してはいけない。
+
+- そうすると、サーバーが新しいインストール鍵を作るので、新しいサーバーライセンスが要る。
+- 古い `client-data` を持つアプリは、最初に確かめたサーバーの鍵を保持しているので、新しいサーバーを `ELM_SERVER_PIN_MISMATCH` で拒否する。
 
 ## 作ったもの
 

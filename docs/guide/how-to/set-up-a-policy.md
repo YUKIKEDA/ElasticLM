@@ -4,7 +4,21 @@ sidebar_position: 1
 
 # Set up a policy
 
-This guide is for a vendor who runs `elm-service` and wants to decide the rules of the licenses they sell: how many devices may use one license, how long an app keeps working when it cannot refresh its license file, and whether the license is bound to devices or lends floating seats. A policy holds these rules, and every license made under it follows them. The guide starts where `elm-service` is running at `http://127.0.0.1:8080`, your terminal has one of its API keys in the environment variable `ELM_API_KEY`, and the service has a product with a feature. [Run the hosted activation service and activate a .NET app online](../tutorials/activate-an-app-online.md) sets all of this up; [Activation](../explanation/activation.md) explains products, policies, and licenses.
+This guide is for a vendor who runs `elm-service` and wants to decide the rules of the licenses they sell:
+
+- How many devices may use one license.
+- How long an app keeps working when it cannot refresh its license file.
+- Whether the license is bound to devices or lends floating seats.
+
+A policy holds these rules, and every license made under it follows them. [Activation](../explanation/activation.md) explains products, policies, and licenses.
+
+The guide starts where:
+
+- `elm-service` is running at `http://127.0.0.1:8080`.
+- Your terminal has one of its API keys in the environment variable `ELM_API_KEY`.
+- The service has a product with a feature.
+
+[Run the hosted activation service and activate a .NET app online](../tutorials/activate-an-app-online.md) sets all of this up.
 
 <!-- steps:after page=docs/guide/tutorials/activate-an-app-online.md -->
 
@@ -12,10 +26,18 @@ This guide is for a vendor who runs `elm-service` and wants to decide the rules 
 
 Type the commands in the folder of the tutorial, with its `tools` folder on your `PATH`.
 
-- If the service is stopped, start it again in a second terminal, as in [Start the service](../tutorials/activate-an-app-online.md#start-the-service).
-- If `ELM_API_KEY` is not set, for example because you closed the terminal, make a new API key with `elm-service setup --config service.json`, and read it into `ELM_API_KEY` as in [Set up the service](../tutorials/activate-an-app-online.md#set-up-the-service). `elm-service setup` makes a new key each time it runs, also while the service runs, and the keys it made before stay valid.
+Check two things first:
 
-The examples use the values of the tutorial: the product `acme-cad`, its feature `pro`, and the service at `http://127.0.0.1:8080`. Replace them with your own. In the files below, `<product-id>` is the `id` of your product, which this command lists with the product's `code`:
+- If the service is stopped, start it again in a second terminal, as in [Start the service](../tutorials/activate-an-app-online.md#start-the-service).
+- If `ELM_API_KEY` is not set, for example because you closed the terminal:
+  1. Make a new API key with `elm-service setup --config service.json`.
+  2. Read it into `ELM_API_KEY` as in [Set up the service](../tutorials/activate-an-app-online.md#set-up-the-service).
+
+  `elm-service setup` makes a new key each time it runs, also while the service runs. The keys it made before stay valid.
+
+The examples use the values of the tutorial: the product `acme-cad`, its feature `pro`, and the service at `http://127.0.0.1:8080`. Replace them with your own.
+
+In the files below, `<product-id>` is the `id` of your product. This command lists it with the product's `code`:
 
 <!-- steps:run -->
 ```shell
@@ -26,7 +48,9 @@ In the outputs below, the IDs, the license key, and the times are fake. On your 
 
 ## Choose the settings
 
-Every setting has a default, so a policy needs only a product and a name. Decide these settings for what you sell; [Policy settings](../explanation/activation.md#policy-settings) lists all of them, and [`POST /v1/admin/policies`](../reference/administration-api.md#post-v1adminpolicies) gives their ranges.
+Every setting has a default, so a policy needs only a product and a name.
+
+Decide these settings for what you sell:
 
 | You decide | Setting | Default |
 | --- | --- | --- |
@@ -37,11 +61,22 @@ Every setting has a default, so a policy needs only a product and a name. Decide
 | How many times devices may deactivate a license, in total | `deactivationLimit` | No limit |
 | Whether each device is activated (node-locked) or the service lends seats to the devices that run the app at the moment (cloud-floating) | `floating` | `none`: node-locked |
 
-Times are in seconds. All of these settings can change later, as in [Change a policy](#change-a-policy).
+Times are in seconds.
+
+- [Policy settings](../explanation/activation.md#policy-settings) lists all the settings.
+- [`POST /v1/admin/policies`](../reference/administration-api.md#post-v1adminpolicies) gives the ranges of the settings.
+
+All of these settings can change later, as in [Change a policy](#change-a-policy).
 
 ## Create a node-locked policy
 
-A node-locked policy binds each license to the devices that activate it. This one lets three devices use one license, for one year from its creation (31,622,400 seconds, 366 days), and lets an app keep working for 3 days (259,200 seconds) after its license file expires:
+A node-locked policy binds each license to the devices that activate it. This one:
+
+- Lets three devices use one license.
+- Makes each license last one year from its creation (31,622,400 seconds, 366 days).
+- Lets an app keep working for 3 days (259,200 seconds) after its license file expires.
+
+Create its file, and send it:
 
 <!-- steps:file path=three-devices-policy.json -->
 ```json
@@ -59,7 +94,9 @@ elm admin request POST /v1/admin/policies --body three-devices-policy.json --url
 {"id":"01960000-0000-7000-8000-000000000203","productId":"01960000-0000-7000-8000-000000000101","name":"Standard, 3 devices","licenseKind":"standard","binding":"nodeLocked","maxActivations":3,"deactivationLimit":null,"expirationBasis":"fromIssue","duration":31622400,"tokenLifetime":2592000,"refreshWindow":1728000,"gracePeriod":259200,"fingerprintMatching":"any","cloneStrategy":"deny","floating":"none","leaseDuration":600,"overage":null,"borrowLimit":null,"borrowReturnLimit":2,"serverBorrowReturnLimit":10000,"clientInfoStrategy":"none","trialDuration":1209600,"trialDailyLimit":1000,"createdAt":"2026-01-15T09:30:00Z","updatedAt":"2026-01-15T09:30:00Z"}
 ```
 
-Its `id` is `<three-devices-policy-id>` below. A license under it is activated like the license of the tutorial. Create one:
+Its `id` is `<three-devices-policy-id>` below.
+
+A license under it is activated like the license of the tutorial. Create one:
 
 <!-- steps:file path=three-devices-license.json -->
 ```json
@@ -77,11 +114,22 @@ elm admin request POST /v1/admin/licenses --body three-devices-license.json --ur
 {"id":"01960000-0000-7000-8000-000000000302","productId":"01960000-0000-7000-8000-000000000101","policyId":"01960000-0000-7000-8000-000000000203","name":"Second customer","features":[{"code":"pro","ver":null,"seats":null,"expiresAt":null}],"maxActivations":null,"state":"active","createdAt":"2026-01-15T09:30:00Z","expiresAt":"2027-01-16T09:30:00Z","suspendedAt":null,"revokedAt":null,"meta":{},"deactivations":0,"key":"ELM-FAKE0-0000K-EY000-00001"}
 ```
 
-Its `expiresAt` is 366 days after its creation, from the policy's `duration`, and its `maxActivations` is `null`: the policy's value applies. A license can set its own value instead, such as `"maxActivations":5` in its file, for a customer who bought more devices.
+- Its `expiresAt` is 366 days after its creation, from the policy's `duration`.
+- Its `maxActivations` is `null`: the policy's value applies.
+
+A license can set its own value instead, such as `"maxActivations":5` in its file, for a customer who bought more devices.
 
 ## Create a cloud-floating policy
 
-With `floating` `cloud`, licenses are not activated. Instead, the service lends each device that runs the app a lease on a seat, for a short time that the app renews while it runs, and a license has a number of seats for each feature. [Floating licenses](../explanation/floating-licenses.md) explains leases. This policy makes leases of 10 minutes (600 seconds, the default):
+With `floating` `cloud`, licenses are not activated. Instead:
+
+- The service lends each device that runs the app a lease on a seat.
+- A lease lasts a short time, which the app renews while it runs.
+- A license has a number of seats for each feature.
+
+[Floating licenses](../explanation/floating-licenses.md) explains leases.
+
+This policy makes leases of 10 minutes (600 seconds, the default):
 
 <!-- steps:file path=floating-policy.json -->
 ```json
@@ -93,7 +141,14 @@ With `floating` `cloud`, licenses are not activated. Instead, the service lends 
 elm admin request POST /v1/admin/policies --body floating-policy.json --url http://127.0.0.1:8080
 ```
 
-In its answer, `floating` is `cloud`, and `binding` stays `nodeLocked`, the default: for a cloud-floating policy, `floating` decides how devices hold a license (through leases), and `binding` does not apply. Its `id` is `<floating-policy-id>` below. Each feature of a license under it needs `seats`, the number of devices that may hold a lease at once. Create a license with 5 seats of `pro`:
+In its answer:
+
+- `floating` is `cloud`.
+- `binding` stays `nodeLocked`, the default. For a cloud-floating policy, `floating` decides how devices hold a license (through leases), and `binding` does not apply.
+
+Its `id` is `<floating-policy-id>` below.
+
+Each feature of a license under it needs `seats`, the number of devices that may hold a lease at once. Create a license with 5 seats of `pro`:
 
 <!-- steps:file path=floating-license.json -->
 ```json
@@ -111,7 +166,7 @@ elm admin request POST /v1/admin/licenses --body floating-license.json --url htt
 {"id":"01960000-0000-7000-8000-000000000303","productId":"01960000-0000-7000-8000-000000000101","policyId":"01960000-0000-7000-8000-000000000204","name":"Team","features":[{"code":"pro","ver":null,"seats":5,"expiresAt":null}],"maxActivations":null,"state":"active","createdAt":"2026-01-15T09:30:00Z","expiresAt":null,"suspendedAt":null,"revokedAt":null,"meta":{},"deactivations":0,"key":"ELM-FAKE0-0000K-EY000-00002"}
 ```
 
-An app takes leases with `LicenseClient`, not with `ActivationClient`; the [.NET API](../reference/dotnet-api.md) describes both.
+An app takes leases with `LicenseClient`, not with `ActivationClient`. The [.NET API](../reference/dotnet-api.md) describes both.
 
 ## Change a policy
 
@@ -133,7 +188,23 @@ elm admin request PATCH /v1/admin/policies/<three-devices-policy-id> --body poli
 {"id":"01960000-0000-7000-8000-000000000203","productId":"01960000-0000-7000-8000-000000000101","name":"Standard, 3 devices","licenseKind":"standard","binding":"nodeLocked","maxActivations":5,"deactivationLimit":null,"expirationBasis":"fromIssue","duration":31622400,"tokenLifetime":2592000,"refreshWindow":1728000,"gracePeriod":604800,"fingerprintMatching":"any","cloneStrategy":"deny","floating":"none","leaseDuration":600,"overage":null,"borrowLimit":null,"borrowReturnLimit":2,"serverBorrowReturnLimit":10000,"clientInfoStrategy":"none","trialDuration":1209600,"trialDailyLimit":1000,"createdAt":"2026-01-15T09:30:00Z","updatedAt":"2026-01-15T09:31:00Z"}
 ```
 
-A change applies to every license under the policy from the next license file or lease that the service issues; the files and leases already issued keep their values until they expire. A new `duration` applies to licenses created after the change and, under `fromFirstActivation`, to a license without an expiry at its next activation or cloud lease; licenses that already have an expiry keep it. `productId`, `licenseKind`, and `binding` cannot change: the service answers `ELM_INVALID_ARGUMENT`. To change those, create another policy, and create new licenses under it.
+### When a change applies
+
+- A change applies to every license under the policy from the next license file or lease that the service issues.
+- The files and leases already issued keep their values until they expire.
+
+A new `duration` applies to:
+
+- Licenses created after the change.
+- A license that has no expiry yet, under `fromFirstActivation`. The new `duration` applies to it at its next activation or cloud lease.
+
+Licenses that already have an expiry keep it.
+
+### What cannot change
+
+`productId`, `licenseKind`, and `binding` cannot change: the service answers `ELM_INVALID_ARGUMENT`. To change those, create another policy, and create new licenses under it.
+
+## List the policies
 
 To see the policies of your product, with their settings:
 
@@ -142,7 +213,9 @@ To see the policies of your product, with their settings:
 elm admin request GET "/v1/admin/policies?productId=<product-id>" --url http://127.0.0.1:8080
 ```
 
-The answer is one line of JSON with the policies in `items`. Each request is in the service's audit log, as [Audit log](../reference/administration-api.md#audit-log) describes.
+The answer is one line of JSON with the policies in `items`.
+
+Each request is in the service's audit log, as [Audit log](../reference/administration-api.md#audit-log) describes.
 
 ## See also
 

@@ -4,7 +4,21 @@ sidebar_position: 1
 
 # ポリシーを設定する
 
-このガイドは、`elm-service` を運用するベンダーが、販売するライセンスの規則を決めるためのものだ。決めるのは、1 つのライセンスを何台のデバイスで使えるか、アプリがライセンスファイルを更新できないときにどれだけ動き続けるか、ライセンスをデバイスに紐付けるか、それともフローティングのシートを貸し出すか、だ。これらの規則はポリシーが持ち、その下で作るライセンスはすべてその規則に従う。このガイドは、`elm-service` が `http://127.0.0.1:8080` で動いていて、ターミナルの環境変数 `ELM_API_KEY` にサービスの API キーが 1 つ入っていて、サービスに機能を持つ製品がある状態から始める。[SaaS 型のアクティベーションサービスを動かして .NET のアプリをオンラインでアクティベーションする](../tutorials/activate-an-app-online.md)で、これをすべて準備できる。製品、ポリシー、ライセンスについては[アクティベーション](../explanation/activation.md)で説明している。
+このガイドは、`elm-service` を運用するベンダーが、販売するライセンスの規則を決めるためのものだ。決めるのは次のことだ。
+
+- 1 つのライセンスを何台のデバイスで使えるか。
+- アプリがライセンスファイルを更新できないときに、どれだけ動き続けるか。
+- ライセンスをデバイスに紐付けるか、それともフローティングのシートを貸し出すか。
+
+これらの規則はポリシーが持ち、その下で作るライセンスはすべてその規則に従う。製品、ポリシー、ライセンスについては[アクティベーション](../explanation/activation.md)で説明している。
+
+このガイドは、次の状態から始める。
+
+- `elm-service` が `http://127.0.0.1:8080` で動いている。
+- ターミナルの環境変数 `ELM_API_KEY` に、サービスの API キーが 1 つ入っている。
+- サービスに、機能を持つ製品がある。
+
+[SaaS 型のアクティベーションサービスを動かして .NET のアプリをオンラインでアクティベーションする](../tutorials/activate-an-app-online.md)で、これをすべて準備できる。
 
 <!-- steps:after page=docs/guide/tutorials/activate-an-app-online.md -->
 
@@ -12,10 +26,18 @@ sidebar_position: 1
 
 コマンドは、チュートリアルのフォルダーで、その `tools` フォルダーを `PATH` に足した状態で打つ。
 
-- サービスが止まっていたら、[サービスを起動する](../tutorials/activate-an-app-online.md#サービスを起動する)のとおりに、2 つ目のターミナルでもう一度起動する。
-- ターミナルを閉じたなどの理由で `ELM_API_KEY` が設定されていなければ、`elm-service setup --config service.json` で新しい API キーを作り、[サービスを準備する](../tutorials/activate-an-app-online.md#サービスを準備する)のとおりに `ELM_API_KEY` に読み込む。`elm-service setup` は、サービスが動いているときも含め、実行するたびに新しいキーを作る。前に作ったキーも有効なままだ。
+先に 2 つのことを確かめる。
 
-例では、チュートリアルの値を使う。製品 `acme-cad`、その機能 `pro`、`http://127.0.0.1:8080` のサービスだ。自分の値に置き換える。下のファイルの `<product-id>` は製品の `id` で、次のコマンドで製品の `code` と一緒に一覧できる。
+- サービスが止まっていたら、[サービスを起動する](../tutorials/activate-an-app-online.md#サービスを起動する)のとおりに、2 つ目のターミナルでもう一度起動する。
+- ターミナルを閉じたなどの理由で `ELM_API_KEY` が設定されていなければ、次のようにする。
+  1. `elm-service setup --config service.json` で新しい API キーを作る。
+  2. [サービスを準備する](../tutorials/activate-an-app-online.md#サービスを準備する)のとおりに、それを `ELM_API_KEY` に読み込む。
+
+  `elm-service setup` は、サービスが動いているときも含め、実行するたびに新しいキーを作る。前に作ったキーも有効なままだ。
+
+例では、チュートリアルの値を使う。製品 `acme-cad`、その機能 `pro`、`http://127.0.0.1:8080` のサービスだ。自分の値に置き換える。
+
+下のファイルの `<product-id>` は製品の `id` だ。次のコマンドで、製品の `code` と一緒に一覧できる。
 
 <!-- steps:run -->
 ```shell
@@ -26,7 +48,9 @@ elm admin request GET /v1/admin/products --url http://127.0.0.1:8080
 
 ## 設定を選ぶ
 
-どの設定にも既定の値があるので、ポリシーに要るのは製品と名前だけだ。販売するものに合わせて、次の設定を決める。すべての設定は[ポリシーの設定](../explanation/activation.md#ポリシーの設定)に挙げていて、それぞれの範囲は [`POST /v1/admin/policies`](../reference/administration-api.md#post-v1adminpolicies) にある。
+どの設定にも既定の値があるので、ポリシーに要るのは製品と名前だけだ。
+
+販売するものに合わせて、次の設定を決める。
 
 | 決めること | 設定 | 既定 |
 | --- | --- | --- |
@@ -37,11 +61,22 @@ elm admin request GET /v1/admin/products --url http://127.0.0.1:8080
 | デバイスがライセンスのアクティベーションを解除できる回数の合計 | `deactivationLimit` | 無制限 |
 | デバイスごとにアクティベーションする（ノードロック）か、その時点でアプリを動かしているデバイスにサービスがシートを貸し出す（クラウドのフローティング）か | `floating` | `none`: ノードロック |
 
-時間は秒で指定する。どの設定も、[ポリシーを変える](#ポリシーを変える)のとおり、あとで変えられる。
+時間は秒で指定する。
+
+- すべての設定は[ポリシーの設定](../explanation/activation.md#ポリシーの設定)に挙げている。
+- それぞれの範囲は [`POST /v1/admin/policies`](../reference/administration-api.md#post-v1adminpolicies) にある。
+
+どの設定も、[ポリシーを変える](#ポリシーを変える)のとおり、あとで変えられる。
 
 ## ノードロックのポリシーを作る
 
-ノードロックのポリシーは、各ライセンスを、それをアクティベーションしたデバイスに紐付ける。次のポリシーでは、1 つのライセンスを 3 台のデバイスで使え、ライセンスは作成から 1 年（31,622,400 秒、366 日）有効で、ライセンスファイルの期限が切れたあともアプリが 3 日（259,200 秒）動き続けられる。
+ノードロックのポリシーは、各ライセンスを、それをアクティベーションしたデバイスに紐付ける。このポリシーは、次のように決める。
+
+- 1 つのライセンスを 3 台のデバイスで使える。
+- 各ライセンスは、作成から 1 年（31,622,400 秒、366 日）有効だ。
+- ライセンスファイルの期限が切れたあとも、アプリが 3 日（259,200 秒）動き続けられる。
+
+ファイルを作って送る。
 
 <!-- steps:file path=three-devices-policy.json -->
 ```json
@@ -59,7 +94,9 @@ elm admin request POST /v1/admin/policies --body three-devices-policy.json --url
 {"id":"01960000-0000-7000-8000-000000000203","productId":"01960000-0000-7000-8000-000000000101","name":"Standard, 3 devices","licenseKind":"standard","binding":"nodeLocked","maxActivations":3,"deactivationLimit":null,"expirationBasis":"fromIssue","duration":31622400,"tokenLifetime":2592000,"refreshWindow":1728000,"gracePeriod":259200,"fingerprintMatching":"any","cloneStrategy":"deny","floating":"none","leaseDuration":600,"overage":null,"borrowLimit":null,"borrowReturnLimit":2,"serverBorrowReturnLimit":10000,"clientInfoStrategy":"none","trialDuration":1209600,"trialDailyLimit":1000,"createdAt":"2026-01-15T09:30:00Z","updatedAt":"2026-01-15T09:30:00Z"}
 ```
 
-`id` が、下の `<three-devices-policy-id>` だ。このポリシーのライセンスは、チュートリアルのライセンスと同じようにアクティベーションする。ライセンスを作る。
+`id` が、下の `<three-devices-policy-id>` だ。
+
+このポリシーのライセンスは、チュートリアルのライセンスと同じようにアクティベーションする。ライセンスを作る。
 
 <!-- steps:file path=three-devices-license.json -->
 ```json
@@ -77,11 +114,22 @@ elm admin request POST /v1/admin/licenses --body three-devices-license.json --ur
 {"id":"01960000-0000-7000-8000-000000000302","productId":"01960000-0000-7000-8000-000000000101","policyId":"01960000-0000-7000-8000-000000000203","name":"Second customer","features":[{"code":"pro","ver":null,"seats":null,"expiresAt":null}],"maxActivations":null,"state":"active","createdAt":"2026-01-15T09:30:00Z","expiresAt":"2027-01-16T09:30:00Z","suspendedAt":null,"revokedAt":null,"meta":{},"deactivations":0,"key":"ELM-FAKE0-0000K-EY000-00001"}
 ```
 
-`expiresAt` は、ポリシーの `duration` により、作成の 366 日後になる。`maxActivations` は `null` で、ポリシーの値が使われる。より多くのデバイスを購入した顧客には、ファイルに `"maxActivations":5` と書くなどして、ライセンスに独自の値を設定することもできる。
+- `expiresAt` は、ポリシーの `duration` により、作成の 366 日後になる。
+- `maxActivations` は `null` で、ポリシーの値が使われる。
+
+より多くのデバイスを購入した顧客には、ファイルに `"maxActivations":5` と書くなどして、ライセンスに独自の値を設定することもできる。
 
 ## クラウドのフローティングのポリシーを作る
 
-`floating` を `cloud` にすると、ライセンスをアクティベーションしない。代わりにサービスは、アプリを動かす各デバイスに、シートのリースを短い期間だけ貸し出す。アプリは、動いているあいだリースを更新する。ライセンスは、機能ごとにシートの数を持つ。リースについては[フローティングライセンス](../explanation/floating-licenses.md)で説明している。次のポリシーは、10 分（600 秒、既定の値）のリースを作る。
+`floating` を `cloud` にすると、ライセンスをアクティベーションしない。代わりに、次のようになる。
+
+- サービスは、アプリを動かす各デバイスに、シートのリースを貸し出す。
+- リースの期間は短く、アプリは動いているあいだリースを更新する。
+- ライセンスは、機能ごとにシートの数を持つ。
+
+リースについては[フローティングライセンス](../explanation/floating-licenses.md)で説明している。
+
+次のポリシーは、10 分（600 秒、既定の値）のリースを作る。
 
 <!-- steps:file path=floating-policy.json -->
 ```json
@@ -93,7 +141,14 @@ elm admin request POST /v1/admin/licenses --body three-devices-license.json --ur
 elm admin request POST /v1/admin/policies --body floating-policy.json --url http://127.0.0.1:8080
 ```
 
-レスポンスでは、`floating` が `cloud` になり、`binding` は既定の `nodeLocked` のままだ。クラウドのフローティングのポリシーでは、デバイスがライセンスをどう保持するか（リースで保持する）を `floating` が決め、`binding` は使われない。`id` が、下の `<floating-policy-id>` だ。このポリシーのライセンスの各機能には、同時にリースを保持できるデバイスの台数である `seats` が要る。`pro` のシートを 5 つ持つライセンスを作る。
+レスポンスでは、次のようになっている。
+
+- `floating` が `cloud` になる。
+- `binding` は既定の `nodeLocked` のままだ。クラウドのフローティングのポリシーでは、デバイスがライセンスをどう保持するか（リースで保持する）を `floating` が決め、`binding` は使われない。
+
+`id` が、下の `<floating-policy-id>` だ。
+
+このポリシーのライセンスの各機能には、同時にリースを保持できるデバイスの台数である `seats` が要る。`pro` のシートを 5 つ持つライセンスを作る。
 
 <!-- steps:file path=floating-license.json -->
 ```json
@@ -133,7 +188,23 @@ elm admin request PATCH /v1/admin/policies/<three-devices-policy-id> --body poli
 {"id":"01960000-0000-7000-8000-000000000203","productId":"01960000-0000-7000-8000-000000000101","name":"Standard, 3 devices","licenseKind":"standard","binding":"nodeLocked","maxActivations":5,"deactivationLimit":null,"expirationBasis":"fromIssue","duration":31622400,"tokenLifetime":2592000,"refreshWindow":1728000,"gracePeriod":604800,"fingerprintMatching":"any","cloneStrategy":"deny","floating":"none","leaseDuration":600,"overage":null,"borrowLimit":null,"borrowReturnLimit":2,"serverBorrowReturnLimit":10000,"clientInfoStrategy":"none","trialDuration":1209600,"trialDailyLimit":1000,"createdAt":"2026-01-15T09:30:00Z","updatedAt":"2026-01-15T09:31:00Z"}
 ```
 
-変更は、サービスが次に発行するライセンスファイルかリースから、そのポリシーのすべてのライセンスに反映される。発行済みのファイルとリースは、期限が切れるまで元の値のままだ。新しい `duration` は、変更のあとに作ったライセンスに反映される。`fromFirstActivation` のときは、期限のないライセンスにも、次のアクティベーションかクラウドのリースのときに反映される。すでに期限のあるライセンスは、その期限のままだ。`productId`、`licenseKind`、`binding` は変えられず、変えようとするとサービスは `ELM_INVALID_ARGUMENT` を返す。これらを変えるには、別のポリシーを作り、その下で新しいライセンスを作る。
+### 変更が反映されるとき
+
+- 変更は、サービスが次に発行するライセンスファイルかリースから、そのポリシーのすべてのライセンスに反映される。
+- 発行済みのファイルとリースは、期限が切れるまで元の値のままだ。
+
+新しい `duration` は、次のライセンスに反映される。
+
+- 変更のあとに作ったライセンス。
+- `fromFirstActivation` のもとで、まだ期限のないライセンス。新しい `duration` は、次のアクティベーションかクラウドのリースのときに反映される。
+
+すでに期限のあるライセンスは、その期限のままだ。
+
+### 変えられない設定
+
+`productId`、`licenseKind`、`binding` は変えられず、変えようとするとサービスは `ELM_INVALID_ARGUMENT` を返す。これらを変えるには、別のポリシーを作り、その下で新しいライセンスを作る。
+
+## ポリシーを一覧する
 
 製品のポリシーを、その設定とともに見るには、次のコマンドを打つ。
 
@@ -142,7 +213,9 @@ elm admin request PATCH /v1/admin/policies/<three-devices-policy-id> --body poli
 elm admin request GET "/v1/admin/policies?productId=<product-id>" --url http://127.0.0.1:8080
 ```
 
-レスポンスは 1 行の JSON で、ポリシーは `items` に入っている。各リクエストは、[監査ログ](../reference/administration-api.md#監査ログ)のとおり、サービスの監査ログに残る。
+レスポンスは 1 行の JSON で、ポリシーは `items` に入っている。
+
+各リクエストは、[監査ログ](../reference/administration-api.md#監査ログ)のとおり、サービスの監査ログに残る。
 
 ## 関連するページ
 

@@ -4,7 +4,17 @@ sidebar_position: 2
 
 # Run the hosted activation service and activate a .NET app online
 
-In this tutorial you run `elm-service`, the hosted activation service that the vendor runs, create a product with a trial and a license in it through its administration API, and write a small .NET console app that starts a trial on your machine and then activates with the license's key. Activation binds a license to one device, which then keeps a license file from the service; [Activation](../explanation/activation.md) explains it. The tutorial is for anyone new to ElasticLM who can use a terminal and the `dotnet` command, and it stands alone: you do not need to have done another tutorial first.
+This tutorial is for anyone new to ElasticLM who can use a terminal and the `dotnet` command. In it you run `elm-service`, the hosted activation service that the vendor runs, and activate a .NET app with it.
+
+Activation binds a license to one device, which then keeps a license file from the service. [Activation](../explanation/activation.md) explains it.
+
+In this tutorial you:
+
+- Run `elm-service`.
+- Create a product with a trial and a license in it, through its administration API.
+- Write a small .NET console app that starts a trial on your machine and then activates with the license's key.
+
+The tutorial stands alone: you do not need to have done another tutorial first.
 
 The figure shows the programs you run and the requests between them:
 
@@ -30,34 +40,77 @@ sequenceDiagram
 You need:
 
 - The .NET 10 SDK. `dotnet --list-sdks` must list a version that starts with `10.`.
-- The port 8080 free on your machine: the service listens on it. In PowerShell, `Get-NetTCPConnection -LocalPort 8080 -ErrorAction SilentlyContinue` prints nothing when the port is free; on Linux and macOS, `lsof -i :8080` prints nothing.
-- The [GitHub CLI](https://cli.github.com/), `gh`, to check the files you download; nothing else in this tutorial uses it.
-- On Windows, PowerShell 7.1 or later, which the tutorial uses to read secret values without showing them. `$PSVersionTable.PSVersion` shows the version.
+- The port 8080 free on your machine: the service listens on it. When the port is free, these commands print nothing:
+  - In PowerShell: `Get-NetTCPConnection -LocalPort 8080 -ErrorAction SilentlyContinue`
+  - On Linux and macOS: `lsof -i :8080`
+- The [GitHub CLI](https://cli.github.com/), `gh`, to check the files you download. Nothing else in this tutorial uses it.
+- On Windows, PowerShell 7.1 or later. The tutorial uses it to read secret values without showing them. `$PSVersionTable.PSVersion` shows the version.
 
-Create an empty folder for this tutorial. Open a terminal in that folder and type every command of this page there.
+Create an empty folder for this tutorial. Open a terminal in that folder. Type every command of this page there.
 
-You download the `elm` tool, `elm-service`, and the `ElasticLM.Licensing` and `ElasticLM.Client` packages from a GitHub prerelease. Open the [Releases page](https://github.com/YUKIKEDA/ElasticLM/releases) and take the newest release marked "Pre-release". The release that GitHub marks "Latest" is never a prerelease, so do not go by that mark.
+### Download the files
 
-From the release's Assets, save these files in the tutorial folder:
+You download the `elm` tool, `elm-service`, and the `ElasticLM.Licensing` and `ElasticLM.Client` packages from a GitHub prerelease.
 
-- The archives `elm-<version>-<RID>` and `elm-service-<version>-<RID>` for your system, where `<RID>` is one of `win-x64`, `win-arm64`, `linux-x64`, `linux-arm64`, `linux-musl-x64`, `osx-arm64`, and `osx-x64`. They are `.zip` files for Windows and `.tar.gz` files for the others. Take the archives whose names do not end in `-symbols`: those hold only debug symbols.
-- `ElasticLM.Client.<version>.nupkg` and `ElasticLM.Licensing.<version>.nupkg`. Your app uses `ElasticLM.Client`, which depends on `ElasticLM.Licensing`, so you need both. You do not need the `.snupkg` files of the same names, which hold the packages' debug symbols.
-- `SHA256SUMS`, the list of the files' hashes.
+1. Open the [Releases page](https://github.com/YUKIKEDA/ElasticLM/releases) and take the newest release marked "Pre-release". The release that GitHub marks "Latest" is never a prerelease, so do not go by that mark.
+2. From the release's Assets, save these files in the tutorial folder:
+   - The archives `elm-<version>-<RID>` and `elm-service-<version>-<RID>` for your system.
+     - `<RID>` is one of `win-x64`, `win-arm64`, `linux-x64`, `linux-arm64`, `linux-musl-x64`, `osx-arm64`, and `osx-x64`.
+     - They are `.zip` files for Windows and `.tar.gz` files for the others.
+     - Take the archives whose names do not end in `-symbols`: those hold only debug symbols.
+   - `ElasticLM.Client.<version>.nupkg` and `ElasticLM.Licensing.<version>.nupkg`.
+     - Your app uses `ElasticLM.Client`, which depends on `ElasticLM.Licensing`, so you need both.
+     - You do not need the `.snupkg` files of the same names, which hold the packages' debug symbols.
+   - `SHA256SUMS`, the list of the files' hashes.
+3. Before you extract or use anything, check the archives and the packages in the tutorial folder as described in [Checking a download](https://github.com/YUKIKEDA/ElasticLM/blob/main/SECURITY.md#checking-a-download) in `SECURITY.md`. That section also says how to run a downloaded program on macOS, and which Linux and macOS versions the programs need.
 
-Before you extract or use anything, check the archives and the packages in the tutorial folder as described in [Checking a download](https://github.com/YUKIKEDA/ElasticLM/blob/main/SECURITY.md#checking-a-download) in `SECURITY.md`. That section also says how to run a downloaded program on macOS, and which Linux and macOS versions the programs need.
+### Put the files in place
 
-Extract both archives into a folder named `tools`. In PowerShell on Windows, type `Expand-Archive elm-<version>-<RID>.zip -DestinationPath tools` and then `Expand-Archive elm-service-<version>-<RID>.zip -DestinationPath tools -Force`: each archive holds the same `LICENSE` file, and `-Force` lets the second one overwrite it. On Linux and macOS, type `mkdir -p tools`, then `tar -xzf elm-<version>-<RID>.tar.gz -C tools` and `tar -xzf elm-service-<version>-<RID>.tar.gz -C tools`. `tools` then holds `elm` and `elm-service` (`elm.exe` and `elm-service.exe` on Windows): `elm` is the command-line tool that creates keys and calls the service's administration API, and `elm-service` is the service.
+1. Extract both archives into a folder named `tools`.
+   - In PowerShell on Windows:
+
+     ```powershell
+     Expand-Archive elm-<version>-<RID>.zip -DestinationPath tools
+     Expand-Archive elm-service-<version>-<RID>.zip -DestinationPath tools -Force
+     ```
+
+     Each archive holds the same `LICENSE` file, and `-Force` lets the second one overwrite it.
+   - On Linux and macOS:
+
+     ```shell
+     mkdir -p tools
+     tar -xzf elm-<version>-<RID>.tar.gz -C tools
+     tar -xzf elm-service-<version>-<RID>.tar.gz -C tools
+     ```
+
+   `tools` then holds `elm` and `elm-service` (`elm.exe` and `elm-service.exe` on Windows):
+   - `elm` is the command-line tool that creates keys and calls the service's administration API.
+   - `elm-service` is the service.
 
 <!-- steps:prebuilt name=elm -->
 <!-- steps:prebuilt name=elm-service -->
 
-Add the `tools` folder to your `PATH` in this terminal, so that the commands `elm` and `elm-service` run the programs in it. In PowerShell on Windows, type `$env:PATH = "$PWD/tools;$env:PATH"`; in Bash or zsh, type `export PATH="$PWD/tools:$PATH"`.
+2. Add the `tools` folder to your `PATH` in this terminal, so that the commands `elm` and `elm-service` run the programs in it.
+   - In PowerShell on Windows, type `$env:PATH = "$PWD/tools;$env:PATH"`.
+   - In Bash or zsh, type `export PATH="$PWD/tools:$PATH"`.
+3. Move the two packages into a folder named `packages`.
+   - In PowerShell:
 
-Move the two packages into a folder named `packages`. In PowerShell, type `New-Item -ItemType Directory packages | Out-Null` and then `Move-Item ElasticLM.*.nupkg packages`; in Bash or zsh, type `mkdir -p packages` and then `mv ElasticLM.*.nupkg packages/`.
+     ```powershell
+     New-Item -ItemType Directory packages | Out-Null
+     Move-Item ElasticLM.*.nupkg packages
+     ```
+
+   - In Bash or zsh:
+
+     ```shell
+     mkdir -p packages
+     mv ElasticLM.*.nupkg packages/
+     ```
 
 <!-- steps:prebuilt name=packages -->
 
-Create a file named `nuget.config` in the tutorial folder with this content. It makes your app take the packages whose names start with `ElasticLM.` from `packages` only, and every other package from nuget.org. The path `packages` is relative to the folder of `nuget.config`. The ElasticLM packages you use come from the GitHub prerelease, and a package of the same name on nuget.org would not be ElasticLM's; the mapping makes sure such a package is never used.
+4. Create a file named `nuget.config` in the tutorial folder with this content:
 
 <!-- steps:file path=nuget.config -->
 ```xml
@@ -79,11 +132,39 @@ Create a file named `nuget.config` in the tutorial folder with this content. It 
 </configuration>
 ```
 
+What the file does:
+
+- It makes your app take the packages whose names start with `ElasticLM.` from `packages` only, and every other package from nuget.org.
+- The path `packages` is relative to the folder of `nuget.config`.
+- The ElasticLM packages you use come from the GitHub prerelease. A package of the same name on nuget.org would not be ElasticLM's, and the mapping makes sure such a package is never used.
+
 ## Create the keys
 
-You need two keys: a root key, which your app trusts, and a signing key, with which the service signs the license files it issues. The root key certifies the signing key, so that your app accepts what the signing key signs.
+You need two keys:
 
-`elm` keeps each private key in a file encrypted with a passphrase. When it creates a key, it asks for a new passphrase, at least 12 characters long, and asks you to repeat it. When a later command uses the key, it asks for that passphrase again. Nothing is shown while you type it. Use the same passphrase for both keys in this tutorial. If the environment variable `ELM_KEY_PASSPHRASE` is set, `elm` takes the passphrase from it and does not ask, so the lines that ask for it in the outputs below do not appear. To set it in this terminal, type `$env:ELM_KEY_PASSPHRASE = '<passphrase>'` in PowerShell, or `export ELM_KEY_PASSPHRASE='<passphrase>'` in Bash or zsh. This is for scripts and terminals where nobody can type; in real use, do not keep a passphrase in a script. See [Passphrases](../reference/elm-cli.md#passphrases) in the `elm` reference.
+- A root key, which your app trusts.
+- A signing key, with which the service signs the license files it issues.
+
+The root key certifies the signing key, so that your app accepts what the signing key signs.
+
+### Passphrases
+
+`elm` keeps each private key in a file encrypted with a passphrase:
+
+- When it creates a key, it asks for a new passphrase, at least 12 characters long, and asks you to repeat it.
+- When a later command uses the key, it asks for that passphrase again.
+- Nothing is shown while you type it.
+
+Use the same passphrase for both keys in this tutorial.
+
+If the environment variable `ELM_KEY_PASSPHRASE` is set, `elm` takes the passphrase from it and does not ask. The lines that ask for it in the outputs below then do not appear. To set it in this terminal:
+
+- In PowerShell, type `$env:ELM_KEY_PASSPHRASE = '<passphrase>'`.
+- In Bash or zsh, type `export ELM_KEY_PASSPHRASE='<passphrase>'`.
+
+This is for scripts and terminals where nobody can type. In real use, do not keep a passphrase in a script. See [Passphrases](../reference/elm-cli.md#passphrases) in the `elm` reference.
+
+### The keys
 
 In the outputs below, the key IDs, the API key, the IDs of what you create, the license key, and the times are fake. On your machine they are different every time.
 
@@ -139,11 +220,15 @@ uses: license, lease
 valid: 2026-01-15 09:30:00Z to 2027-01-15 09:30:00Z
 ```
 
-`signing.cert` is the key certificate. It is valid for one year: during that time the signing key may sign new licenses. The dates do not limit how long the licenses it signed stay valid; [Key certificates](../explanation/trust-chain.md#key-certificates) explains this under "Validity and the issue time".
+`signing.cert` is the key certificate. It is valid for one year: during that time the signing key may sign new licenses. The dates do not limit how long the licenses it signed stay valid. [Key certificates](../explanation/trust-chain.md#key-certificates) explains this under "Validity and the issue time".
 
 ## Set up the service
 
-Each request that an app sends to the service carries a nonce, a one-time value that the service gave out shortly before, so that a copied request cannot be sent again; [Devices and proofs](../explanation/devices-and-proofs.md) explains it. The service makes and checks its nonces with a secret. Create a file with a new random secret:
+### The nonce secret
+
+Each request that an app sends to the service carries a nonce: a one-time value that the service gave out shortly before. With it, a copied request cannot be sent again. [Devices and proofs](../explanation/devices-and-proofs.md) explains it.
+
+The service makes and checks its nonces with a secret. Create a file with a new random secret:
 
 <!-- steps:run -->
 ```shell
@@ -155,6 +240,8 @@ elm secret create --out nonce.secret
 ```text
 secret file: nonce.secret
 ```
+
+### The database and the settings
 
 The service keeps its data in a database. This tutorial uses SQLite, a database in one file, `service.db`, which the service creates. Create a file named `database.connection` in the tutorial folder with the database's connection string:
 
@@ -193,9 +280,17 @@ Create a file named `service.json` in the tutorial folder with this content. The
 - `signing` names the signing key and its certificate, with which the service signs license files.
 - `trust.rootKeys` lists the root public keys that the signing key's certificate is checked against.
 - `nonce.secretFile` names the secret you created above.
-- `bootstrapOwner` names the first administrator of the service. Without a sign-in with an identity provider (OIDC), as here, it only names the owner of the API key that you make below: nobody signs in with it. If you add OIDC later, `iss` must be the same as the setting `oidc.issuer`, or the service does not start.
+- `bootstrapOwner` names the first administrator of the service.
+  - Without a sign-in with an identity provider (OIDC), as here, it only names the owner of the API key that you make below. Nobody signs in with it.
+  - If you add OIDC later, `iss` must be the same as the setting `oidc.issuer`, or the service does not start.
 
-The paths are relative to the folder you start the service in. The connection string, the nonce secret, and the signing key's passphrase are secrets: the settings name files or variables that hold them, never the values. The service listens on `http://127.0.0.1:8080`, the default, which needs no setting. In production, run it with https instead; [elm-service configuration](../reference/service-configuration.md) lists `tls` and every other setting.
+About these settings:
+
+- The paths are relative to the folder you start the service in.
+- The connection string, the nonce secret, and the signing key's passphrase are secrets. The settings name files or variables that hold them, never the values.
+- The service listens on `http://127.0.0.1:8080`, the default, which needs no setting. In production, run it with https instead. [elm-service configuration](../reference/service-configuration.md) lists `tls` and every other setting.
+
+### The first API key
 
 Prepare the database and make the first API key, the key with which `elm` calls the administration API:
 
@@ -211,35 +306,81 @@ elm_FAKEapiKEY000000000000000000000000000000000
 API key 01960000-0000-7000-8000-000000000001 (elm_FAKE…) for https://idp.example tutorial, owner permissions, expires 2026-04-15T09:30:00Z.
 ```
 
-`elm admin request` reads the API key from the environment variable `ELM_API_KEY`. Copy the key from the first line, and read it into the variable in this terminal, so that it is not shown again and does not stay in the shell's history. In PowerShell, type `$env:ELM_API_KEY = Read-Host -MaskInput`, paste the key, and press Enter. In Bash or zsh, type `read -rs ELM_API_KEY; export ELM_API_KEY`, paste the key, and press Enter. PowerShell shows an asterisk for each character; Bash and zsh show nothing.
+`elm admin request` reads the API key from the environment variable `ELM_API_KEY`. Read the key into that variable in this terminal, so that it is not shown again and does not stay in the shell's history:
+
+1. Copy the key from the first line.
+2. Type the command for your shell:
+   - In PowerShell, type `$env:ELM_API_KEY = Read-Host -MaskInput`.
+   - In Bash or zsh, type `read -rs ELM_API_KEY; export ELM_API_KEY`.
+3. Paste the key, and press Enter. PowerShell shows an asterisk for each character. Bash and zsh show nothing.
 
 ## Start the service
 
-Open a second terminal in the tutorial folder, and add the `tools` folder to its `PATH` too, the same way as in the first terminal: each terminal has its own `PATH`.
+1. Open a second terminal in the tutorial folder.
+2. Add the `tools` folder to its `PATH` too, the same way as in the first terminal. Each terminal has its own `PATH`.
+3. The service reads the signing key's passphrase from the environment variable `ELM_SIGNING_PASSPHRASE`. Read it into the variable in the second terminal the same way:
+   - In PowerShell, type `$env:ELM_SIGNING_PASSPHRASE = Read-Host -MaskInput`.
+   - In Bash or zsh, type `read -rs ELM_SIGNING_PASSPHRASE; export ELM_SIGNING_PASSPHRASE`.
 
-The service reads the signing key's passphrase from the environment variable `ELM_SIGNING_PASSPHRASE`. Read it into the variable in the second terminal the same way: in PowerShell, type `$env:ELM_SIGNING_PASSPHRASE = Read-Host -MaskInput`; in Bash or zsh, type `read -rs ELM_SIGNING_PASSPHRASE; export ELM_SIGNING_PASSPHRASE`. Then type the passphrase of `signing.key.pem` and press Enter.
-
-Start the service in the second terminal:
+   Then type the passphrase of `signing.key.pem` and press Enter.
+4. Start the service in the second terminal:
 
 <!-- steps:background ready=http://127.0.0.1:8080/health -->
 ```shell
 elm-service --config service.json
 ```
 
-The service keeps running and prints its log. Each entry is a line that starts with `info:` and names where the entry comes from, followed by the message, indented. The first entries come from the web host the service runs in: the address it listens on, `Application started. Press Ctrl+C to shut down.`, the hosting environment, and a `Content root path`, which is the folder of the `elm-service` executable and has nothing to do with the paths in `service.json`. Then the service says `usage log: not written (usageLog.directory is not set)`: this tutorial keeps no usage log. The line to look for is `service.started`, which says that the service started:
+### The service's log
+
+The service keeps running and prints its log. Each entry is a line that starts with `info:` and names where the entry comes from. The message follows, indented.
+
+The first entries come from the web host the service runs in:
+
+- The address it listens on.
+- `Application started. Press Ctrl+C to shut down.`
+- The hosting environment.
+- A `Content root path`. This is the folder of the `elm-service` executable. It has nothing to do with the paths in `service.json`.
+
+Then the service says `usage log: not written (usageLog.directory is not set)`: this tutorial keeps no usage log.
+
+The line to look for is `service.started`, which says that the service started:
 
 ```text
 info: elm-service[1]
       service.started: listening on http://127.0.0.1:8080/, database Sqlite, signing key FAKE-SIGNING-KEY-ID-000000000000000000000S1 (certificates until 01/15/2027 09:30:00 +00:00), in 223 ms
 ```
 
-If port 8080 is taken, the service instead logs the failure with a long stack trace and ends with exit code 1. Its last line is `elm-service cannot listen on http://127.0.0.1:8080/: Failed to bind to address http://127.0.0.1:8080: address already in use.` Stop the program that uses the port, and start the service again.
+### If port 8080 is taken
 
-Leave the service running, and go back to the first terminal for the rest of the tutorial. Type `127.0.0.1` in the URLs below, not `localhost`: an app's request names the URL it was sent to, and the service accepts only its own address, `http://127.0.0.1:8080`, and refuses a request sent to `http://localhost:8080` with `ELM_PROOF_INVALID`.
+If port 8080 is taken, the service logs the failure with a long stack trace and ends with exit code 1. Its last line is:
+
+```text
+elm-service cannot listen on http://127.0.0.1:8080/: Failed to bind to address http://127.0.0.1:8080: address already in use.
+```
+
+Stop the program that uses the port, and start the service again.
+
+### Back to the first terminal
+
+Leave the service running, and go back to the first terminal for the rest of the tutorial.
+
+Type `127.0.0.1` in the URLs below, not `localhost`:
+
+- An app's request names the URL it was sent to.
+- The service accepts only its own address, `http://127.0.0.1:8080`.
+- It refuses a request sent to `http://localhost:8080` with `ELM_PROOF_INVALID`.
 
 ## Create a product and a license
 
-You create the product, its feature, its policies, and a license with `elm admin request`, which sends one request to the administration API. Each body is a JSON file that you write first. Each answer is the object that the request created or changed, as one line of JSON that starts with its `id`. In the files below, replace each `<name>`, such as `<product-id>`, with the value in the answer of an earlier step. [Administration API](../reference/administration-api.md) lists every route and member.
+You create the product, its feature, its policies, and a license with `elm admin request`, which sends one request to the administration API:
+
+- Each body is a JSON file that you write first.
+- Each answer is the object that the request created or changed, as one line of JSON that starts with its `id`.
+- In the files below, replace each `<name>`, such as `<product-id>`, with the value in the answer of an earlier step.
+
+[Administration API](../reference/administration-api.md) lists every route and member.
+
+### The product and its feature
 
 Create the product `acme-cad`. Its `code` is the product ID that the app uses:
 
@@ -271,7 +412,13 @@ Its `id` is the product's ID, `<product-id>` below. Add the feature `pro` to the
 elm admin request POST /v1/admin/products/<product-id>/features --body feature.json --url http://127.0.0.1:8080
 ```
 
-A policy holds the rules of the licenses made under it. Create the trial policy: `licenseKind` `trial` makes it a policy for trials, and a trial has no grace period after its end, so `gracePeriod` is 0. A trial lasts 14 days, the default:
+### The trial policy
+
+A policy holds the rules of the licenses made under it. Create the trial policy:
+
+- `licenseKind` `trial` makes it a policy for trials.
+- A trial has no grace period after its end, so `gracePeriod` is 0.
+- A trial lasts 14 days, the default.
 
 <!-- steps:file path=trial-policy.json -->
 ```json
@@ -300,6 +447,8 @@ Its `id` is `<trial-policy-id>` below. The product offers a trial only once it n
 ```shell
 elm admin request PATCH /v1/admin/products/<product-id> --body product-trial.json --url http://127.0.0.1:8080
 ```
+
+### The license
 
 Create the policy of the license you sell. With only a name, it takes the defaults: a license under it is bound to one device and has no expiry.
 
@@ -331,11 +480,14 @@ elm admin request POST /v1/admin/licenses --body license.json --url http://127.0
 {"id":"01960000-0000-7000-8000-000000000301","productId":"01960000-0000-7000-8000-000000000101","policyId":"01960000-0000-7000-8000-000000000202","name":"First customer","features":[{"code":"pro","ver":null,"seats":null,"expiresAt":null}],"maxActivations":null,"state":"active","createdAt":"2026-01-15T09:30:00Z","expiresAt":null,"suspendedAt":null,"revokedAt":null,"meta":{},"deactivations":0,"key":"ELM-FAKE0-0000K-EY000-00000"}
 ```
 
-The `key` at the end is the license key, `<license-key>` below: the vendor gives it to the customer, who types it into the app. The service shows it only in this answer and keeps only its hash, so copy it now.
+The `key` at the end is the license key, `<license-key>` below. The vendor gives it to the customer, who types it into the app. The service shows it only in this answer and keeps only its hash, so copy it now.
 
 ## Create the app
 
-Create a console app in the folder `app`, and add the `ElasticLM.Client` package to it from `packages`. `ElasticLM.Licensing` comes with it. `--prerelease` lets `dotnet add` take a prerelease version, the only kind in `packages`, and `--source packages` makes it look for the version in `packages` only:
+Create a console app in the folder `app`, and add the `ElasticLM.Client` package to it from `packages`. `ElasticLM.Licensing` comes with it.
+
+- `--prerelease` lets `dotnet add` take a prerelease version, the only kind in `packages`.
+- `--source packages` makes it look for the version in `packages` only.
 
 <!-- steps:run -->
 ```shell
@@ -343,7 +495,10 @@ dotnet new console -o app
 dotnet add app package ElasticLM.Client --prerelease --source packages
 ```
 
-`dotnet add` also keeps a copy of the packages in NuGet's global packages folder; `dotnet nuget locals global-packages --list` shows where it is, also when the environment variable `NUGET_PACKAGES` moves it. That folder holds the packages of every project on this machine: once you have tried ElasticLM, delete only its folders `elasticlm.licensing` and `elasticlm.client` there.
+`dotnet add` also keeps a copy of the packages in NuGet's global packages folder:
+
+- `dotnet nuget locals global-packages --list` shows where it is, also when the environment variable `NUGET_PACKAGES` moves it.
+- That folder holds the packages of every project on this machine. Once you have tried ElasticLM, delete only its folders `elasticlm.licensing` and `elasticlm.client` there.
 
 Replace the content of `app/Program.cs` with this code:
 
@@ -426,11 +581,30 @@ static int Refused(LicenseError error)
 }
 ```
 
-The app reads the root public key into a trust store, the set of root keys it trusts, and creates an `ActivationClient` for the product `acme-cad` and the service at the URL of the first argument. The client keeps its files in the data folder of the third argument: its own installation key, which identifies this copy of the app to the service, and the license file that the service issues to it.
+### What the app does
 
-Without a license key, the app calls `StartTrialAsync`, which asks the service for a trial; with one, it calls `ActivateAsync`. The service answers with a license file bound to the installation key and to the machine's fingerprints, which the client checks against the root public key and keeps. `ActivationResult` is either `Activated` or `Failed` with the error. The app then calls `Check`, which checks the kept file offline for the feature `pro`, as a real app does each time it starts, and prints the feature and either the trial's expiry or the license's ID. While an app runs, the client refreshes the license file before it expires; `await using` stops that when the app ends, and the activation stays in the data folder. This app reads the service URL and the root public key from the command line to keep the tutorial short; a real app embeds both in its code.
+The app reads the root public key into a trust store, the set of root keys it trusts. It creates an `ActivationClient` for the product `acme-cad` and the service at the URL of the first argument.
+
+The client keeps its files in the data folder of the third argument:
+
+- Its own installation key, which identifies this copy of the app to the service.
+- The license file that the service issues to it.
+
+When the app runs:
+
+1. Without a license key, the app calls `StartTrialAsync`, which asks the service for a trial. With one, it calls `ActivateAsync`.
+2. The service answers with a license file bound to the installation key and to the machine's fingerprints. The client checks the file against the root public key and keeps it.
+3. `ActivationResult` is either `Activated` or `Failed` with the error.
+4. The app then calls `Check`, which checks the kept file offline for the feature `pro`, as a real app does each time it starts.
+5. The app prints the feature and either the trial's expiry or the license's ID.
+
+While an app runs, the client refreshes the license file before it expires. `await using` stops that when the app ends, and the activation stays in the data folder.
+
+This app reads the service URL and the root public key from the command line to keep the tutorial short. A real app embeds both in its code.
 
 ## Start a trial and activate
+
+### Start a trial
 
 Start a trial with the data folder `client-data`, which the client creates:
 
@@ -446,9 +620,16 @@ The first `dotnet run` builds the app, which takes some seconds with no output. 
 trial: pro
 ```
 
-The second line is the end of the trial, 14 days from now, in UTC, such as `expires: 2026-01-29 09:30:00Z`. The service gives one trial of a product to each machine: it records the machine's fingerprints with the trial. [The security model](../explanation/security-model.md#on-the-licensees-machine) says how far this holds.
+The second line is the end of the trial, 14 days from now, in UTC, such as `expires: 2026-01-29 09:30:00Z`.
 
-The app takes the license key on its command line only to keep this tutorial short. A real app takes it from a field on a screen, or from a prompt that does not show what the customer types: a command line stays in the shell's history, and other users of the machine can read it in the list of processes ([The license key of a server license](../reference/elm-cli.md#the-license-key-of-a-server-license) says where).
+The service gives one trial of a product to each machine. It records the machine's fingerprints with the trial. [The security model](../explanation/security-model.md#on-the-licensees-machine) says how far this holds.
+
+### Activate with the license key
+
+The app takes the license key on its command line only to keep this tutorial short. A real app takes it from a field on a screen, or from a prompt that does not show what the customer types. A command line is a poor place for the key:
+
+- A command line stays in the shell's history.
+- Other users of the machine can read it in the list of processes. [The license key of a server license](../reference/elm-cli.md#the-license-key-of-a-server-license) in the `elm` reference says where they can read it on Linux and macOS.
 
 Now activate with the license key, in the same data folder. Replace `<license-key>` with the key from the license's answer:
 
@@ -464,11 +645,48 @@ The app prints two lines. The first one is:
 activated: pro
 ```
 
-The second line is the license's ID, the `id` of the license's answer, such as `license: 01960000-0000-7000-8000-000000000301`. The activation replaced the trial in `client-data`. The order matters: the client starts a trial only when it keeps no activation, while an activation replaces a kept trial.
+The second line is the license's ID, the `id` of the license's answer, such as `license: 01960000-0000-7000-8000-000000000301`.
+
+The activation replaced the trial in `client-data`. The order matters:
+
+- The client starts a trial only when it keeps no activation.
+- An activation replaces a kept trial.
 
 ## When the service refuses
 
-When the client, the service, or the check refuses, the app prints an error code and the reason, and ends with exit code 1. Each run of the app in this section ends that way on purpose. Most of them use a second data folder, `other-data`, which the client creates as it does `client-data`: to the service, it is another installation of the app on the same machine.
+When the client, the service, or the check refuses, the app prints an error code and the reason, and ends with exit code 1. Each run of the app in this section ends that way on purpose.
+
+Most of the runs use a second data folder, `other-data`, which the client creates as it does `client-data`. To the service, it is another installation of the app on the same machine.
+
+The figure shows where each refusal of this section comes from:
+
+- The client itself refuses with `ELM_INVALID_STATE`, before it sends anything.
+- The client gives `ELM_NETWORK_ERROR` when it cannot reach the service.
+- The service gives the other codes.
+
+```mermaid
+flowchart TD
+    T["StartTrialAsync"] --> TK{"Does the data folder keep an activation, a trial included?"}
+    A["ActivateAsync with a license key"] --> AK{"Does the data folder keep an activation that is not a trial?"}
+    TK -- yes --> IS["ELM_INVALID_STATE<br/>nothing is sent"]
+    AK -- yes --> IS
+    TK -- no --> TN{"Can the service be reached?"}
+    AK -- no --> AN{"Can the service be reached?"}
+    TN -- no --> NE["ELM_NETWORK_ERROR"]
+    AN -- no --> NE
+    TN -- yes --> FP{"Does the request carry at least one fingerprint of the machine?"}
+    FP -- no --> FU["ELM_FINGERPRINT_UNAVAILABLE"]
+    FP -- yes --> TP{"Does the product name a trial policy?"}
+    TP -- no --> NO["ELM_TRIAL_NOT_OFFERED"]
+    TP -- yes --> TU{"Did a fingerprint of the machine already have a trial of the product?"}
+    TU -- yes --> USED["ELM_TRIAL_USED"]
+    TU -- no --> TC["the service's other checks"]
+    AN -- yes --> LK{"Does a license have this key?"}
+    LK -- no --> NF["ELM_LICENSE_NOT_FOUND"]
+    LK -- yes --> AC["the service's other checks"]
+```
+
+### A second trial on the same machine
 
 Start a trial with `other-data`:
 
@@ -481,6 +699,8 @@ dotnet run --project app -- http://127.0.0.1:8080 root.pub.pem other-data
 ```text
 ELM_TRIAL_USED: A fingerprint of this installation already had a trial of the product.
 ```
+
+### A second activation in the same data folder
 
 Activate again with `client-data`:
 
@@ -496,6 +716,8 @@ ELM_INVALID_STATE: An activation is kept; deactivate it before activating anothe
 
 The client keeps the activation of `client-data`, and refuses before it sends anything to the service.
 
+### A key that the service never issued
+
 Activate `other-data` with a key that the service never issued, such as this one. A key with one wrong character gives the same answer:
 
 <!-- steps:run exit=1 -->
@@ -510,6 +732,8 @@ ELM_LICENSE_NOT_FOUND: No license has this key.
 
 Letter case and the `-` signs do not matter in a license key: `elm-abcde-fghjk-mnpqr-stvwx` is the same key as the one above.
 
+### A port where the service does not listen
+
 Send a request to a port where the service does not listen:
 
 <!-- steps:run capture=network-error pattern="(ELM_NETWORK_ERROR):" exit=1 -->
@@ -517,7 +741,15 @@ Send a request to a port where the service does not listen:
 dotnet run --project app -- http://127.0.0.1:8081 root.pub.pem other-data
 ```
 
-The app prints a line that starts with `ELM_NETWORK_ERROR: The service cannot be reached:`, followed by the reason that the operating system gave, in its own words.
+The app prints a line that starts with this text:
+
+```text
+ELM_NETWORK_ERROR: The service cannot be reached:
+```
+
+The reason that the operating system gave follows, in its own words.
+
+### A product without a trial policy
 
 Take the trial policy off the product, and start a trial with `other-data` again:
 
@@ -541,7 +773,9 @@ dotnet run --project app -- http://127.0.0.1:8080 root.pub.pem other-data
 ELM_TRIAL_NOT_OFFERED: The product does not offer a trial.
 ```
 
-The service refuses before it looks at the machine's fingerprints, so this code comes even though the machine had a trial.
+The service refuses before it compares the machine's fingerprints with earlier trials, so this code comes even though the machine had a trial.
+
+### The codes and what to do
 
 | Code | What happened | What to do |
 | --- | --- | --- |
@@ -551,17 +785,37 @@ The service refuses before it looks at the machine's fingerprints, so this code 
 | `ELM_NETWORK_ERROR` | The service cannot be reached: it is not running, or the URL is wrong. The message starts with `The service cannot be reached:`. | Start the service as in [Start the service](#start-the-service), and pass `http://127.0.0.1:8080`. |
 | `ELM_TRIAL_NOT_OFFERED` | The product names no trial policy. | Set the product's `trialPolicyId` as in [Create a product and a license](#create-a-product-and-a-license). |
 
-A trial also needs at least one fingerprint of the machine: where none can be read, such as in a Linux container without `/etc/machine-id`, the service refuses the trial with `ELM_FINGERPRINT_UNAVAILABLE`. If the app prints `usage: app <service-url> <root-public-key.pem> <data-folder> [license-key]`, it got neither three nor four arguments. If it prints a line that starts with `error: A root key is not a P-256 public key in PEM.`, the second argument is not a public key file, `error: Invalid URI` means that the first argument is not a URL, and `error: The service URL must be an absolute https URL, or http on a loopback address. (Parameter 'options')` that it is an http URL on another host: check the order of the arguments, and the URL. [Error codes](../reference/error-codes.md) lists every code.
+A trial also needs at least one fingerprint of the machine. Where none can be read, such as in a Linux container without `/etc/machine-id`, the service refuses the trial with `ELM_FINGERPRINT_UNAVAILABLE`. To start a trial, run the app where a fingerprint of the machine can be read.
+
+### Other lines the app prints
+
+| The app prints | What it means |
+| --- | --- |
+| `usage: app <service-url> <root-public-key.pem> <data-folder> [license-key]` | The app got neither three nor four arguments. |
+| A line that starts with `error: A root key is not a P-256 public key in PEM.` | The second argument is not a public key file. |
+| `error: Invalid URI` | The first argument is not a URL. |
+| `error: The service URL must be an absolute https URL, or http on a loopback address. (Parameter 'options')` | The first argument is an http URL on another host. |
+
+For the `error:` lines, check the order of the arguments, and the URL. [Error codes](../reference/error-codes.md) lists every code.
 
 ## Stop the service
 
-Press Ctrl+C in the second terminal to stop the service. Then close both terminals: that removes `ELM_API_KEY` and `ELM_SIGNING_PASSPHRASE`, which live only in them.
+1. Press Ctrl+C in the second terminal to stop the service.
+2. Close both terminals. That removes `ELM_API_KEY` and `ELM_SIGNING_PASSPHRASE`, which live only in them.
 
-To start again from the beginning, delete the whole tutorial folder with the service stopped: that removes the service's records of the trial and the activation in `service.db`, and the client's activation and key in `client-data` and `other-data`. Then start again from [Before you start](#before-you-start), including the downloads into `tools` and `packages`.
+To start again from the beginning:
+
+1. Make sure the service is stopped.
+2. Delete the whole tutorial folder. That removes:
+   - The service's records of the trial and the activation in `service.db`.
+   - The client's activation and key in `client-data` and `other-data`.
+3. Start again from [Before you start](#before-you-start), including the downloads into `tools` and `packages`.
 
 ## What you made
 
-You created a root key and a signing key, set up `elm-service` with a product, a trial policy, and a license, and wrote a .NET app that started a trial on your machine and then activated with the license key. In real use, the vendor runs the service with https, and a sales or billing system creates the licenses through the administration API.
+You created a root key and a signing key, and set up `elm-service` with a product, a trial policy, and a license. You wrote a .NET app that started a trial on your machine and then activated with the license key.
+
+In real use, the vendor runs the service with https, and a sales or billing system creates the licenses through the administration API.
 
 To learn more:
 
