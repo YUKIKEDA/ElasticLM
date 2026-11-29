@@ -6,6 +6,20 @@ sidebar_position: 7
 
 このガイドは、`elm-service` を動かしていて、ライセンスを完全に終わらせるベンダーに向けている。契約が終わったとき、支払いが返金されたとき、購入していない人たちにライセンスキーが共有されたときに使う。失効したライセンスには、新しいライセンスファイルもリースも出ず、再開もできない。しばらく止めるだけなら、代わりに [`POST /v1/admin/licenses/{id}/suspend`](../reference/administration-api.md#post-v1adminlicensesidsuspend) で一時停止する。失効がデバイスに届くのは、デバイスが次にアクティベーションかトークンの更新をするときだ。デバイスがすでに保存しているライセンスファイルは、その期限まで有効なままだ。このガイドは、`elm-service` が `http://127.0.0.1:8080` で動いていて、ターミナルの環境変数 `ELM_API_KEY` にサービスの API キーが 1 つ入っていて、サービスに機能を持つ製品がある状態から始める。[SaaS 型のアクティベーションサービスを動かして .NET のアプリをオンラインでアクティベーションする](../tutorials/activate-an-app-online.md)で、これをすべて準備できる。それぞれの状態で何ができるかは[ライセンスの状態](../explanation/activation.md#ライセンスの状態)で説明している。
 
+失効がどこでデバイスに届くかを図に示す。
+
+```mermaid
+sequenceDiagram
+    participant V as ベンダー（elm admin request）
+    participant S as elm-service
+    participant D as デバイス
+    V->>S: POST /v1/admin/licenses/{id}/revoke
+    S-->>V: state が revoked のライセンス
+    Note over D: 保存したライセンスファイルは、有効期限まで、さらに猶予期間のあいだ有効なまま
+    D->>S: 次のアクティベーションかトークンの更新
+    S-->>D: ELM_LICENSE_REVOKED
+```
+
 <!-- steps:after page=docs/guide/tutorials/activate-an-app-online.md -->
 
 ## 始める前に

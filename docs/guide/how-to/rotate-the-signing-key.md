@@ -6,6 +6,24 @@ sidebar_position: 6
 
 This guide is for a vendor who runs `elm-service` and replaces the key with which it signs license files: on a schedule, or before the key's certificate ends. If the key may have leaked, follow [Revoke a signing key](revoke-a-signing-key.md) instead: it replaces the key and revokes the old one in a single restart. The apps need no update, since they trust the root key and not the signing key, and the license files that the old key signed keep working. The guide starts where `elm-service` is running at `http://127.0.0.1:8080`, your terminal has one of its API keys in the environment variable `ELM_API_KEY`, the service has a product with a feature, and you have the root key that certified the service's signing key. [Run the hosted activation service and activate a .NET app online](../tutorials/activate-an-app-online.md) sets all of this up; [Replacing a signing key](../explanation/trust-chain.md#replacing-a-signing-key) explains why the old files keep working.
 
+The figure shows where each step of the rotation runs:
+
+```mermaid
+flowchart LR
+    subgraph SM["Machine that runs the service"]
+        K["elm key signing create: signing-2.key.pem and signing-2.pub.pem"]
+        J["service.json: signing names signing-2.key.pem and signing-2.cert"]
+        R["Restart elm-service with the new key's passphrase"]
+    end
+    subgraph OM["Offline machine that holds the root key"]
+        C["elm key certify with root.key.pem: signing-2.cert"]
+    end
+    K -- "carry signing-2.pub.pem" --> C
+    C -- "carry back signing-2.cert" --> J
+    J --> R
+    R --> D["Each device gets a file of the new key at its next refresh"]
+```
+
 <!-- steps:after page=docs/guide/tutorials/activate-an-app-online.md -->
 
 ## Before you start

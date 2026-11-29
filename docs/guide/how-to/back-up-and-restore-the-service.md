@@ -135,6 +135,21 @@ The answer holds `"intact":true`: the audit log is whole. The API key in `ELM_AP
 
 ## Restore a backup
 
+The figure shows the steps of a restore, with the check after the start:
+
+```mermaid
+flowchart TD
+    A["Save the audit log: GET /v1/admin/audit"] --> B["Stop the service"]
+    B --> C["Move service.db, service.db-wal, and service.db-shm away"]
+    C --> D["Copy the backup to service.db"]
+    D --> E["Start elm-service"]
+    E --> F{"Does its log show Schema versions applied?"}
+    F -- "Yes: it made an empty database" --> G["Stop it"]
+    G --> D
+    F -- "No" --> H["Read a license you know, and POST /v1/admin/audit/verify"]
+    H --> I["Do again what the saved audit log shows after the backup"]
+```
+
 To put a backup in the place of the database:
 
 1. While the service still runs on the database you replace, save its audit log with [`GET /v1/admin/audit`](../reference/administration-api.md#get-v1adminaudit). It is the only record of what the backup does not hold.

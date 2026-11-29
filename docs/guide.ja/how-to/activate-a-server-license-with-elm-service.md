@@ -6,6 +6,36 @@ sidebar_position: 22
 
 このガイドは、`elm-service` を通してフローティングライセンスを販売するベンダーと、`elm-server` を運用する顧客の管理者に向けている。サーバーライセンスを手作業で発行する代わりに、ベンダーがサービスでサーバーライセンスを作り、管理者がそのライセンスキーでサーバーをアクティベーションする。そのあとサーバーは、サービスからライセンスを更新する。サービスに接続できるときは自分で更新し、接続できないときはリクエストファイルとレスポンスファイルで更新する。このガイドは、[SaaS 型のアクティベーションサービスを動かして .NET のアプリをオンラインでアクティベーションする](../tutorials/activate-an-app-online.md)の設定で、`elm-service` が `http://127.0.0.1:8080` で動いている状態から始める。サーバーは、[ライセンスサーバーを動かして .NET のアプリでフローティングライセンスのリースを受ける](../tutorials/use-a-floating-license.md)と同じように、ここで準備する。
 
+下の手順で、誰が何を送るかを図に示す。
+
+```mermaid
+sequenceDiagram
+    participant V as ベンダー（elm admin request）
+    participant S as elm-service
+    participant A as 管理者（elm server）
+    participant R as elm-server
+    V->>S: POST /v1/admin/policies、POST /v1/admin/licenses
+    S-->>V: ライセンスキー
+    V->>A: ライセンスキー
+    A->>R: elm-server --config server.json（最初の起動でインストール鍵を作る）
+    A->>S: ライセンスキーで elm server activate
+    S-->>A: server.elmlic、seq 1
+    A->>R: elm-server --config server.json
+    alt service.url があり、オンラインで更新する
+        R->>S: refreshWindow の最後の日数に入ると自分で更新する
+        A->>S: または elm server refresh ですぐに更新する
+        S-->>A: server.elmlic、seq 2
+        A->>R: サーバーがライセンスを読み直す
+    else service.url がなく、オフラインで更新する
+        A->>A: elm server refresh-request が refresh.elmreq を書く
+        A->>V: refresh.elmreq
+        V->>S: elm offline process --in refresh.elmreq
+        S-->>V: refresh.elmresp
+        V->>A: refresh.elmresp
+        A->>R: elm server import: server.elmlic、seq 3。サーバーが読み直す
+    end
+```
+
 <!-- steps:after page=docs/guide/tutorials/activate-an-app-online.md -->
 
 ## 始める前に

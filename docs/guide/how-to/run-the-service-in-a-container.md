@@ -18,6 +18,19 @@ The commands use the image under the name `elm-service`. No image has been publi
 
 The image holds `/app/elm-service`, the same executable as the archive `elm-service-<version>-linux-x64.tar.gz` or `-linux-arm64.tar.gz`, on a base with no shell and no package manager. It runs as the user ID 1654, listens on `http://0.0.0.0:8080`, and keeps its data in `/data`.
 
+The figure shows the volumes and the containers of this guide:
+
+```mermaid
+flowchart LR
+    F["Files in the tutorial folder: container.json, database.connection, signing.key.pem, signing.cert, root.pub.pem, nonce.secret"] -- "docker cp into elm-config-helper" --> CFG[("elm-config at /config")]
+    CFG -- "read-only" --> SET["setup: the first API key"]
+    CFG -- "read-only" --> SVC["elm-service at 127.0.0.1:8090"]
+    CFG -- "read-only" --> BAK["backup: /data/backup-1.db"]
+    SET --> DATA[("elm-data at /data")]
+    SVC --> DATA
+    BAK --> DATA
+```
+
 ## Write the settings for the container
 
 Inside the container, the service finds its files under `/config` and keeps its database under `/data`. Create a folder named `container` in the tutorial folder for the files that differ from the tutorial's, and in it a file named `container.json`, with the tutorial's settings and these paths:

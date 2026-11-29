@@ -6,6 +6,27 @@ sidebar_position: 3
 
 In this tutorial you run `elm-server`, the license server that a customer runs on its own network, give it a server license with two seats of a feature, and write a small .NET console app that leases a seat, returns it, and borrows a seat for an hour. A floating license limits how many copies of an app run at the same time rather than which machines run it; [Floating licenses](../explanation/floating-licenses.md) explains it. The tutorial is for anyone new to ElasticLM who can use a terminal and the `dotnet` command, and it stands alone: you do not need to have done another tutorial first.
 
+The figure shows the programs you run and the requests between them:
+
+```mermaid
+sequenceDiagram
+    participant E as elm (first terminal)
+    participant S as elm-server
+    participant A as app (LicenseClient)
+    E->>S: elm-server --config server.json, the first start
+    S-->>E: the thumbprint of its installation key, then it stops
+    E->>E: elm license issue --kind server --bind-key with the thumbprint: server.elmlic
+    E->>S: elm-server --config server.json, in the second terminal
+    Note over S: For one minute after the start, it refuses new leases, and the app waits
+    A->>S: AcquireLeaseAsync
+    Note over A,S: On the first request, the client also fetches the server license and checks it with root.pub.pem
+    S-->>A: a lease
+    A->>S: ReleaseLeaseAsync
+    A->>S: BorrowLeaseAsync for one hour
+    S-->>A: a borrow, saved in client-data
+    E->>S: elm server status, through admin.sock
+```
+
 ## Before you start
 
 You need:

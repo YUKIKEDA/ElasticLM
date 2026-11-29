@@ -6,6 +6,19 @@ sidebar_position: 4
 
 In this tutorial you create a vendor's keys, issue a license with them, and write a small C program that links `libelasticlm`, the ElasticLM library for C, and checks the license on your machine, with no network. It is for anyone new to ElasticLM who can use a terminal and build a C program. [Issue a license and verify it in a .NET app](verify-a-license-offline.md) does the same in .NET.
 
+The figure shows the files you make with `elm` and what the program reads:
+
+```mermaid
+flowchart LR
+    RK["root.key.pem<br/>root key"] -- "elm key certify" --> SC["signing.cert<br/>key certificate"]
+    SP["signing.pub.pem"] -- "elm key certify" --> SC
+    SK["signing.key.pem<br/>signing key"] -- "elm license issue" --> LF["first.elmlic<br/>license file"]
+    SC -- "elm license issue" --> LF
+    RP["root.pub.pem<br/>root public key"] -- "verifier" --> APP["app/app<br/>linked with libelasticlm"]
+    LF -- "app/app" --> APP
+    APP --> OUT["valid or invalid"]
+```
+
 ## Before you start
 
 You need a C compiler:

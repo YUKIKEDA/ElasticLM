@@ -135,6 +135,16 @@ What each part is for:
 - `elm-web` is the client of the admin UI: a confidential client with a secret, that uses the authorization code flow with PKCE only. Its redirect URI and the address after sign-out are the service's address with `/auth/callback` and `/`, exactly, without wildcards. `fullScopeAllowed` off keeps the realm's other roles out of its tokens.
 - Both clients put the user's groups in a top-level `groups` claim with plain group names (`full.path` off), in the access token and in the ID token, since the service reads the roles from that claim.
 
+The figure shows how each client signs in:
+
+```mermaid
+flowchart LR
+    E["elm admin login"] -- "elm-cli: device authorization flow" --> K["Keycloak, realm elm"]
+    E -- "elm admin request with the access token: aud elm-service, groups" --> S["elm-service"]
+    B["Browser with the admin UI"] -- "session cookie" --> S
+    S -- "elm-web: authorization code flow with PKCE" --> K
+```
+
 ## Start Keycloak
 
 Create the Keycloak container, copy the `import` folder into it, and start it. Keycloak imports the realm when it starts:

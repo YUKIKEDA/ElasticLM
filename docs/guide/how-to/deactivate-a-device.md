@@ -6,6 +6,19 @@ sidebar_position: 4
 
 This guide is for a vendor who runs `elm-service`, and for the developer who builds the app, when a license's activation should be taken off a device: the customer moves the app to another device, or a device is lost. Deactivation frees the device's place under the license's activation limit. There are three ways: the app deactivates itself online, the app makes a deactivation proof that a person carries to the service when the device has no network, or the vendor's administrator deactivates the device without it. The guide starts where `elm-service` is running at `http://127.0.0.1:8080`, your terminal has one of its API keys in the environment variable `ELM_API_KEY`, and the service has a product with a feature. [Run the hosted activation service and activate a .NET app online](../tutorials/activate-an-app-online.md) sets all of this up; [Deactivation](../explanation/activation.md#deactivation) explains what each way does.
 
+The figure shows which way fits:
+
+```mermaid
+flowchart TD
+    W{"Who deactivates?"}
+    W -- "The app on the device" --> N{"Can the device reach elm-service?"}
+    N -- "Yes" --> O["The app calls DeactivateAsync"]
+    N -- "No" --> P["The app calls CreateDeactivationProofAsync and writes device.elmdeact"]
+    P --> H["A person carries device.elmdeact to a connected computer: elm offline process --in device.elmdeact"]
+    H --> F["Once the user says it was handed in, the app calls ForgetDeactivationProofAsync"]
+    W -- "The vendor's administrator, for a lost device or a license at its deactivationLimit" --> A["POST /v1/admin/activations/{id}/deactivate"]
+```
+
 <!-- steps:after page=docs/guide/tutorials/activate-an-app-online.md -->
 
 ## Before you start

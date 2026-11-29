@@ -6,6 +6,19 @@ sidebar_position: 4
 
 このチュートリアルでは、ベンダーの鍵を作り、その鍵でライセンスを発行する。そして、そのライセンスを手元のマシンで、ネットワークを使わずに確かめる小さな C のプログラムを書く。このプログラムは、ElasticLM の C 向けのライブラリ `libelasticlm` をリンクする。ElasticLM を初めて使う人のうち、ターミナルを使えて、C のプログラムをビルドできる人に向けている。同じことを .NET で行うのが[ライセンスを発行して .NET のアプリで確かめる](verify-a-license-offline.md)だ。
 
+`elm` で作るファイルと、プログラムが読むものを図に示す。
+
+```mermaid
+flowchart LR
+    RK["root.key.pem<br/>ルート鍵"] -- "elm key certify" --> SC["signing.cert<br/>鍵証明書"]
+    SP["signing.pub.pem"] -- "elm key certify" --> SC
+    SK["signing.key.pem<br/>署名鍵"] -- "elm license issue" --> LF["first.elmlic<br/>ライセンスファイル"]
+    SC -- "elm license issue" --> LF
+    RP["root.pub.pem<br/>ルート公開鍵"] -- "検証器" --> APP["app/app<br/>libelasticlm をリンク"]
+    LF -- "app/app" --> APP
+    APP --> OUT["valid または invalid"]
+```
+
 ## 始める前に
 
 C のコンパイラーが要る。

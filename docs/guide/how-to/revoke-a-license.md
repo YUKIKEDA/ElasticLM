@@ -6,6 +6,20 @@ sidebar_position: 7
 
 This guide is for a vendor who runs `elm-service` and ends a license for good: a contract ended, a payment was refunded, or a license key was shared with people who did not buy it. A revoked license gets no new license file and no lease, and it cannot be resumed; to stop a license for a while instead, suspend it with [`POST /v1/admin/licenses/{id}/suspend`](../reference/administration-api.md#post-v1adminlicensesidsuspend). Revocation reaches a device at its next activation or refresh: the license file that a device already keeps stays valid until it expires. The guide starts where `elm-service` is running at `http://127.0.0.1:8080`, your terminal has one of its API keys in the environment variable `ELM_API_KEY`, and the service has a product with a feature. [Run the hosted activation service and activate a .NET app online](../tutorials/activate-an-app-online.md) sets all of this up; [License states](../explanation/activation.md#license-states) explains what each state allows.
 
+The figure shows where a revocation reaches a device:
+
+```mermaid
+sequenceDiagram
+    participant V as Vendor (elm admin request)
+    participant S as elm-service
+    participant D as Device
+    V->>S: POST /v1/admin/licenses/{id}/revoke
+    S-->>V: the license, state revoked
+    Note over D: The kept license file stays valid until it expires, and for its grace period
+    D->>S: the next activation or refresh
+    S-->>D: ELM_LICENSE_REVOKED
+```
+
 <!-- steps:after page=docs/guide/tutorials/activate-an-app-online.md -->
 
 ## Before you start

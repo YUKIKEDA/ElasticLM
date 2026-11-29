@@ -172,6 +172,17 @@ elm admin request GET /v1/admin/products/<pg-product-id> --url http://127.0.0.1:
 
 各ノードには別々の `node.name` を付け、それぞれが自分の利用ログのファイルを書くようにする。ノードは 1 つのロードバランサーの後ろに置き、そのアドレスをすべてのノードの `publicUrls` に入れる。[リクエストのレートを制限する](limit-request-rates.md#複数のノードと再起動)にあるとおり、レート制限はノードごとに設定する。
 
+```mermaid
+flowchart LR
+    C["アプリ、elm、管理画面"] --> LB["ロードバランサー（そのアドレスを publicUrls に入れる）"]
+    LB --> N1["elm-service のノード（自分の node.name）"]
+    LB --> N2["elm-service のノード（自分の node.name）"]
+    N1 --> DB[("PostgreSQL のデータベース")]
+    N2 --> DB
+    SAME["どのノードでも同じ: ノンスのシークレット、署名鍵とその証明書、trust、dataProtection.kekFile"] -.- N1
+    SAME -.- N2
+```
+
 ## 複数のノードをアップグレードする
 
 新しいバージョンは、起動するときにデータベースのマイグレーションを適用する。そのとき PostgreSQL のロックを使うので、1 つのノードがマイグレーションするあいだ、ほかのノードは待つ。マイグレーションのあと、古いバージョンのノードはそのデータベースでは起動しない。終了コード 1 で終わり、`The database has schema version <n>, which this elm-service does not know; it is older than the database.` を表示する。そのため、次の順で進める。

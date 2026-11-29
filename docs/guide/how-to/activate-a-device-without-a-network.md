@@ -6,6 +6,22 @@ sidebar_position: 3
 
 This guide is for a vendor whose customers run the app on devices that never reach `elm-service`, and for the developer who builds the app. The app on the device writes a request file; a person carries it to a computer that can reach the service, where `elm offline process` gets the answer file; the app imports the answer and keeps its license file. The same exchange refreshes the license file before it expires. The guide starts where `elm-service` is running at `http://127.0.0.1:8080`, your terminal has one of its API keys in the environment variable `ELM_API_KEY`, and the service has a product with a feature. [Run the hosted activation service and activate a .NET app online](../tutorials/activate-an-app-online.md) sets all of this up; [Offline activation by file exchange](../explanation/activation.md#offline-activation-by-file-exchange) explains how the exchange works.
 
+The figure shows the exchange that the steps below make:
+
+```mermaid
+sequenceDiagram
+    participant D as App on the device (offline-app)
+    participant C as elm on a connected computer
+    participant S as elm-service
+    D->>D: request: CreateActivationRequestAsync writes request.elmreq
+    D->>C: a person carries request.elmreq
+    C->>S: elm offline process --in request.elmreq
+    S-->>C: the answer, written to response.elmresp
+    C->>D: a person carries response.elmresp
+    D->>D: import: ImportResponseAsync keeps the license file
+    Note over D,S: Before the license file expires, refresh the same way: refresh writes refresh.elmreq
+```
+
 <!-- steps:after page=docs/guide/tutorials/activate-an-app-online.md -->
 
 ## Before you start

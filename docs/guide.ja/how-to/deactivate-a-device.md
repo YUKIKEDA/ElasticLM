@@ -6,6 +6,19 @@ sidebar_position: 4
 
 このガイドは、`elm-service` を運用するベンダーと、アプリを作る開発者に向けている。顧客がアプリを別のデバイスに移すときや、デバイスをなくしたときのように、デバイスからライセンスのアクティベーションを外したいときに使う。アクティベーション解除をすると、ライセンスのアクティベーション数の上限のうち、そのデバイスの枠が空く。方法は 3 つある。アプリが自分でオンラインで解除する方法、デバイスがネットワークにつながらないときにアプリがアクティベーション解除のプルーフを作り、人がそれをサービスへ運ぶ方法、ベンダーの管理者がデバイスなしで解除する方法だ。このガイドは、`elm-service` が `http://127.0.0.1:8080` で動いていて、ターミナルの環境変数 `ELM_API_KEY` にサービスの API キーが 1 つ入っていて、サービスに機能を持つ製品がある状態から始める。[SaaS 型のアクティベーションサービスを動かして .NET のアプリをオンラインでアクティベーションする](../tutorials/activate-an-app-online.md)で、これをすべて準備できる。それぞれの方法が何をするかは[アクティベーション解除](../explanation/activation.md#アクティベーション解除)で説明している。
 
+どの方法を使うかを図に示す。
+
+```mermaid
+flowchart TD
+    W{"誰がアクティベーションを解除するか"}
+    W -- "デバイス上のアプリ" --> N{"デバイスは elm-service に届くか"}
+    N -- "届く" --> O["アプリが DeactivateAsync を呼ぶ"]
+    N -- "届かない" --> P["アプリが CreateDeactivationProofAsync を呼び、device.elmdeact を書く"]
+    P --> H["人が device.elmdeact をネットワークにつながったコンピューターに運ぶ: elm offline process --in device.elmdeact"]
+    H --> F["提出したとユーザーが言ったら、アプリが ForgetDeactivationProofAsync を呼ぶ"]
+    W -- "ベンダーの管理者（なくしたデバイス、deactivationLimit に達したライセンス）" --> A["POST /v1/admin/activations/{id}/deactivate"]
+```
+
 <!-- steps:after page=docs/guide/tutorials/activate-an-app-online.md -->
 
 ## 始める前に

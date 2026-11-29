@@ -16,6 +16,28 @@ If the server is stopped, start it again in a second terminal, as in [Start the 
 
 The examples use the values of the tutorial: the product `acme-cad`, the license ID `floating-server`, and the feature `pro` with two seats. Replace them with your own.
 
+The figure shows who takes each step below:
+
+```mermaid
+sequenceDiagram
+    participant A as Administrator (elm server)
+    participant R as elm-server
+    participant V as Vendor (elm license issue)
+    A->>R: elm server status
+    R-->>A: the license, its expiry, and key, the thumbprint
+    A->>V: the thumbprint
+    V->>V: elm license issue with --bind-key and the other options as before
+    V->>A: the new server.elmlic
+    A->>A: keep a copy of the old file, and put the new one at the path of license
+    A->>R: elm server reload
+    alt The new file passes the checks
+        R-->>A: reloaded: the license and the token ID of the new file
+    else It does not
+        R-->>A: error: the code and the reason, and the old license stays in use
+        A->>A: put the old file back
+    end
+```
+
 ## Look at the current server license
 
 Ask the server what it holds:

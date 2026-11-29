@@ -16,6 +16,28 @@ sidebar_position: 10
 
 例では、チュートリアルの値を使う。製品 `acme-cad`、ライセンス ID `floating-server`、シート 2 つの機能 `pro` だ。自分の値に置き換える。
 
+下の手順を誰がするかを図に示す。
+
+```mermaid
+sequenceDiagram
+    participant A as 管理者（elm server）
+    participant R as elm-server
+    participant V as ベンダー（elm license issue）
+    A->>R: elm server status
+    R-->>A: ライセンス、有効期限、key（サムプリント）
+    A->>V: サムプリント
+    V->>V: --bind-key とほかのオプションを前と同じにして elm license issue
+    V->>A: 新しい server.elmlic
+    A->>A: 古いファイルのコピーを取っておき、新しいファイルを license のパスに置く
+    A->>R: elm server reload
+    alt 新しいファイルが確認を通る
+        R-->>A: reloaded: 新しいファイルのライセンスとトークン ID
+    else 通らない
+        R-->>A: error: コードと理由。古いライセンスを使い続ける
+        A->>A: 古いファイルを戻す
+    end
+```
+
 ## 今のサーバーライセンスを見る
 
 サーバーが何を保持しているかを尋ねる。

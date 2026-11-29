@@ -18,6 +18,19 @@ sidebar_position: 19
 
 イメージには `/app/elm-service` が入っている。アーカイブ `elm-service-<version>-linux-x64.tar.gz` や `-linux-arm64.tar.gz` にあるのと同じ実行ファイルで、ベースはシェルもパッケージマネージャーもないイメージだ。イメージはユーザー ID 1654 で動き、`http://0.0.0.0:8080` で待ち受け、データを `/data` に置く。
 
+このガイドのボリュームとコンテナを図に示す。
+
+```mermaid
+flowchart LR
+    F["チュートリアルのフォルダーのファイル: container.json、database.connection、signing.key.pem、signing.cert、root.pub.pem、nonce.secret"] -- "elm-config-helper に docker cp" --> CFG[("elm-config（/config）")]
+    CFG -- "読み取り専用" --> SET["setup: 最初の API キー"]
+    CFG -- "読み取り専用" --> SVC["elm-service（127.0.0.1:8090）"]
+    CFG -- "読み取り専用" --> BAK["backup: /data/backup-1.db"]
+    SET --> DATA[("elm-data（/data）")]
+    SVC --> DATA
+    BAK --> DATA
+```
+
 ## コンテナ用の設定を書く
 
 コンテナの中では、サービスは `/config` の下でファイルを探し、データベースを `/data` の下に置く。チュートリアルのフォルダーに、チュートリアルと違うファイルを入れる `container` という名前のフォルダーを作る。その中に、チュートリアルの設定とこれらのパスを書いた `container.json` という名前のファイルを作る。
