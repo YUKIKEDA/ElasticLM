@@ -2,7 +2,7 @@
 
 This is the owner's guide to the release path of design §20.5 (decision 0.109) and the threats it holds against (§5.3
 T22–T25, and T28 for the documentation site of §20.7). `.github/workflows/release.yml` builds, checks, and attests every release; nothing is published without the
-owner's approval. Nothing has been published yet: the first release is roadmap row V1e.
+owner's approval. Nothing has been published yet: the first release is the prerelease `v1.0.0-rc.1` (roadmap rows V1e0a and V1e0b).
 
 ## One-time setup
 
@@ -137,10 +137,12 @@ release is published (design §20.7, T28).
    example with `docker buildx imagetools inspect <image>`), and update them in a pull request if they changed. Raising
    `DOTNET_SDK_VERSION` always changes the Alpine image's tag and digest. The base of the `elm-service` image, in
    `eng/container/Dockerfile`, is raised by Dependabot's pull requests; merge the open one before the release.
-3. Release a candidate first: tag the merge commit on `main` with `v<version>-rc.1` and push the tag. Do not push any
-   `v*` tag, an rc tag included, before V1e's change to `release.yml` has merged (design §20.5, "V1e で変えること"): until then, `publish`
-   runs on every `v*` tag and would push the rc's packages to nuget.org and its image to GHCR, while the user
-   documentation says that a prerelease pushes neither.
+3. Release a candidate first: the owner tags the merge commit on `main` with `v<version>-rc.1` and pushes the tag. An
+   rc tag (a version with a suffix) publishes only a GitHub prerelease, after the same approval of the environment
+   `release` (step 6): the `publish` job pushes nothing to nuget.org or GHCR and attests no image, and the `pages` job
+   does not run, so the documentation site is not published (design §20.5, "V1e で変えること"; roadmap row V1e0a).
+   The prerelease's page on GitHub holds every file of the draft and GitHub's source archives of the tag; users of
+   the prerelease read the documentation in `docs/guide/` of that source.
    The tagged commit must be a merge commit on `main` whose push ran `ci.yml`, and that run must have passed: the
    `ci-passed` job looks for a successful `ci.yml` run for a push to `main` at the tagged commit, and `attest`, `draft`,
    `publish`, and `pages` wait for it (design §20.5, "出荷のゲート"). A commit of a pull request's branch has no such run,
@@ -163,14 +165,15 @@ release is published (design §20.7, T28).
 6. Approve the `release` environment in the run. The `publish` job downloads every file of the draft and checks it
    before it pushes anything: `SHA256SUMS` against the `checksums` job's hash of it, every file against `SHA256SUMS`,
    and that the draft holds exactly the files `SHA256SUMS` lists and `SHA256SUMS` itself. It checks the image tar
-   against the `image` job's hash too. Then it pushes the `.nupkg` and `.snupkg` to nuget.org and the image to GHCR.
+   against the `image` job's hash too. Then, for a version without a suffix, it pushes the `.nupkg` and `.snupkg` to nuget.org and the image to GHCR; for an rc it skips both and the image attestation.
    Right before it publishes the release, it reads the draft's files again and compares each name and GitHub's SHA-256
    of each file with the checked lines (design §20.5, "公開のジョブの確かめ"). Do not add or replace a file of the draft:
-   the job stops on any file `SHA256SUMS` does not list, and if it stops at the last check, the packages and the image
-   are already pushed. Do not edit the draft's notes, title, or prerelease setting either: the job publishes them as
-   they are, unchecked.
+   the job stops on any file `SHA256SUMS` does not list, and if it stops at the last check of a version without a
+   suffix, the packages and the image are already pushed. Do not edit the draft's notes, title, or prerelease setting either: the job publishes them as
+   they are, unchecked. An rc's draft is marked as a prerelease by the `draft` job, and publishing keeps the mark: the
+   job runs `gh release edit <tag> --draft=false`, which does not send the prerelease field.
 7. If the push succeeds and publishing the release fails, re-run the `publish` job: the push skips versions that exist.
-8. After `publish`, approve the `github-pages` environment in the same run. The `pages` job deploys the site the `site` job
+8. For a version without a suffix, after `publish`, approve the `github-pages` environment in the same run. The `pages` job deploys the site the `site` job
    built from the tag. The site's artifact is kept for 7 days: approve both environments within that time. If the `pages` job fails because the artifact expired, re-run the `site` job of the same run: `gh run rerun <run ID> --job <site job ID>` (the job IDs are in `gh run view <run ID> --json jobs`). GitHub runs `site` again from the same tag, then `pages`, which needs the approval again; the jobs `site` does not depend on, `publish` among them, are not run again. A run can be re-run for up to 30 days. The tag's run does not run `pnpm audit`, so an advisory published since the tag does not stop it.
 9. When the candidate is good, tag `v<version>` the same way. Until roadmap row A-6, each tag's site replaces the one
    before it; that row comes before any tag after `v1.0.0`.
@@ -180,7 +183,7 @@ never moved.
 
 ## The container image
 
-The `publish` job pushes the `elm-service` image to `ghcr.io/yukikeda/elm-service` (design §20.6). A package that is
+The `publish` job of a version without a suffix pushes the `elm-service` image to `ghcr.io/yukikeda/elm-service` (design §20.6); an rc pushes none. A package that is
 published for the first time is private.
 
 1. After the first release pushes it, open the package's settings on GitHub and make it public. This cannot be undone
