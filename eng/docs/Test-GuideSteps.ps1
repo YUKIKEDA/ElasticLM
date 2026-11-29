@@ -142,7 +142,8 @@
     Q30-i). The end-to-end tests it names (tests/ElasticLM.E2E, a [Fact] or [Theory] of that class) run the page's steps on
     CI, and this script checks the marker, that each named test exists (outside comments, in the body of that class, and
     not skipped by its attribute), and that the translation holds the marker and every code block of the page, in the same
-    order, and then skips the page
+    order (a Mermaid diagram with no steps marker is left out: the translation translates its labels), and then skips the
+    page
     (skip: <page>: its steps run in the end-to-end tests ...) instead of failing it as a page with no steps. It is the only
     steps marker of its page. It fails when it is indented, when the next line that is not blank opens a code block, without
     tests, and with a name that is not <class>.<method> or that names no such test.
@@ -342,12 +343,13 @@ function Test-EndToEndTest([string]$class, [string]$method) {
 }
 
 # A page whose steps run in the end-to-end tests has no marked block, so its translation is held to every code block of
-# the English page, in the same order (design §13.1, V1d30, Q30-i).
+# the English page, in the same order (design §13.1, V1d30, Q30-i). A Mermaid diagram with no steps marker is left out on
+# both sides: the translation translates its labels, and no step reads it (Issue #575, after PR #568).
 function Test-TranslationBlocks([string]$path, [object]$parsed) {
     $translated = Get-TranslationName $path
-    $theirs = @((Get-Page (Join-Path $repoRoot $translated)).Blocks | ForEach-Object { $_.Lines -join "`n" })
+    $theirs = @((Get-Page (Join-Path $repoRoot $translated)).Blocks | Where-Object { -not (Test-Diagram $_) } | ForEach-Object { $_.Lines -join "`n" })
     $next = 0
-    foreach ($block in $parsed.Blocks) {
+    foreach ($block in ($parsed.Blocks | Where-Object { -not (Test-Diagram $_) })) {
         $content = $block.Lines -join "`n"
         while ($next -lt $theirs.Count -and $theirs[$next] -cne $content) { $next++ }
         if ($next -ge $theirs.Count) { throw "$($translated): the code block of $(Get-PageName $path):$($block.Line) is missing, changed, or out of order." }
@@ -356,6 +358,11 @@ function Test-TranslationBlocks([string]$path, [object]$parsed) {
 }
 
 $fenceOpen = '^ {0,3}(?<fence>`{3,}|~{3,})'
+
+# Whether a code block is a Mermaid diagram that no step reads: its fence says mermaid and it carries no steps marker.
+function Test-Diagram([object]$block) {
+    return -not $block.Marker -and ($block.Info -split '\s+')[0] -eq 'mermaid'
+}
 # The markers that stand on a line of their own, with no code block.
 $lineMarker = '<!--\s*steps:(?<kind>prebuilt|after|e2e)(\s|-->)'
 
@@ -381,6 +388,8 @@ function Get-Page([string]$path) {
         for ($k = $start - 1; $k -le $i; $k++) { [void]$inBlock.Add($k) }
         $blocks.Add([pscustomobject]@{
             Marker = ($marker -match '^<!--\s*steps:' -and $marker -notmatch $lineMarker) ? $marker : $null
+            # The fence's info string, such as "mermaid" or "sh".
+            Info = $lines[$start - 1].Substring($open.Length).Trim()
             Line = $start
             Order = $start - 1
             Lines = @(if ($i -gt $start) { $lines[$start..($i - 1)] })
