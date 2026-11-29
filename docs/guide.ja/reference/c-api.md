@@ -6,7 +6,7 @@ sidebar_position: 10
 
 このページには、ElasticLM の C ライブラリ `libelasticlm` のすべての関数、型、定数を載せる。読者は C と C++ のアプリの開発者だ。このライブラリは、.NET のパッケージと同じライセンスの検証、アクティベーション、リースを C の ABI で提供する。それぞれが何をするかは、先に[概要](../explanation/overview.md)を読むこと。
 
-各関数のプロトタイプはこのページにある。すべての引数の完全なリファレンスは `elasticlm.h` のコメントで、使っているライブラリに合うのはアーカイブに入っているヘッダーだ。`main` ブランチのヘッダーは <https://github.com/YUKIKEDA/ElasticLM/blob/main/include/elasticlm.h> にある。
+各関数のプロトタイプはこのページにある。すべての引数の完全なリファレンスは `elasticlm.h` のコメントで、使っているライブラリに合うのはアーカイブ（[ライブラリの入手とリンク](#ライブラリの入手とリンク)を参照）に入っているヘッダーだ。`main` ブランチのヘッダーは <https://github.com/YUKIKEDA/ElasticLM/blob/main/include/elasticlm.h> にある。
 
 ライブラリを使う最初のプログラムを手順に沿って作るには、[ライセンスを発行して C のアプリで確かめる](../tutorials/verify-a-license-in-c.md)に従う。
 
@@ -21,12 +21,16 @@ sidebar_position: 10
 
 ファイルはフォルダーに入っておらず、各アーカイブの最上位にある。その一覧は下の表にある。名前が `-symbols` で終わるアーカイブには、デバッグシンボルだけが入っている。ダウンロードしたアーカイブの確かめ方は [SECURITY.md](https://github.com/YUKIKEDA/ElasticLM/blob/main/SECURITY.md) に書いてある。
 
+ライブラリについて:
+
 - NativeAOT のライブラリなので、アンロードできない。`FreeLibrary` や `dlclose` を呼ばないこと。
 - .NET のランタイムを内部に持っている。アプリが実行時に必要とするのは、ライブラリ自身のほかには下の表にあるものだけだ。
-- アプリは、下の表のようにビルド時にライブラリをリンクしてもよいし、実行時に読み込んでもよい。
-  - `ELM_FUNCTION` は、各関数を宣言し、その関数へのポインター型も宣言する。ポインター型の名前は、関数名に `_fn` を付けたもの（`elm_verifier_create_fn`）だ。
-  - `_fn` 型は、`LoadLibrary` と `GetProcAddress`、または `dlopen` と `dlsym` でライブラリを読み込み、各関数をその `_fn` 型で呼ぶプログラムのためにある。
-  - `LoadLibrary` にフルパスを渡すと、そのファイルを読み込む。名前だけを渡すと、Windows が DLL の検索順序で探す。
+
+アプリは、下の表のようにビルド時にライブラリをリンクしてもよいし、実行時に読み込んでもよい。実行時に読み込むときは次のとおり。
+
+- `ELM_FUNCTION` は、各関数を宣言し、その関数へのポインター型も宣言する。ポインター型の名前は、関数名に `_fn` を付けたもの（`elm_verifier_create_fn`）だ。
+- `_fn` 型は、`LoadLibrary` と `GetProcAddress`、または `dlopen` と `dlsym` でライブラリを読み込み、各関数をその `_fn` 型で呼ぶプログラムのためにある。
+- `LoadLibrary` にフルパスを渡すと、そのファイルを読み込む。名前だけを渡すと、Windows が DLL の検索順序で探す。
 
 表で使う用語は次のとおり。
 
@@ -131,18 +135,20 @@ sidebar_position: 10
 
 ### エラー
 
-- ヘッダーの「Functions that return a number」の下にある関数は、エラー番号を返す。`0`（`ELM_OK`）が成功で、それ以外の番号は[エラーコード](error-codes.md)のどれかだ。
+- 下の表の「戻り値」の列が「エラー番号」の関数は、`int32_t` のエラー番号を返す。`0`（`ELM_OK`）が成功で、それ以外の番号は[エラーコード](error-codes.md)のどれかだ。
 - これらの関数は、始まるときにこのスレッドのエラーメッセージを空にし、失敗したときに書き込む。`elm_last_error_message` はそのメッセージを返す。成功のあとは空で、同じスレッドで次にこうした関数を呼ぶまで有効だ。
 - 失敗したときは、必ず出力を `NULL` と `0` にする。`struct_size` が正しい `elm_feature` は、ほかのメンバーが `NULL` と `0` になる。例外の出力が 2 つある。
-  - `retry_after_seconds` には、失敗したときに待つ時間が入る。
-  - `elm_activation_id` の `*needed` には、バッファーが小さすぎるときに必要なサイズが入る。
-- `retry_after_seconds` を出力に持つのは、`elm_activation_activate`、`elm_activation_start_trial`、`elm_activation_refresh`、`elm_client_acquire_lease`、`elm_client_borrow_lease` だけだ。
-  - 値は `0` か、サーバーが待つ時間を付けて拒否したとき（`ELM_SERVER_RECOVERING` や `ELM_RATE_LIMITED` など）はその時間を秒に切り上げたものになる。
-  - ライブラリが自分で待つことはない。
+  - `retry_after_seconds`。下で説明する。
+  - `elm_activation_id` の `*needed`。バッファーが小さすぎるときに必要なサイズが入る。
 - 出力の引数が `NULL` なら `ELM_INVALID_ARGUMENT` になる。例外が 2 つある。
-  - `retry_after_seconds` は `NULL` でもよい。
-  - `elm_activation_id` のバッファーは、サイズが `0` なら `NULL` でもよい。
-- 「Functions that return a value」の下にある関数は失敗しない。ハンドルが `NULL` なら、下の表にあるとおり `NULL`、`0`、`-1` のどれかを返し、エラーメッセージは変えない。
+  - `retry_after_seconds`。下で説明する。
+  - `elm_activation_id` のバッファー。サイズが `0` なら `NULL` でもよい。
+- `retry_after_seconds`:
+  - これを出力に持つのは、`elm_activation_activate`、`elm_activation_start_trial`、`elm_activation_refresh`、`elm_client_acquire_lease`、`elm_client_borrow_lease` だけだ。
+  - `NULL` でもよい。
+  - 値は `0` か、サーバーが待つ時間を付けて拒否したとき（`ELM_SERVER_RECOVERING` や `ELM_RATE_LIMITED` など）はその時間を秒に切り上げたものになる。ほかの出力と違い、失敗したときもこの時間が入る。
+  - ライブラリが自分で待つことはない。
+- 「戻り値」の列が `void` 以外の型の関数は失敗しない。ハンドルが `NULL` なら、下の表にあるとおり `NULL`、`0`、`-1` のどれかを返し、エラーメッセージは変えない。
 - .NET の例外がライブラリの外に出ることはない。内部の失敗は `ELM_INTERNAL_ERROR`（`99`）になる。
 
 ### 構造体
@@ -167,7 +173,7 @@ sidebar_position: 10
 - ハンドルは、複数のスレッドから同時に使ってよい。ライセンスは複数のスレッドから読んでよいが、ほかのスレッドが読んでいるあいだに解放してはいけない。
 - アクティベーションのオンラインの呼び出しと、クライアントでのリースの取得、借用、返却、借用中のリースの一覧は、終わるまで待ち、キャンセルできない。それぞれの最長の待ち時間はヘッダーに書いてある。
 - ある操作が起こすコールバックは、その関数が戻る前に戻り終わっている。ハンドルの `_destroy` が戻ったあとに始まるコールバックはない。
-- コールバックの中では、同じハンドルのブロックする関数は `ELM_INVALID_STATE` を返し、その `_destroy` は何もしない。各コールバックの中で呼べる関数は[コールバック](#コールバック)に載せている。
+- コールバックの中では、1 つ前の項目の関数を同じハンドルで呼ぶと `ELM_INVALID_STATE` を返し、そのハンドルの `_destroy` は何もしない。各コールバックの中で呼べる関数は[コールバック](#コールバック)に載せている。
 - ほかのスレッドが同じハンドルの関数の中にいるあいだに `elm_activation_destroy` や `elm_client_destroy` を呼んだときの動作は未定義だ。
 
 ### ABI バージョン
@@ -278,20 +284,21 @@ int32_t elm_activation_state(const elm_activation* activation);
 ```mermaid
 flowchart TD
     Call["elm_activation_refresh"] --> Cases{"下の場合のどれかに当たるか"}
-    Cases -- "はい" --> InvalidState["ELM_INVALID_STATE。リクエストは送らない"]
-    Cases -- "いいえ" --> Send["トークンの更新の時期がまだ来ていなくても、リクエストを送る"]
-    Send --> Answer{"レスポンスのライセンスファイルは、このリクエストへのレスポンスか"}
-    Answer -- "いいえ" --> Mismatch["ELM_REQUEST_MISMATCH。保存してあるアクティベーションは変わらない"]
-    Answer -- "はい" --> NewLicense["新しい elm_license を返す"]
+    Cases -->|"はい"| InvalidState["ELM_INVALID_STATE。リクエストは送らない"]
+    Cases -->|"いいえ"| Send["トークンの更新の時期がまだ来ていなくても、リクエストを送る"]
+    Send --> Result{"何が返ったか"}
+    Result -->|"このリクエストへのレスポンスでないライセンスファイル"| Mismatch["ELM_REQUEST_MISMATCH。保存してあるアクティベーションは変わらない"]
+    Result -->|"このリクエストへのレスポンス"| NewLicense["ELM_OK と新しい elm_license"]
+    Result -->|"そのほかの失敗"| Other["その失敗のエラー番号"]
 ```
 
-次のどれかなら、リクエストを送らずに `ELM_INVALID_STATE` を返す。
-
-- `service_url` がない。
-- 保存してあるアクティベーションがない。
-- 10 秒たっても、このデバイスの別のプロセスがアクティベーションのロックを持っている。
-- 16 件のリクエストにレスポンスがない（待機中のオフラインのリクエストは 1 件と数える）。
-- 同じアクティベーションの状態のコールバックの中で呼んだ。
+- レスポンスのライセンスファイルがこのリクエストへのレスポンスでなければ `ELM_REQUEST_MISMATCH` を返し、保存してあるアクティベーションは変わらない。
+- 次のどれかなら、リクエストを送らずに `ELM_INVALID_STATE` を返す。
+  - `service_url` がない。
+  - 保存してあるアクティベーションがない。
+  - 10 秒たっても、このデバイスの別のプロセスがアクティベーションのロックを持っている。
+  - 16 件のリクエストにレスポンスがない（待機中のオフラインのリクエストは 1 件と数える）。
+  - 同じアクティベーションの状態のコールバックの中で呼んだ。
 
 `elm_activation_id` の補足:
 
@@ -306,7 +313,7 @@ flowchart TD
 | --- | --- | --- |
 | `elm_client_create` | エラー番号 | オンプレミスのライセンスサーバーのリースのクライアントを作る。`license_key` を設定したときは、SaaS 型のサービスのリースのクライアントになる。サーバーには接続しない。下の補足を参照。 |
 | `elm_client_acquire_lease` | エラー番号 | 機能のリースを 1 つ以上のシートについて取得し、新しい `elm_lease` を返して、バックグラウンドでリースを更新する。下の補足を参照。 |
-| `elm_client_borrow_lease` | エラー番号 | 1 秒から 3162240000 秒のあいだリースを借用し、新しい `elm_lease` を返す。下の補足を参照。 |
+| `elm_client_borrow_lease` | エラー番号 | 1 秒から 3,162,240,000 秒（366 日の年で 100 年）のあいだリースを借用し、新しい `elm_lease` を返す。下の補足を参照。 |
 | `elm_client_release_lease` | エラー番号 | このクライアントが作ったリースを返す。別のクライアントのリースは `ELM_INVALID_ARGUMENT` になる。下の補足を参照。 |
 | `elm_client_get_borrowed_leases` | エラー番号 | 保存してある借用のうち、まだ有効なものを、新しいハンドルの配列で返す。配列は `elm_lease_list_free` で解放する。 |
 | `elm_client_reset_server_pin` | エラー番号 | オンプレミスのサーバーのピンを削除する。下の補足を参照。 |
@@ -316,7 +323,7 @@ flowchart TD
 | `elm_lease_seats` | `int32_t`。`NULL` には `-1` | シートの数。 |
 | `elm_lease_is_borrow` | `int32_t`: `1` か `0`。`NULL` には `-1` | リースが借用かどうか。 |
 | `elm_lease_state` | `int32_t`: `ELM_LEASE_*` の値。`NULL` には `-1` | リースの状態。 |
-| `elm_lease_last_error` | `int32_t`: エラー番号。なければ `0`。`NULL` には `-1` | 最後に失敗したリースの更新かリースの再登録のエラー、またはサーバーが確認しなかった返却のエラー。回復したあとも残る。サーバーが引き取らなかった借用は、それまでのエラーを保つ。 |
+| `elm_lease_last_error` | `int32_t`: エラー番号。なければ `0`。`NULL` には `-1` | 最後に失敗したリースの更新かリースの再登録のエラー、またはサーバーが確認しなかった返却のエラー。下の補足を参照。 |
 
 ```c
 int32_t elm_client_create(const elm_client_options* options, elm_client** out);
@@ -369,6 +376,11 @@ int32_t elm_lease_last_error(const elm_lease* lease);
 - ピンを削除したときは `*deleted` が `1` になる。ライセンスキーを持つクライアントにはピンがないので、その場合は常に `0` だ。
 - 前のサーバーライセンスのファイルに戻ったサーバーから、またリースを受けるためにも使う（[新しいファイルでは取り上げられないもの](../how-to/renew-a-server-license.md#新しいファイルでは取り上げられないもの)を参照）。
 
+`elm_lease_last_error` の補足:
+
+- エラーは、回復したあとも残る。
+- サーバーが引き取らなかった借用は、それまでのエラーを保つ。
+
 リースのハンドルは、`elm_client_destroy` のあとも読める。リース、リースの更新、借用、サーバーのピンは[フローティングライセンス](../explanation/floating-licenses.md)で説明している。
 
 ### エラーとバージョン
@@ -416,8 +428,11 @@ void elm_string_free(char* text);
 `elm_client_destroy`:
 
 1. 実行中のコールバックと進行中の操作を待つ（時間の上限なし）。
-2. 合わせて 5 秒以内に、レスポンスが届かなかったか受け取らなかった取得と借用について、まだ送れていない返却を送り、借用でないリースを返す。
-3. ハンドルを解放する。
+2. レスポンスが届かなかったか受け取らなかった取得と借用について、まだ送れていない返却を送る。
+3. 借用でないリースを返す。
+4. ハンドルを解放する。
+
+手順 2 と 3 は、合わせて 5 秒以内だ。
 
 ## ハンドルの型
 

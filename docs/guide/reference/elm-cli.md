@@ -200,8 +200,20 @@ The default login file:
 | --- | --- | --- |
 | `0` | Success | The command did what it was asked. `elm log verify` returns 0 when the log is intact, even with warnings. |
 | `1` | Verification failed | A license file or log did not verify, or a server, `elm-service`, or the identity provider refused the request or answered with an error. |
-| `2` | Invalid input | An argument, option, or value is wrong or missing; a file is missing, unreadable, too large, not UTF-8 text, or exists without `--force`; no passphrase, license key, trust keys, or credentials were found. |
-| `3` | Network error | A server, `elm-service`, or the identity provider cannot be reached, the request timed out, or (for `elm server`, `elm offline process`, and `elm admin`) the answer cannot be read or is larger than `elm` reads. |
+| `2` | Invalid input | The input is wrong or missing (see the list below the table). |
+| `3` | Network error | Something cannot be reached, or its answer cannot be used (see the list below the table). |
+
+Exit code `2` means one of these:
+
+- An argument, option, or value is wrong or missing.
+- A file is missing, unreadable, too large, not UTF-8 text, or exists without `--force`.
+- No passphrase, license key, trust keys, or credentials were found.
+
+Exit code `3` means one of these:
+
+- A server, `elm-service`, or the identity provider cannot be reached.
+- The request timed out.
+- For `elm server`, `elm offline process`, and `elm admin`: the answer cannot be read or is larger than `elm` reads.
 
 When `elm` prints an [error code](error-codes.md), the exit code follows from it:
 
@@ -209,8 +221,8 @@ When `elm` prints an [error code](error-codes.md), the exit code follows from it
 | --- | --- |
 | `ELM_NETWORK_ERROR` | `3` |
 | `ELM_MALFORMED` with one of the four messages below | `3` |
-| Every other code, from a check `elm` runs or from the answer of a server or `elm-service` | `1` |
 | A code from the check that `elm license issue` runs on the license before writing it | `2` |
+| Every other code, from a check `elm` runs or from the answer of a server or `elm-service` | `1` |
 
 These four messages of `ELM_MALFORMED` say that an answer is larger than `elm` reads:
 
@@ -285,7 +297,12 @@ Writes a key certificate that certifies a signing key with the root key, for nam
 elm key thumbprint <public-key-file>
 ```
 
-Prints the key ID (`kid`, the JWK thumbprint) of a public key, such as a root key or a signing key. Use it to get the key ID to pass to `--revoked`, or to match a key file with the `kid` that `elm license inspect` shows in a certificate or a license. An installation key has no public key file, so this command does not give the thumbprint for `--bind-key`; see [where the binding values come from](#where-the-binding-values-come-from).
+Prints the key ID (`kid`, the JWK thumbprint) of a public key, such as a root key or a signing key. Use it:
+
+- to get the key ID to pass to `--revoked`;
+- to match a key file with the `kid` that `elm license inspect` shows in a certificate or a license.
+
+An installation key has no public key file, so this command does not give the thumbprint for `--bind-key`. See [where the binding values come from](#where-the-binding-values-come-from).
 
 | Option or argument | Value | Default | Required | Meaning |
 | --- | --- | --- | --- | --- |
@@ -299,7 +316,7 @@ Prints the key ID (`kid`, the JWK thumbprint) of a public key, such as a root ke
 elm license issue --signing-key <file> --certificate <file> --product <id> --license-id <id> --expires <time> --out <file> [options]
 ```
 
-Issues a license file signed by a certified signing key; the file is verified with the trust store before it is written, and is not written if it does not verify.
+Issues a license file signed by a certified signing key. The file is verified with the trust store before it is written, and is not written if it does not verify.
 
 | Option | Value | Default | Required | Meaning |
 | --- | --- | --- | --- | --- |
@@ -404,7 +421,7 @@ Shows the headers and payloads of a license file and its certificates without ve
 elm license verify <license-file> --product <id> [options]
 ```
 
-Verifies a license file against a trust store and a requirement; it returns exit code 1 when the license is not valid.
+Verifies a license file against a trust store and a requirement. It returns exit code 1 when the license is not valid.
 
 | Option or argument | Value | Default | Required | Meaning |
 | --- | --- | --- | --- | --- |
@@ -430,17 +447,21 @@ The `elm server` commands administer an on-premises license server on its own ma
 
 Each request times out when its whole answer, the body included, has not come within 30 seconds of sending it.
 
+### Which user runs the commands
+
 Run the `elm server` commands as the user that `elm-server` runs as. They read the administrator token from the server's data folder.
 
-- On Linux and macOS, only the server's user and root can open that folder. For example: `sudo -u <server user> <full path of elm> server status --product <id>` (see below for the full path). Root can also run these administration commands. The [server license commands](#server-license-commands) need the server's user itself, as the next paragraph says.
+- On Linux and macOS, only the server's user and root can open that folder. For example: `sudo -u <server user> <full path of elm> server status --product <id>` ([With sudo](#with-sudo) says why the full path). Root can also run these administration commands. The [server license commands](#server-license-commands) need the server's user itself: see [The folder check of the server license commands](#the-folder-check-of-the-server-license-commands).
 - On Windows, the folder's access list also admits the Administrators group and SYSTEM. The administrator token is protected for the machine, not for one user, so those accounts can read it too.
+
+#### The folder check of the server license commands
 
 Run the [server license commands](#server-license-commands) as the server's user itself, on every OS. They also read the server's installation key. First they check the data folder as the server does ([Which folders the server accepts](server-configuration.md#which-folders-the-server-accepts)):
 
 - The folder must be owned by the user that runs the command, or by root on Linux and macOS, or by the Administrators group or SYSTEM on Windows.
 - The folder and every folder above it must pass the rest of that check.
 
-Run as another user, they stop with exit code 1:
+In these two cases, they stop with exit code 1:
 
 - Run as root on Linux and macOS, on a folder that the server's user owns, they write a line that starts with:
 
@@ -456,6 +477,13 @@ Run as another user, they stop with exit code 1:
 
 When the line names the data folder itself, it ends by telling you to remove or restrict the folder. Do not do that here: run the command as the server's user.
 
+#### Windows accounts
+
+- A server that runs as LocalSystem adds SYSTEM, the account it runs as, to the access list of the data folder it creates. The list then names only the Administrators group and SYSTEM. The check lets the Administrators group through, so an administrator can run the commands on that folder.
+- Nobody can sign in as a virtual service account or as LocalService to run the commands, so a server that runs as one of them cannot use them. Run the server as LocalSystem, or as a normal user account and run the commands as that account.
+
+### With sudo
+
 On Linux and macOS, use `sudo -u <server user>`. `sudo` does not pass your environment variables to the command by default (its `env_reset` option):
 
 - Give the trust store with `--trust <file>` rather than `ELM_TRUST_ROOT_KEYS`.
@@ -467,10 +495,7 @@ On Linux and macOS, use `sudo -u <server user>`. `sudo` does not pass your envir
 
 Use files and a working folder that the server's user can read, and write where the command writes. The server's user must also be able to create files in the folder of `--license`. The commands write the license file through a temporary file beside it, so keep the file in the data folder or in another folder that user can write.
 
-On Windows:
-
-- A server that runs as LocalSystem adds SYSTEM, the account it runs as, to the access list of the data folder it creates. The list then names only the Administrators group and SYSTEM. The check lets the Administrators group through, so an administrator can run the commands on that folder.
-- Nobody can sign in as a virtual service account or as LocalService to run the commands, so a server that runs as one of them cannot use them. Run the server as LocalSystem, or as a normal user account and run the commands as that account.
+### The administration socket and path limits
 
 The `elm server` commands reach the server's [local administration API](administration-api.md#elm-server-local-administration-api) through the socket file `admin.sock` in the same data folder (a Unix domain socket: a file that programs on the same machine connect through, instead of a port). They use nothing else: they open no TCP connection, take no address, and cannot administer a server on another machine.
 
@@ -500,6 +525,8 @@ error: The path of the administration socket '<path>' is <length> bytes in UTF-8
 
 The server itself does not start on such a folder, and exits with 1.
 
+### When the token is refused
+
 When a command prints `ELM_UNAUTHORIZED`, the administrator token that `elm` read is not the one the running server holds. Either the server started again between the read and the request, or `admin.token` was replaced by hand or restored from a backup. Then:
 
 1. Run the command again: `elm` reads the token anew.
@@ -519,12 +546,14 @@ In each of the cases below, these five commands stop with one line on standard e
 
 | Case | The line | Exit code | What to do |
 | --- | --- | --- | --- |
-| No administrator token can be read in the folder: the folder named is not the server's; the server has never started with a server license, since it makes the token only once its license verifies; or the command runs as a user that may not read the token | `error: The administrator token cannot be read in '<folder>'. Run elm server as the server's user, on its machine.` | 2 | Name the server's folder with `--data` when its `dataDirectory` is not the default one, start the server, or run the command as the server's user. |
+| No administrator token can be read in the folder, because the folder named is not the server's | `error: The administrator token cannot be read in '<folder>'. Run elm server as the server's user, on its machine.` | 2 | Name the server's folder with `--data` when its `dataDirectory` is not the default one. |
+| No administrator token can be read in the folder, because the server has never started with a server license: it makes the token only once its license verifies | `error: The administrator token cannot be read in '<folder>'. Run elm server as the server's user, on its machine.` | 2 | Start the server. |
+| No administrator token can be read in the folder, because the command runs as a user that may not read the token | `error: The administrator token cannot be read in '<folder>'. Run elm server as the server's user, on its machine.` | 2 | Run the command as the server's user. |
 | The folder has no `admin.sock`: the server is not running | `error: The server cannot be reached: the administration socket '<path>' does not exist.` | 3 | Start the server, or name its folder with `--data` when its `dataDirectory` is not the default one. |
 | The connection fails, or the whole answer, its body included, does not come within 30 seconds of the request. A socket file that a killed server left refuses the connection | `error: The server cannot be reached: <reason>` | 3 | It depends on the reason: see the notes below the table. |
 | The answer, a success or an error, has a body larger than 64 MiB | `error: ELM_MALFORMED: The server's administration API answered with a body larger than 67108864 bytes.` | 3 | It depends on the command: see the notes below the table. |
 | The answer, a success or an error, has a body that is not JSON; or the success answer of `status`, `leases`, or `reload` is JSON but not that command's answer | `error: The server answered <status> with a body that is not JSON.` or `error: The server answered <status> with a body that is not the answer asked for.` | 3 | What listens on `admin.sock` in that folder is not an `elm-server` of this release. Check that `--data` or `--product` names the server's folder, and that `elm` and `elm-server` are of the same release; then restart the server. |
-| The server refuses the administrator token (`401`) | `error: ELM_UNAUTHORIZED: The administrator token is missing or wrong.` | 1 | Run the command again; see above. |
+| The server refuses the administrator token (`401`) | `error: ELM_UNAUTHORIZED: The administrator token is missing or wrong.` | 1 | See [When the token is refused](#when-the-token-is-refused). |
 | Any other error answer with an error code | `error: <code>: <reason>` | 1 | See the code's row in [Error codes](error-codes.md). |
 | An error answer whose body is JSON or empty and has no error code | `error: The server's administration API answered <status>.` | 1 | What listens on `admin.sock` in that folder is not an `elm-server` of this release. Check that `--data` or `--product` names the server's folder, and use the `elm` of the server's release. |
 
@@ -593,7 +622,32 @@ The commands below manage the server license through the activation kept in the 
 | `--trust` | File path | `ELM_TRUST_ROOT_KEYS` | No | A root public key file to trust. Repeat for several. |
 | `--revoked` | Key ID | — | No | A revoked key ID. Repeat for several. |
 
-When a command writes a new license file and the server is running, it asks the server's [local administration API](administration-api.md#elm-server-local-administration-api) to reload it; when the server is not running, the server reads the file when it starts. In each of the cases below the file is written, the error is one line on standard error, and the exit code is 1.
+When a command writes a new license file and the server is running, it asks the server's [local administration API](administration-api.md#elm-server-local-administration-api) to reload it. When the server is not running, the server reads the file when it starts. When `--license` is the `license` setting of the server whose folder was named, that server reads the written file when it next starts, or at `elm server reload`.
+
+`deactivate`, `deactivate-proof`, `activate-request`, and `refresh-request` first ask the same API for the server's status. The figure shows where the status question and the reload request come in a command's run:
+
+```mermaid
+flowchart TD
+    Start{"Is the command deactivate, deactivate-proof, activate-request, or refresh-request?"}
+    Start -->|"Yes"| Status["Ask the server's status"]
+    Start -->|"No"| Work["The command's work"]
+    Status -->|"The server is taken as not running"| Work
+    Status -->|"A status: a server runs"| Which{"Which command, and does the server refresh its license online?"}
+    Which -->|"deactivate or deactivate-proof"| Running["Stop with exit code 1"]
+    Which -->|"activate-request or refresh-request, and the server refreshes online"| Running
+    Which -->|"activate-request or refresh-request, and it does not"| Work
+    Status -->|"Any other answer or failure"| Stop["Stop and write nothing: exit code 1 or 3"]
+    Work --> Written{"Did it write a new license file?"}
+    Written -->|"No"| Done["Done"]
+    Written -->|"Yes"| Reload["Ask the server to reload it"]
+    Reload -->|"No administrator token, no admin.sock, or connection refused"| NotRunning["Print that the server is not running and reads the license when it starts: exit code 0"]
+    Reload -->|"The server reloaded the written file"| Done
+    Reload -->|"Any other answer, or another failure"| Failed["The file stays written. One error line: exit code 1 or 3"]
+```
+
+#### When the reload is not confirmed
+
+In each of the cases below the file is written, the error is one line on standard error, and the exit code is 1.
 
 | The answer to the reload request | The line | What to do |
 | --- | --- | --- |
@@ -607,30 +661,14 @@ For `ELM_UNAUTHORIZED` in the second row:
 1. Run `elm server reload`, for which `elm` reads the administrator token anew.
 2. If the code comes again, `admin.token` is not the running server's (it was replaced by hand or restored from a backup). Restart the server, which writes a new token and reads the license file.
 
-When `--license` is the `license` setting of the server whose folder was named, that server reads the written file when it next starts, or at `elm server reload`.
+#### When the status question or the reload request fails
 
-`deactivate`, `deactivate-proof`, `activate-request`, and `refresh-request` first ask the same API for the server's status. The figure shows where the status question and the reload request come in a command's run:
-
-```mermaid
-flowchart TD
-    Start{"Is the command deactivate, deactivate-proof, activate-request, or refresh-request?"}
-    Start -->|"Yes"| Status["Ask the server's status"]
-    Start -->|"No"| Work["The command's work"]
-    Status -->|"A status, or the server is taken as not running"| Work
-    Status -->|"Any other answer or failure"| Stop["Stop and write nothing: exit code 1 or 3"]
-    Work --> Written{"Did it write a new license file?"}
-    Written -->|"No"| Done["Done"]
-    Written -->|"Yes"| Reload["Ask the server to reload it"]
-    Reload -->|"No administrator token, no admin.sock, or connection refused"| NotRunning["Print that the server is not running and reads the license when it starts: exit code 0"]
-    Reload -->|"The server reloaded the written file"| Done
-    Reload -->|"Any other answer, or another failure"| Failed["The file stays written. One error line: exit code 1 or 3"]
-```
-
-That question, and the reload request after a written file, end in one of these ways when the answer is not a status, or not a reload's answer:
+The status question, and the reload request after a written file, end in one of these ways when the answer is not a status, or not a reload's answer:
 
 | Case | What the command does | The line | Exit code |
 | --- | --- | --- | --- |
-| No administrator token can be read in the folder, the folder has no `admin.sock`, or the connection to `admin.sock` is refused (a socket file that a killed server left) | It takes the server as not running. After the status question, it goes on with its work | None after the status question. After a written file, `The server is not running; it reads the license when it starts.` on standard output | That of the command's work; 0 after a written file |
+| At the status question: no administrator token can be read in the folder, the folder has no `admin.sock`, or the connection to `admin.sock` is refused (a socket file that a killed server left) | It takes the server as not running, and goes on with its work | None | That of the command's work |
+| At the reload request after a written file: the same three cases | It takes the server as not running | `The server is not running; it reads the license when it starts.` on standard output | 0 |
 | The connection fails in any other way, or it ends before a whole answer came. The line is the same for both | It stops | `error: The server's administration API gave no whole answer.` | 3 |
 | Something accepts the connection and gives no whole answer, the body included, within 30 seconds of the request | It stops | `error: The server's administration API did not answer in time.` | 3 |
 | An answer, a success or an error, whose body is larger than 64 MiB | It stops | `error: ELM_MALFORMED: The server's administration API answered with a body larger than 67108864 bytes.` | 3 |
@@ -638,14 +676,14 @@ That question, and the reload request after a written file, end in one of these 
 | The status question gets an error with a code, such as `ELM_UNAUTHORIZED` | It stops | `error: <code>: <reason>` | 1 |
 | The status question gets an answer that is not a status and has no error code | It stops | `error: The server's administration API answered <status>.` | 1 |
 
-A command that stops at the status question writes nothing. After a written file, each line with exit code 3 is followed, on the same line, by `The license file is written; the server did not confirm a reload.`; the reload request's answers with exit code 1 are in the table above.
+A command that stops at the status question writes nothing. After a written file, each line with exit code 3 is followed, on the same line, by `The license file is written; the server did not confirm a reload.` The reload request's answers with exit code 1 are in [When the reload is not confirmed](#when-the-reload-is-not-confirmed).
 
 In the rows with exit code 3 and in the last row, something may be listening on the socket file, so a server may be running. Then:
 
 - For `deactivate` and `deactivate-proof`: stop the server and run the command again.
 - For the other commands: run the command again, and restart the server if the line comes again.
 
-For `ELM_UNAUTHORIZED`, see the top of [elm server](#elm-server).
+For `ELM_UNAUTHORIZED`, see [When the token is refused](#when-the-token-is-refused).
 
 ### The license key of a server license
 
@@ -742,7 +780,7 @@ Refreshes the server's license online with `elm-service` and writes the license 
 elm server deactivate --product <id> --service <url> [options]
 ```
 
-Deactivates the server's license online and removes its license file; it stops with exit code 1 while the server is running. It also takes the [options of the server license commands](#server-license-commands).
+Deactivates the server's license online and removes its license file. It stops with exit code 1 while the server is running. It also takes the [options of the server license commands](#server-license-commands).
 
 | Option | Value | Default | Required | Meaning |
 | --- | --- | --- | --- | --- |
@@ -755,7 +793,7 @@ Deactivates the server's license online and removes its license file; it stops w
 elm server activate-request --product <id> --out <file> [options]
 ```
 
-Writes an offline activation request file (`.elmreq`) for `elm offline process`. It stops with exit code 1 while the running server refreshes its license online. It takes the license key from `ELM_LICENSE_KEY`, or asks for it ([The license key of a server license](#the-license-key-of-a-server-license)). It also takes the [options of the server license commands](#server-license-commands).
+Writes an offline activation request file (`.elmreq`) for `elm offline process`. It stops with exit code 1 while the running server refreshes its license online: that is, while a server runs whose setting [`service.url`](server-configuration.md#service) is set and whose data folder holds an activation. It takes the license key from `ELM_LICENSE_KEY`, or asks for it ([The license key of a server license](#the-license-key-of-a-server-license)). It also takes the [options of the server license commands](#server-license-commands).
 
 The request file holds the license key:
 
@@ -776,7 +814,7 @@ The request file holds the license key:
 elm server refresh-request --product <id> --out <file> [options]
 ```
 
-Writes an offline refresh request file (`.elmreq`) for `elm offline process`; it stops with exit code 1 while the running server refreshes its license online. It also takes the [options of the server license commands](#server-license-commands).
+Writes an offline refresh request file (`.elmreq`) for `elm offline process`. It stops with exit code 1 while the running server refreshes its license online, as [`elm server activate-request`](#elm-server-activate-request) says. It also takes the [options of the server license commands](#server-license-commands).
 
 | Option | Value | Default | Required | Meaning |
 | --- | --- | --- | --- | --- |
@@ -803,7 +841,7 @@ Imports the service's answer file (`.elmresp`) to the waiting request and writes
 elm server deactivate-proof --out <file> --product <id> [options]
 ```
 
-Writes an offline deactivation proof (`.elmdeact`) and removes the activation and its license file; it stops with exit code 1 while the server is running. It also takes the [options of the server license commands](#server-license-commands).
+Writes an offline deactivation proof (`.elmdeact`) and removes the activation and its license file. It stops with exit code 1 while the server is running. It also takes the [options of the server license commands](#server-license-commands).
 
 | Option | Value | Default | Required | Meaning |
 | --- | --- | --- | --- | --- |
@@ -841,12 +879,7 @@ While `elm admin login` waits for the sign-in to be approved, such a failure of 
 error: The device code expired before the sign-in was approved.
 ```
 
-On such a failure, `elm admin logout`:
-
-1. writes one line to standard error: `The refresh token was not revoked: ` followed by that message without `error:`;
-2. removes the login all the same;
-3. writes `Signed out.` to standard output;
-4. exits with 0.
+For such a failure in `elm admin logout`, see [elm admin logout](#elm-admin-logout).
 
 ### elm admin login
 
@@ -854,7 +887,7 @@ On such a failure, `elm admin logout`:
 elm admin login --url <url>
 ```
 
-Signs in to `elm-service` with its identity provider (OIDC device authorization flow) and saves the login, replacing any earlier one; the sign-in address and code are written to standard error.
+Signs in to `elm-service` with its identity provider (OIDC device authorization flow) and saves the login, replacing any earlier one. The sign-in address and code are written to standard error.
 
 | Option | Value | Default | Required | Meaning |
 | --- | --- | --- | --- | --- |
@@ -866,9 +899,16 @@ Signs in to `elm-service` with its identity provider (OIDC device authorization 
 elm admin logout
 ```
 
-Removes the saved login and, when the identity provider offers it, revokes its refresh token first; the access token stays valid until it expires.
+Removes the saved login and, when the identity provider offers it, revokes its refresh token first. The access token stays valid until it expires.
 
 This command takes no options.
+
+When the revocation request fails in one of the ways that [elm admin](#elm-admin) lists, `elm admin logout`:
+
+1. writes one line to standard error: `The refresh token was not revoked: ` followed by that message without `error:`;
+2. removes the login all the same;
+3. writes `Signed out.` to standard output;
+4. exits with 0.
 
 ### elm admin request
 
@@ -876,7 +916,10 @@ This command takes no options.
 elm admin request <METHOD> <path> [--body <file>] [--url <url>]
 ```
 
-Calls the administration API once and writes the body of a successful answer to standard output, followed by a line break when the body does not end with one (an empty body writes nothing); any other answer's body goes to standard error with exit code 1.
+Calls the administration API once.
+
+- The body of a successful answer goes to standard output, followed by a line break when the body does not end with one. An empty body writes nothing.
+- Any other answer's body goes to standard error, with exit code 1.
 
 | Option or argument | Value | Default | Required | Meaning |
 | --- | --- | --- | --- | --- |
@@ -961,7 +1004,7 @@ It prints `secret file: <file>`, and with `--json` an object whose `file` is the
 elm log verify <files>... [options]
 ```
 
-Verifies the signatures and the chain of a license server's usage log or borrow record, or of `elm-service`'s usage log; it returns exit code 1 when an error is found, and 0 when there are only warnings.
+Verifies the signatures and the chain of a license server's usage log or borrow record, or of `elm-service`'s usage log. It returns exit code 1 when an error is found, and 0 when there are only warnings.
 
 | Option or argument | Value | Default | Required | Meaning |
 | --- | --- | --- | --- | --- |
@@ -971,8 +1014,13 @@ Verifies the signatures and the chain of a license server's usage log or borrow 
 | `--stream` | `usage`, `borrows` | `usage` | No | Which log to verify: the usage log or the borrow record. |
 | `--trust` | File path | `ELM_TRUST_ROOT_KEYS` | No | A root public key file to trust. Repeat for several. |
 | `--revoked` | Key ID | — | No | A revoked key ID. Repeat for several. |
-| `--license` | Server license ID | — | No | The server license that must have signed each file. A file with any line signed under another server license, and a file of `elm-service`, is an error. |
+| `--license` | Server license ID | — | No | The server license that must have signed each file (see below the table). |
 | `--json` | — | Off | No | Write the result as JSON. |
+
+With `--license`, each of these files is an error:
+
+- A file with any line signed under another server license.
+- A file of `elm-service`.
 
 The output names, for each file, every server license whose key signed it, or `elm-service`. [Verifying the usage log](logs.md#verifying-the-usage-log) gives the form.
 

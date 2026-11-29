@@ -105,10 +105,14 @@ sidebar_position: 6
 ```mermaid
 flowchart TD
   A{"Authorization ヘッダーは？"} -->|"Bearer elm_…"| K["API キー"]
-  A -->|"Bearer で、値が elm_ で始まらない"| T["OIDC のアクセストークン（oidc.issuer を設定したときだけ）"]
-  A -->|"ない"| C{"Cookie の __Host-elm-session は？"}
-  C -->|"ある"| S["管理画面のセッション（oidc.webClientId を設定したときだけ）"]
-  C -->|"ない"| U["401 ELM_UNAUTHORIZED"]
+  A -->|"Bearer で、値が elm_ で始まらない"| O{"oidc.issuer を設定しているか？"}
+  O -->|"はい"| T["OIDC のアクセストークン"]
+  O -->|"いいえ"| K
+  A -->|"ほかのスキーム"| U["401 ELM_UNAUTHORIZED"]
+  A -->|"ない"| C{"Cookie の __Host-elm-session があり、oidc.webClientId を設定しているか？"}
+  C -->|"はい"| S["管理画面のセッション"]
+  C -->|"いいえ"| U
+  K -->|"有効なキーでない"| U
 ```
 
 設定は [elm-service の設定](service-configuration.md#oidc)にある。サインインそのもの（`/auth/login`、`/auth/callback`、`/auth/logout`）は管理画面の一部で、この API には含まない。
@@ -145,6 +149,8 @@ flowchart TD
 
 - スキーム名の `Bearer` は、大文字と小文字を区別しない。
 - `Authorization` ヘッダーのあるリクエストを、Cookie で認証することはない。
+- `oidc.issuer` を設定していないときは、`elm_` で始まらない `Bearer` の値も API キーとして確かめるので、`401` になる。
+- ほかのスキームの `Authorization` ヘッダーは資格情報にならない。`401` になり、Cookie も確かめない。
 - 次のどれも同じレスポンス、`401` と `ELM_UNAUTHORIZED` になる。
   - 資格情報がない、知らない資格情報である、資格情報が失効しているか期限が切れている
   - 管理者が無効になっている
@@ -205,7 +211,11 @@ flowchart TD
   - 同じ項目が 2 回ある
   - 対になっていないサロゲート（`\ud800` など）を含む文字列や項目の名前（どの深さでも）
   - 本文のどこかにある UTF-8 として正しくないバイト
-- 一部の文字の項目は、サービスが保存する。製品、機能、ポリシー、ライセンス、API キーの `name` と、ライセンスの `meta` の各キーと各値だ。これらの項目は、制御文字（U+0000 から U+001F、U+007F、U+0080 から U+009F）を含むと `400` と `ELM_MALFORMED` になる。これは長さより先に確かめる。
+- 一部の文字の項目は、サービスが保存する。
+  - 製品、機能、ポリシー、ライセンス、API キーの `name`
+  - ライセンスの `meta` の各キーと各値
+
+  これらの項目は、制御文字（U+0000 から U+001F、U+007F、U+0080 から U+009F）を含むと `400` と `ELM_MALFORMED` になる。これは長さより先に確かめる。
 - 型は正しいが、範囲や値の集合から外れた値は `400` と `ELM_INVALID_ARGUMENT` になる。本文の ID が何も指していないとき（どの製品のものでもない `productId` など）も同じだ。
 - 知らない項目は無視する。新しいクライアントが古いサービスでも動くようにするためだ。
 - 時刻の書き方は 1 つだけで、秒までの UTC で `2027-11-01T00:00:00Z` のように書く。レスポンスも同じ形を使う。ほかの形の時刻（秒の小数部があるもの、`+00:00` を使うもの）は `ELM_MALFORMED` になる。
@@ -273,7 +283,7 @@ flowchart TD
 - どのリクエストも、まず送信元のアドレス（IPv4 アドレス、または IPv6 の /64）ごとに `rateLimit.perIp` で制限する。
 - 認証されたリクエストは、さらに `rateLimit.perKey` でも制限する。API キーごと、またはアクセストークンとセッションでは管理者ごとに数える。
 
-確認の順序は、送信元ごとの制限、認証、キーごとの制限、権限、ルートそのもの、だ。
+確認の順序は、送信元ごとの制限、認証、キーごとの制限、権限、ルートそのもの、だ。認証は、有効でない資格情報に `401` を返す。ロールのクレームがどのロールにも対応しないアクセストークンと、CSRF かオリジンの確認に失敗したセッションのリクエストには、キーごとの制限より前に `403` と `ELM_FORBIDDEN` を返す。
 
 ```mermaid
 flowchart TD
@@ -281,6 +291,7 @@ flowchart TD
   P -->|"いいえ"| P429["429 ELM_RATE_LIMITED"]
   P -->|"はい"| A{"有効な資格情報か？"}
   A -->|"いいえ"| A401["401 ELM_UNAUTHORIZED"]
+  A -->|"トークンがどのロールにも対応しない、またはセッションが CSRF かオリジンの確認に失敗"| A403["403 ELM_FORBIDDEN"]
   A -->|"はい"| K{"rateLimit.perKey の範囲内か？"}
   K -->|"いいえ"| K429["429 ELM_RATE_LIMITED"]
   K -->|"はい"| M{"ルートの権限を持つか？"}
@@ -298,7 +309,7 @@ flowchart TD
 - `X-Content-Type-Options: nosniff`: ブラウザーは、示された型のままレスポンスを扱い、JSON のレスポンスをページとして表示しない。
 - `Content-Security-Policy: frame-ancestors 'none'`: ブラウザーは、このサイトのものでもほかのサイトのものでも、フレームの中にレスポンスを表示しない。
 
-例外は 1 つだけで、レスポンスを書き始める前にサービスの中で呼び出しが失敗したとき、Web サーバーが返す空の `500` だ。これには本文がなく、`Date`、`Content-Length`、`Server` のヘッダーだけが付く。
+例外は 1 つだけで、レスポンスを書き始める前にサービスの中で呼び出しが失敗したとき、Web サーバーが返す空の `500` だ。これには本文がなく、`Date`、`Content-Length`、`Server` のヘッダーだけが付く。これは[エラー](#エラー)の `ELM_INTERNAL_ERROR` の `500` とは別だ。データベースでエラーが起きたときは、3 つのヘッダーが付いた problem 形式のレスポンスになる。
 
 #### 監査ログ
 
@@ -312,7 +323,7 @@ flowchart TD
 次のものは行を書かない。
 
 - `GET /v1/admin/oidc` と、成功した `GET /v1/admin/me`。
-- パーセントエンコードした NUL 文字を持つパスのように、サービスが読む前に Web サーバーが断ったリクエスト（[エラー](#エラー)を参照）。
+- パーセントエンコードした NUL 文字を持つパスのように、サービスが読む前に Web サーバーが断ったリクエスト（[パスとメソッド](#パスとメソッド)を参照）。
 
 アクションと行のフィールドは[ログ](logs.md#監査ログ)にある。
 
@@ -409,7 +420,7 @@ flowchart TD
 | `deactivations` | 数値 | これまでのデバイスによるアクティベーション解除の回数。ポリシーの `deactivationLimit` に対して数える。管理者によるアクティベーション解除は数えない。 |
 | `key` | 文字列 | `ELM-FAKE4-FAKE5-FAKE6-FAKE7` のようなライセンスキー。`POST /v1/admin/licenses` のレスポンスにだけ入る。サービスはキーのハッシュしか保存しないので、もう一度表示できない。 |
 
-トライアルもライセンスの 1 つだ。名前は `trial` で、キーはない。
+トライアルもライセンスの 1 つだ。その `name` は `trial` という文字列で、ライセンスキーはない。
 
 #### アクティベーション
 
@@ -1005,7 +1016,11 @@ Another check of the audit log is running on this node.
 
 `licenseKind` と `floating` によって、作られるライセンスは次のようになる。
 
-- `licenseKind` が `server` のポリシーは、`elm-server` が使うサーバーライセンスを作る。このポリシーは `nodeLocked` で、`floating` は `none` か `onPremises` だ。そのライセンスの各機能には `seats` が要る。`elm-server` がサーバーライセンスをどう使うかは[フローティングライセンス](../explanation/floating-licenses.md#サーバーライセンス-クライアントがオンプレミスのサーバーを信頼する仕組み)にある。
+- `licenseKind` が `server` のポリシーは、`elm-server` が使うサーバーライセンスを作る。
+  - このポリシーは `nodeLocked` だ。
+  - `floating` は `none` か `onPremises` だ。
+  - そのライセンスの各機能には `seats` が要る。
+  - `elm-server` がサーバーライセンスをどう使うかは[フローティングライセンス](../explanation/floating-licenses.md#サーバーライセンス-クライアントがオンプレミスのサーバーを信頼する仕組み)にある。
 - `floating` が `cloud` のポリシーは、クラウドのフローティングのライセンスを作る。`elm-service` がそのシートを[クラウドのリース](#リース)として貸し出し、アクティベーションはしない。このポリシーの `licenseKind` は `standard` だ。
 - `elm-service` は `onPremises` を `none` として扱う。`onPremises` の `standard` のポリシーが作るライセンスは、`none` のポリシーのライセンスと同じようにアクティベーションする。
 
@@ -1182,9 +1197,19 @@ Another check of the audit log is running on this node.
 | 項目 | 型 | 意味 |
 | --- | --- | --- |
 | `keyId` | 文字列 | 署名鍵の鍵 ID（`kid`）。 |
-| `uses` | 文字列の配列 | サービスの起動時に、鍵の証明書が許可していた用途。`license`、`lease`、`log` の順に並ぶ。サービスが利用ログを書かないときでも、`log` が入ることがある。 |
-| `expiresAt` | 時刻 | サービスに必要な用途のうち、最初に証明書の範囲から外れるものの時刻。必要な用途は `license` と `lease`、利用ログがあるときは `log` も含む。用途ごとに、いちばん遅く終わる証明書で判断する。 |
+| `uses` | 文字列の配列 | サービスの起動時に、鍵の証明書が許可していた用途。表の下の説明を参照。 |
+| `expiresAt` | 時刻 | サービスに必要な用途のうち、最初に証明書の範囲から外れるものの時刻。表の下の説明を参照。 |
 | `expiresSoon` | 真偽値 | `expiresAt` までの残りが 30 日より短いかどうか。 |
+
+`uses`:
+
+- 用途は `license`、`lease`、`log` の順に並ぶ。
+- サービスが利用ログを書かないときでも、`log` が入ることがある。
+
+`expiresAt`:
+
+- 必要な用途は `license` と `lease` で、利用ログがあるときは `log` も含む。
+- 用途ごとに、いちばん遅く終わる証明書で判断する。
 
 ```json
 {
@@ -1213,6 +1238,7 @@ Another check of the audit log is running on this node.
 stateDiagram-v2
   [*] --> active : POST /v1/admin/licenses
   active --> expired : 有効期限が過ぎる
+  active --> active : extend
   expired --> active : extend
   active --> suspended : suspend
   expired --> suspended : suspend
@@ -1222,7 +1248,13 @@ stateDiagram-v2
   suspended --> revoked : revoke
   expired --> revoked : revoke
   note right of revoked : suspend、resume、extend は 409 ELM_CONFLICT になる
+  note left of suspended : extend は 409 ELM_CONFLICT になる
 ```
+
+図に描いていないレスポンスは次のとおりだ。
+
+- 一時停止中のライセンスの一時停止、一時停止していないライセンスの再開、失効したライセンスの失効は、何も変えず、同じレスポンスを返す。
+- 有効期限のないライセンスの延長は、`409` と `ELM_CONFLICT` になる。
 
 #### `POST /v1/admin/licenses`
 
@@ -1299,6 +1331,8 @@ stateDiagram-v2
   "key": "ELM-FAKE4-FAKE5-FAKE6-FAKE7"
 }
 ```
+
+同じリクエストの繰り返しと `meta`:
 
 - このルートは冪等キーを受け取らない。たとえばネットワークの障害でレスポンスが失われたあとに同じリクエストを送り直すと、別の ID とキーを持つ 2 つ目のライセンスができる。
 - `meta` は送ったとおりに保存し、ライセンスと一緒に返す。
@@ -1732,11 +1766,6 @@ stateDiagram-v2
 
 本文は、ファイルの中身そのもの（リクエストファイルのテキスト）だ。`Content-Type` は確かめない。`elm offline process` は `application/jose` を送る。
 
-レスポンス:
-
-- アクティベーションかトークンの更新では、`activationId`（アクティベーション ID）と `license`（署名したライセンスファイル）を持つ `200`。`elm offline process` は、この本文をそのままレスポンスファイル（`.elmresp`）として保存し、顧客はそれをデバイスに取り込む。
-- アクティベーション解除では、本文のない `204`。
-
 アクティベーションかトークンの更新では、ファイルは次のように受け渡される。
 
 ```mermaid
@@ -1744,11 +1773,18 @@ sequenceDiagram
   participant D as 顧客のデバイス
   participant E as elm offline process
   participant S as elm-service
-  D->>E: リクエストファイル（.elmreq）
+  D-->>E: リクエストファイル（.elmreq）がベンダーに届く
   E->>S: POST /v1/admin/offline（ファイルのテキスト）
   S-->>E: 200 activationId と license
-  E->>D: レスポンスファイル（.elmresp）、デバイスに取り込む
+  E-->>D: 顧客がレスポンスファイル（.elmresp）をデバイスに取り込む
 ```
+
+レスポンス:
+
+- アクティベーションかトークンの更新では、`activationId`（アクティベーション ID）と `license`（署名したライセンスファイル）を持つ `200`。`elm offline process` は、この本文をそのままレスポンスファイル（`.elmresp`）として保存し、顧客はそれをデバイスに取り込む。
+- アクティベーション解除では、本文のない `204`。
+
+例:
 
 ```json
 {
@@ -1786,7 +1822,7 @@ sequenceDiagram
 
 - アクティベーションやアクティベーション解除をするファイルは、デバイスの行（`activation.activate` か `activation.deactivate`）も書く。
 - クローンを検出したときは `activation.clone` を書く。
-- これらの行は、呼び出し元を操作した者とし、`channel` を `offline` とする。
+- これらの行は、呼び出し元を操作した者とし、`detail` の `channel` を `offline` とする（[ログ](logs.md#アクション)）。
 - トークンの更新は、それ自身の行を書かない。
 
 ### リースのルート
@@ -1911,7 +1947,7 @@ sequenceDiagram
 
 #### `POST /v1/admin/usage-log/seal`
 
-それまでに数えた拒否を書き込み、まだ署名していない行にすぐ署名する。タイマーが 1 分ごとにしているのと同じ処理だ。
+それまでに数えた、断ったリースのリクエストを書き込み（`lease.denied` の行。[ログ](logs.md#elm-service-のイベント)を参照）、まだ署名していない行にすぐ署名する。タイマーが 1 分ごとにしているのと同じ処理だ。
 
 権限: `usagelog.seal`。
 

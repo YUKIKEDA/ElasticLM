@@ -76,7 +76,7 @@ flowchart TD
 | --- | --- | --- | --- | --- | --- |
 | `ELM_OK` | 0 | 2xx | すべて | 成功。 | 何もしない。 |
 | `ELM_INVALID_ARGUMENT` | 1 | 400 | `elm-server`、`elm-service`、`libelasticlm` | 引数が正しくない。[詳細](#elm_invalid_argument) | 呼び出しを直す。メッセージは、正しくない引数か値を C での名前で挙げるか、どこが正しくないかを書く。 |
-| `ELM_MALFORMED` | 2 | 400（`elm-server` のライセンスの再読み込みでは 409） | `ElasticLM.Licensing`、`ElasticLM.Client`、`libelasticlm`、`elm-server`、`elm-service`、`elm` | 入力の形式かサイズが正しくない。[詳細](#elm_malformed) | ファイルや本文が想定したもので、欠けていないかを確かめる。[詳細](#elm_malformed) |
+| `ELM_MALFORMED` | 2 | 400（`elm-server` のライセンスの再読み込みでは 409） | `ElasticLM.Licensing`、`ElasticLM.Client`、`libelasticlm`、`elm-server`、`elm-service`、`elm` | 入力の形式かサイズが正しくない。[詳細](#elm_malformed) | ファイルや本文が想定したもので、欠けていないかを確かめる。 |
 | `ELM_UNTRUSTED_KEY` | 3 | 409（`elm-server` のライセンスの再読み込み） | `ElasticLM.Licensing`、`ElasticLM.Client`、`libelasticlm`、`elm-server`、`elm` | ライセンスやリースにあるどの鍵証明書も、トラストストアのルート鍵でその署名鍵を証明していない。 | アプリが発行元のルート鍵を信頼していることと、ファイルがその発行元のものであることを確かめる。 |
 | `ELM_BAD_SIGNATURE` | 4 | 409（`elm-server` のライセンスの再読み込み） | `ElasticLM.Licensing`、`ElasticLM.Client`、`libelasticlm`、`elm-server`、`elm` | 署名が検証に通らない、またはライセンストークンかリーストークンが ES256 で署名されていない。`elm-server` は、リースの再登録のレスポンスで、リースごとにこのコードを返す。 | ファイルは書き換えられたか壊れたものとして扱い、発行元から新しいファイルを受け取る。 |
 | `ELM_CERTIFICATE_EXPIRED` | 5 | 409（`elm-server` のライセンスの再読み込み） | `ElasticLM.Licensing`、`ElasticLM.Client`、`libelasticlm`、`elm-server`、`elm` | トークンが、その鍵証明書の有効期間の外で発行された。 | 有効な鍵証明書のもとで署名したファイルを、発行元に求める。 |
@@ -84,20 +84,20 @@ flowchart TD
 | `ELM_WRONG_PRODUCT` | 7 | 400（`elm-server` のライセンスの再読み込みでは 409） | `ElasticLM.Licensing`、`ElasticLM.Client`、`libelasticlm`、`elm-server`、`elm-service`、`elm` | ライセンスやリースが別の製品のものである。`elm-service` では、ライセンスキーがリクエストの製品のものでない。`elm-server` は、リースの再登録のレスポンスで、リースごとにもこのコードを返す。 | この製品のライセンスかキーを使う。 |
 | `ELM_WRONG_INSTALLATION` | 8 | 409（`elm-server` のライセンスの再読み込み） | `ElasticLM.Licensing`、`ElasticLM.Client`、`libelasticlm`、`elm-server`、`elm` | ライセンスやリースが、別のインストール鍵に紐付いている。`elm-server` は、リースの再登録のレスポンスで、リースごとにもこのコードを返す。 | このインストールでアクティベーションするか、このインストール用のライセンスを使う。`elm-server` がサーバーライセンスを拒否したときは、[詳細](#elm_wrong_installation)を参照。 |
 | `ELM_FINGERPRINT_MISMATCH` | 9 | 409（`elm-server` のライセンスの再読み込み） | `ElasticLM.Licensing`、`ElasticLM.Client`、`libelasticlm`、`elm-server`、`elm` | マシンフィンガープリントがライセンスと一致しない。 | ライセンスを受けたマシンで動かすか、このマシン用にライセンスを発行し直してもらう。 |
-| `ELM_EXPIRED` | 10 | 403（`elm-server` のライセンスの再読み込みでは 409） | `ElasticLM.Licensing`、`ElasticLM.Client`、`libelasticlm`、`elm-server`、`elm-service`、`elm` | ライセンスやリースが、有効期限と猶予期間を過ぎている。[詳細](#elm_expired) | ライセンスを更新するか、期限を延長する。[詳細](#elm_expired) |
+| `ELM_EXPIRED` | 10 | 403（`elm-server` のライセンスの再読み込みでは 409） | `ElasticLM.Licensing`、`ElasticLM.Client`、`libelasticlm`、`elm-server`、`elm-service`、`elm` | ライセンスやリースが、有効期限と猶予期間を過ぎている。[詳細](#elm_expired) | ライセンスを更新するか、期限を延長する。 |
 | `ELM_FEATURE_NOT_LICENSED` | 11 | 403 | `ElasticLM.Licensing`、`ElasticLM.Client`、`libelasticlm`、`elm-server`、`elm-service`、`elm` | 機能がライセンスに含まれていない。 | その機能を含むライセンスを求める。 |
-| `ELM_FEATURE_VERSION_NOT_LICENSED` | 12 | 403 | `ElasticLM.Licensing`、`ElasticLM.Client`、`libelasticlm`、`elm-server`、`elm-service`、`elm` | 機能のバージョンが、ライセンスで許された範囲の外にある。オンプレミスのサーバーからのリースでは、アプリが求めたバージョンが、サーバーライセンスでその機能に決められたバージョンの範囲（`ver`）の外にあるとき、サーバーがリースを貸し出していても、`ElasticLM.Client` と `libelasticlm` がこのコードを返す。 | このバージョンを含むライセンスを求める。 |
+| `ELM_FEATURE_VERSION_NOT_LICENSED` | 12 | 403 | `ElasticLM.Licensing`、`ElasticLM.Client`、`libelasticlm`、`elm-server`、`elm-service`、`elm` | 機能のバージョンが、ライセンスで許された範囲の外にある。[詳細](#elm_feature_version_not_licensed) | このバージョンを含むライセンスを求める。 |
 | `ELM_FEATURE_EXPIRED` | 13 | 403 | `ElasticLM.Licensing`、`ElasticLM.Client`、`libelasticlm`、`elm-server`、`elm-service`、`elm` | 機能が、その機能自体の有効期限を過ぎている。 | 機能の期限を更新する。 |
 | `ELM_FINGERPRINT_UNAVAILABLE` | 14 | 400（`elm-server` のライセンスの再読み込みでは 409） | `ElasticLM.Licensing`、`ElasticLM.Client`、`libelasticlm`、`elm-server`、`elm-service`、`elm` | マシンフィンガープリントを計算できない。または、フィンガープリントが必要なリクエスト（トライアル、借用、フィンガープリントを照合するポリシーでのアクティベーション）にフィンガープリントがない。 | フィンガープリントを得られる環境で動かすか、ノードロックでないライセンスを使う。 |
-| `ELM_INSTALLATION_KEY_UNREADABLE` | 15 | — | `ElasticLM.Client`、`libelasticlm` | インストール鍵を読めない、または作れない。または、マシンスコープで、鍵のフォルダーが安全でない。[詳細](#elm_installation_key_unreadable) | 選んだスコープの鍵のフォルダーの権限を確かめる。[詳細](#elm_installation_key_unreadable) |
+| `ELM_INSTALLATION_KEY_UNREADABLE` | 15 | — | `ElasticLM.Client`、`libelasticlm` | インストール鍵を読めない、または作れない。または、マシンスコープで、鍵のフォルダーが安全でない。[詳細](#elm_installation_key_unreadable) | 選んだスコープの鍵のフォルダーの権限を確かめる。 |
 | `ELM_WRONG_KIND` | 16 | 409（`elm-server` のライセンスの再読み込み） | `ElasticLM.Licensing`、`ElasticLM.Client`、`libelasticlm`、`elm-server`、`elm` | ライセンスの種類が、求められた種類と違う。たとえば、トライアルをサーバーライセンスとして使った。 | 求められた種類のライセンスを使う。 |
 | `ELM_KEY_REVOKED` | 17 | 409（`elm-server` のライセンスの再読み込み） | `ElasticLM.Licensing`、`ElasticLM.Client`、`libelasticlm`、`elm-server`、`elm` | ライセンスやリースが、トラストストアで失効した鍵で署名されている。 | 現在の鍵で署名したファイルを受け取る。 |
 | `ELM_LEASE_OUT_OF_BOUNDS` | 18 | — | `ElasticLM.Licensing`、`ElasticLM.Client`、`libelasticlm`、`elm-server` | リースがサーバーライセンスの範囲外にある。別のサーバーライセンスのリースである、サーバーライセンスにない機能やシート数を持つ、期間が長すぎる、サーバーライセンスの終了か機能自体の終了を過ぎている、のいずれかだ。`elm-server` は、リースの再登録のレスポンスで、リースごとにこのコードを返す。 | サーバーライセンスを取得し直す。繰り返すなら、サーバーの管理者に伝える。サーバーが前のサーバーライセンスのファイルに戻ったときは、[新しいファイルでは取り上げられないもの](../how-to/renew-a-server-license.md#新しいファイルでは取り上げられないもの)を参照。 |
-| `ELM_INVALID_STATE` | 19 | — | `ElasticLM.Client`、`libelasticlm`、`elm` | 今はその呼び出しができない。[詳細](#elm_invalid_state) | メッセージに従い、先にアクティベーション解除をする、待つ、コールバックの外から呼ぶ、のいずれかをする。[詳細](#elm_invalid_state) |
-| `ELM_PROOF_INVALID` | 20 | 401（オフラインのリクエストファイルでは 400） | `elm-server`、`elm-service` | リクエストのプルーフが正しくない。または、オフラインのリクエストファイルの署名が検証に通らない。[詳細](#elm_proof_invalid) | 同じインストールからリクエストを送り直す。オフラインのファイルなら、新しく作る。[詳細](#elm_proof_invalid) |
+| `ELM_INVALID_STATE` | 19 | — | `ElasticLM.Client`、`libelasticlm`、`elm` | 今はその呼び出しができない。[詳細](#elm_invalid_state) | メッセージに従い、先にアクティベーション解除をする、待つ、コールバックの外から呼ぶ、のいずれかをする。 |
+| `ELM_PROOF_INVALID` | 20 | 401（オフラインのリクエストファイルでは 400） | `elm-server`、`elm-service` | リクエストのプルーフが正しくない。または、オフラインのリクエストファイルの署名が検証に通らない。[詳細](#elm_proof_invalid) | 同じインストールからリクエストを送り直す。オフラインのファイルなら、新しく作る。 |
 | `ELM_NONCE_REQUIRED` | 21 | 401 | `elm-server`、`elm-service` | プルーフのノンスが空か、サーバーの知らない値か、期限が切れている。`nonce` クレームのないプルーフには、代わりに `ELM_PROOF_INVALID` が返る。レスポンスの `ELM-Nonce` に新しいノンスが入っている。 | 何もしない。クライアントが新しいノンスでリクエストを送り直す。 |
 | `ELM_REPLAYED` | 22 | 401（オフラインのリクエストファイルでは 409） | `elm-server`、`elm-service` | プルーフがすでに使われた。または、このリクエストのノンスを別のオフラインのリクエストが使った。 | 新しいリクエストかリクエストファイルを作る。 |
-| `ELM_SERVER_PIN_MISMATCH` | 23 | — | `ElasticLM.Licensing`、`ElasticLM.Client`、`libelasticlm` | オンプレミスのサーバーが、クライアントがピンとして記録したサーバーではない。[詳細](#elm_server_pin_mismatch) | クライアントが正しいサーバーにつながっているかを確かめる。[詳細](#elm_server_pin_mismatch) |
+| `ELM_SERVER_PIN_MISMATCH` | 23 | — | `ElasticLM.Licensing`、`ElasticLM.Client`、`libelasticlm` | オンプレミスのサーバーが、クライアントがピンとして記録したサーバーではない。[詳細](#elm_server_pin_mismatch) | クライアントが正しいサーバーにつながっているかを確かめる。 |
 | `ELM_PAYLOAD_TOO_LARGE` | 24 | 413 | `elm-server`、`elm-service` | リクエストの本文が 64 KiB より大きい。 | 本文を小さくして送る。 |
 
 ### `ELM_INVALID_ARGUMENT`
@@ -146,10 +146,16 @@ flowchart TD
 
 - `elm-server` は、自分のサーバーライセンスの有効期限に猶予期間を足した時点を過ぎると、すべてのリースのリクエストにこのコードを返す。
 - `elm-service` は、サービスでのライセンスの期間が終わったときに返す。
-- どちらのサーバーも、機能の有効期限ちょうどの秒に届いたリースのリクエストには、リースの残りが 1 秒未満になるので、このコードを返す。そのときのメッセージは、機能を名指す。
+- どちらのサーバーも、機能の有効期限ちょうどの秒に届いたリースのリクエストには、リースの残りが 1 秒未満になるので、このコードを返す。そのときのメッセージは、機能を名指す。`elm-server` からは次の文だ。
 
   ```text
-  The feature of the ...
+  The feature of the server license has expired.
+  ```
+
+  `elm-service` からは次の文だ。
+
+  ```text
+  The feature of the license has expired.
   ```
 
   1 秒あとの同じリクエストは `ELM_FEATURE_EXPIRED` になる。
@@ -158,6 +164,10 @@ flowchart TD
 
 - メッセージが機能を名指すなら、その機能を更新する。
 - `elm-server` の場合は、新しいサーバーライセンスを受け取る。
+
+### `ELM_FEATURE_VERSION_NOT_LICENSED`
+
+オンプレミスのサーバーからのリースでは、アプリが求めたバージョンが、サーバーライセンスでその機能に決められたバージョンの範囲（`ver`）の外にあるときも、`ElasticLM.Client` と `libelasticlm` がこのコードを返す。サーバーがリースを貸し出していても返す。
 
 ### `ELM_INSTALLATION_KEY_UNREADABLE`
 
@@ -179,18 +189,17 @@ The folder '<folder>' is not safe for secrets
 
 今その呼び出しができない理由は、次のどれかだ。
 
-- サービスの URL がない。
-- アクティベーションがすでに保存されている。
-- アクティベーションが保存されていない。
-- アクティベーション解除のプルーフがまだ保存されている。
-- トークンの更新の時期ではない。
-- 別のプロセスがアクティベーションのロックを持っている。
-- レスポンスのないリクエストが 16 件たまった。
-- 同じハンドルのコールバックの中から呼んだ。
-
-`elm` は、サーバーがライセンスをオンラインで更新しているときにこのコードを返す。
-
-レスポンスのないリクエストが 16 件たまったあとは、もう一度アクティベーションする前に、管理者がそのインストールのアクティベーションを解除する。
+| 理由 | すべきこと |
+| --- | --- |
+| サービスの URL がない。 | メッセージに従う。 |
+| アクティベーションがすでに保存されている。 | 先にアクティベーション解除をする。 |
+| アクティベーションが保存されていない。 | メッセージに従う。 |
+| アクティベーション解除のプルーフがまだ保存されている。 | メッセージに従う。 |
+| トークンの更新の時期ではない。 | 待つ。 |
+| 別のプロセスがアクティベーションのロックを持っている。 | 待つ。 |
+| レスポンスのないリクエストが 16 件たまった。 | もう一度アクティベーションする前に、管理者がそのインストールのアクティベーションを解除する。 |
+| 同じハンドルのコールバックの中から呼んだ。 | コールバックの外から呼ぶ。 |
+| 動いている `elm-server` が自分でライセンスをオンラインで更新しているときに、`elm server activate-request` か `elm server refresh-request` を実行した。 | メッセージのとおり、`elm server refresh` を使う。 |
 
 ### `ELM_PROOF_INVALID`
 
@@ -211,16 +220,16 @@ The request proof is not valid.
 
 例外は `POST /v1/admin/offline` で、理由を返す。どの確認で失敗したかは、`elm-server` か `elm-service` の運用ログに `Information` レベルで書かれる（[ログ](logs.md#運用ログ)）。
 
-繰り返すなら、ログの行を次の人が読む。
+繰り返すなら、そのログの行を次の人が読む。
 
-- `elm-server` なら、サーバーの管理者。
-- `elm-service` なら、ベンダー。
+- `elm-server` では、サーバーの管理者。
+- `elm-service` では、ベンダー。
 
 [エラーに対処する](../how-to/handle-errors.md)を参照。
 
 ### `ELM_SERVER_PIN_MISMATCH`
 
-サーバーがピンとして記録したものと違うのは、次のどれかの場合だ。
+クライアントは、次の場合にこのコードを返す。
 
 - サーバーの鍵や TLS の鍵が、サーバーライセンスの鍵と違う。
 - 保存したピンが壊れている。
@@ -247,7 +256,7 @@ The request proof is not valid.
 | `ELM_TRIAL_USED` | 35 | 409 | `elm-service` | このインストールのフィンガープリントで、この製品のトライアルがすでに使われている。 | ライセンスを購入する。管理者はトライアルの記録を削除できる。 |
 | `ELM_CLONE_DETECTED` | 36 | 409 | `ElasticLM.Client`、`libelasticlm`、`elm-server`、`elm-service` | インストールのコピーが見つかった。クローンへの対処方法が `deny` の場合は、アクティベーションやリースが止まる。 | 管理者にアクティベーションを解除してもらい、もう一度アクティベーションする。止まったリースは、有効期限で終わる。 |
 | `ELM_REQUEST_EXPIRED` | 37 | 400 | `elm-service` | オフラインのリクエストファイルの期限が切れている。 | 新しいリクエストファイルを作る。 |
-| `ELM_REQUEST_MISMATCH` | 38 | — | `ElasticLM.Client`、`libelasticlm` | レスポンスが、クライアントが送ったリクエストや待っているリクエストに対するものではない。[詳細](#elm_request_mismatch) | レスポンスの種類によって違う。[詳細](#elm_request_mismatch) |
+| `ELM_REQUEST_MISMATCH` | 38 | — | `ElasticLM.Client`、`libelasticlm` | レスポンスが、クライアントが送ったリクエストや待っているリクエストに対するものではない。[詳細](#elm_request_mismatch) | レスポンスの種類によって違う。 |
 | `ELM_TRIAL_NOT_OFFERED` | 39 | 404 | `elm-service` | 製品がトライアルを提供していない。アプリが渡した製品のコードに当たる製品がないか、製品にトライアルのポリシーが指定されていない。 | アプリが渡す製品 ID を確かめる。正しければベンダーに問い合わせる。製品にトライアルのポリシーが必要だ。 |
 | `ELM_NO_SEATS` | 40 | 409 | `elm-server`、`elm-service` | 機能に空いているシートがない。または、ライセンスで許されるシート数が、保持されているシート数より少なくなった。 | シートが空くのを待つか、シートを増やしてもらう。 |
 | `ELM_UNKNOWN_LEASE` | 41 | 404 | `elm-server`、`elm-service` | サーバーがそのリースを知らない。 | `elm-server` から返ったなら、何もしない。サーバーの再起動のあと、クライアントがリースを再登録する。`elm-service` から返ったなら、リースは失われているので、新しいリースを取得する。管理者は、リース ID を確かめる。 |
@@ -269,7 +278,7 @@ The request proof is not valid.
 
 ### `ELM_REQUEST_MISMATCH`
 
-レスポンスの種類ごとの意味と、すべきこと:
+一致しないレスポンスと、すべきこと:
 
 | レスポンス | すべきこと |
 | --- | --- |
@@ -299,7 +308,7 @@ The request proof is not valid.
 | コード | 番号 | HTTP の状態 | 返すもの | 意味 | すべきこと |
 | --- | --- | --- | --- | --- | --- |
 | `ELM_UNAUTHORIZED` | 50 | 401 | `elm-server`、`elm-service` | 管理者の認証に失敗した。管理者トークン、API キー、アクセストークン、セッションがない、または正しくない。 | トークン、API キー、サインインを確かめる。`elm server` のコマンドでは、[詳細](#elm_unauthorized)を参照。 |
-| `ELM_FORBIDDEN` | 51 | 403 | `elm-server`、`elm-service` | 管理者に権限がない、アクセストークンがどのロールにも対応しない、CSRF 対策のヘッダーがない、または `elm-server` の `allow` / `deny` の設定がアドレス、ホスト、ユーザーを拒否した。 | メッセージにある権限を持つキーかロールを使う。またはサーバーのアクセスの設定を変える。 |
+| `ELM_FORBIDDEN` | 51 | 403 | `elm-server`、`elm-service` | 管理者やクライアントに、そのリクエストが許されていない。[詳細](#elm_forbidden) | メッセージにある権限を持つキーかロールを使う。またはサーバーのアクセスの設定を変える。 |
 | `ELM_RATE_LIMITED` | 52 | 429 | `elm-server`、`elm-service` | このアドレス、インストール鍵、API キー、管理者からのリクエストが多すぎる。レスポンスには `Retry-After` が付く。[詳細](#elm_rate_limited) | `Retry-After` の時間だけ待ってから、もう一度試す。 |
 | `ELM_SERVER_BUSY` | 53 | 503 | `elm-server` | サーバーが、使用済みのプルーフの ID（`jti`）を上限の 100,000 件まで保持していて、そのいくつかが期限切れになるまで、プルーフ付きのリクエストを拒否する。 | しばらくしてから、もう一度試す。 |
 | `ELM_NOT_FOUND` | 54 | 404 | `elm-service` | 管理 API の呼び出しが、存在しない対象を指している。たとえば、API キー、トライアル、利用ログのファイルだ。 | ID や名前を確かめる。 |
@@ -311,7 +320,16 @@ The request proof is not valid.
 `elm server` のコマンドでは、このコードは、`elm` が読んだ管理者トークンが、実行中のサーバーのものではないことを表す。そのときは次のようにする。
 
 1. コマンドをもう一度実行する。
-2. 同じコードがまた出るなら、サーバーを再起動する（[elm server](elm-cli.md#elm-server)）。
+2. 同じコードがまた出るなら、サーバーを再起動する（[トークンが拒否されたとき](elm-cli.md#トークンが拒否されたとき)）。
+
+### `ELM_FORBIDDEN`
+
+このコードは、次のどれかを表す。
+
+- 管理者に権限がない。
+- アクセストークンがどのロールにも対応しない。
+- CSRF 対策のヘッダーがない。
+- `elm-server` の `allow` / `deny` の設定が、アドレス、ホスト、ユーザーを拒否した。
 
 ### `ELM_RATE_LIMITED`
 
@@ -321,6 +339,14 @@ The request proof is not valid.
 - `elm-service` の `POST /v1/admin/audit/verify` では、同じノードで監査ログの別の確認が動いていること。
 
 ### `ELM_CONFLICT`
+
+この節でいうライセンスの種類:
+
+- マシンに紐付けないライセンスとは、ポリシーの `binding` が `unbound` のライセンスだ。デバイスに紐付かず、アクティベーションすることはなく、ライセンスファイルは管理 API から得る。
+- ノードロックのライセンス（`binding` が `nodeLocked`）は、代わりにデバイスごとにアクティベーションする。
+- クラウドのフローティングのライセンスとは、ポリシーの `floating` が `cloud` のライセンスで、`elm-service` がそのシートをリースとして貸し出す。
+
+ポリシーの設定は[アクティベーション](../explanation/activation.md#ポリシーの設定)に一覧がある。
 
 リクエストは、次のどれかだ。
 
@@ -333,20 +359,12 @@ The request proof is not valid.
 - クラウドのフローティングでないライセンスのリース。
 - 利用ログを書かないノードへの利用ログのリクエスト。
 
-ここでいうライセンスの種類:
-
-- マシンに紐付けないライセンスとは、ポリシーの `binding` が `unbound` のライセンスだ。デバイスに紐付かず、アクティベーションすることはなく、ライセンスファイルは管理 API から得る。
-- ノードロックのライセンス（`binding` が `nodeLocked`）は、代わりにデバイスごとにアクティベーションする。
-- クラウドのフローティングのライセンスとは、ポリシーの `floating` が `cloud` のライセンスで、`elm-service` がそのシートをリースとして貸し出す。
-
-ポリシーの設定は[アクティベーション](../explanation/activation.md#ポリシーの設定)に一覧がある。
-
 ## ネットワークのエラーと内部エラー（90 と 99）
 
 | コード | 番号 | HTTP の状態 | 返すもの | 意味 | すべきこと |
 | --- | --- | --- | --- | --- | --- |
 | `ELM_NETWORK_ERROR` | 90 | — | `ElasticLM.Client`、`libelasticlm`、`elm`。`elm-service` と `elm-server` は、ログの `result` に書く | サーバーやサービスにつながらない、またはレスポンスが全部は届かなかった。[詳細](#elm_network_error) | URL とネットワークを確かめ、サーバーが動いているかを確かめる。 |
-| `ELM_INTERNAL_ERROR` | 99 | 500（`elm-server` のライセンスの再読み込みでは 409） | すべて | 内部エラー。データベースの処理が失敗した、ファイルに書き込めない、予期しない失敗が起きた、のどれかだ。[詳細](#elm_internal_error) | メッセージを読む。[詳細](#elm_internal_error) |
+| `ELM_INTERNAL_ERROR` | 99 | 500（`elm-server` のライセンスの再読み込みでは 409） | すべて | 内部エラー。データベースの処理が失敗した、ファイルに書き込めない、予期しない失敗が起きた、のどれかだ。[詳細](#elm_internal_error) | メッセージを読む。 |
 
 ### `ELM_NETWORK_ERROR`
 

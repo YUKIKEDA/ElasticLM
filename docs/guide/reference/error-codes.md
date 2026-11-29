@@ -76,7 +76,7 @@ When the server sent `Retry-After` (with `ELM_SERVER_RECOVERING` or `ELM_RATE_LI
 | --- | --- | --- | --- | --- | --- |
 | `ELM_OK` | 0 | 2xx | All | Success. | Nothing. |
 | `ELM_INVALID_ARGUMENT` | 1 | 400 | `elm-server`, `elm-service`, `libelasticlm` | An argument is invalid. [Details](#elm_invalid_argument) | Fix the call; the message points to the wrong argument or value, by its C name or by what is wrong with it. |
-| `ELM_MALFORMED` | 2 | 400; 409 for an `elm-server` license reload | `ElasticLM.Licensing`, `ElasticLM.Client`, `libelasticlm`, `elm-server`, `elm-service`, `elm` | The input has the wrong format or size. [Details](#elm_malformed) | Check that the file or body is the one expected and complete. [Details](#elm_malformed) |
+| `ELM_MALFORMED` | 2 | 400; 409 for an `elm-server` license reload | `ElasticLM.Licensing`, `ElasticLM.Client`, `libelasticlm`, `elm-server`, `elm-service`, `elm` | The input has the wrong format or size. [Details](#elm_malformed) | Check that the file or body is the one expected and complete. |
 | `ELM_UNTRUSTED_KEY` | 3 | 409 for an `elm-server` license reload | `ElasticLM.Licensing`, `ElasticLM.Client`, `libelasticlm`, `elm-server`, `elm` | No certificate in the license or lease certifies its signing key with a root key in the trust store. | Check that the app trusts the issuer's root key and that the file comes from that issuer. |
 | `ELM_BAD_SIGNATURE` | 4 | 409 for an `elm-server` license reload | `ElasticLM.Licensing`, `ElasticLM.Client`, `libelasticlm`, `elm-server`, `elm` | A signature does not verify, or a license token or a lease token is not signed with ES256. `elm-server` gives it per lease in a reclaim answer. | Treat the file as edited or damaged; get a new one from the issuer. |
 | `ELM_CERTIFICATE_EXPIRED` | 5 | 409 for an `elm-server` license reload | `ElasticLM.Licensing`, `ElasticLM.Client`, `libelasticlm`, `elm-server`, `elm` | The token was issued outside the validity period of its key certificate. | Ask the issuer for a file signed under a valid certificate. |
@@ -84,20 +84,20 @@ When the server sent `Retry-After` (with `ELM_SERVER_RECOVERING` or `ELM_RATE_LI
 | `ELM_WRONG_PRODUCT` | 7 | 400; 409 for an `elm-server` license reload | `ElasticLM.Licensing`, `ElasticLM.Client`, `libelasticlm`, `elm-server`, `elm-service`, `elm` | The license or lease is for another product. In `elm-service`, the license key is not for the product in the request. `elm-server` also gives it per lease in a reclaim answer. | Use the license or key of this product. |
 | `ELM_WRONG_INSTALLATION` | 8 | 409 for an `elm-server` license reload | `ElasticLM.Licensing`, `ElasticLM.Client`, `libelasticlm`, `elm-server`, `elm` | The license or lease is bound to another installation key. `elm-server` also gives it per lease in a reclaim answer. | Activate this installation, or use its own license. When `elm-server` refuses its server license, see [Details](#elm_wrong_installation). |
 | `ELM_FINGERPRINT_MISMATCH` | 9 | 409 for an `elm-server` license reload | `ElasticLM.Licensing`, `ElasticLM.Client`, `libelasticlm`, `elm-server`, `elm` | The machine fingerprints do not match the license. | Run on the licensed machine, or have the license reissued for this one. |
-| `ELM_EXPIRED` | 10 | 403; 409 for an `elm-server` license reload | `ElasticLM.Licensing`, `ElasticLM.Client`, `libelasticlm`, `elm-server`, `elm-service`, `elm` | The license or lease is past its expiry and grace period. [Details](#elm_expired) | Renew or extend the license. [Details](#elm_expired) |
+| `ELM_EXPIRED` | 10 | 403; 409 for an `elm-server` license reload | `ElasticLM.Licensing`, `ElasticLM.Client`, `libelasticlm`, `elm-server`, `elm-service`, `elm` | The license or lease is past its expiry and grace period. [Details](#elm_expired) | Renew or extend the license. |
 | `ELM_FEATURE_NOT_LICENSED` | 11 | 403 | `ElasticLM.Licensing`, `ElasticLM.Client`, `libelasticlm`, `elm-server`, `elm-service`, `elm` | The feature is not in the license. | Ask for a license with the feature. |
-| `ELM_FEATURE_VERSION_NOT_LICENSED` | 12 | 403 | `ElasticLM.Licensing`, `ElasticLM.Client`, `libelasticlm`, `elm-server`, `elm-service`, `elm` | The feature version is outside the licensed range. From an on-premises server, `ElasticLM.Client` and `libelasticlm` also return it when the version the app asked for is outside the version range (`ver`) that the server license gives the feature, even if the server lent the lease. | Ask for a license that covers this version. |
+| `ELM_FEATURE_VERSION_NOT_LICENSED` | 12 | 403 | `ElasticLM.Licensing`, `ElasticLM.Client`, `libelasticlm`, `elm-server`, `elm-service`, `elm` | The feature version is outside the licensed range. [Details](#elm_feature_version_not_licensed) | Ask for a license that covers this version. |
 | `ELM_FEATURE_EXPIRED` | 13 | 403 | `ElasticLM.Licensing`, `ElasticLM.Client`, `libelasticlm`, `elm-server`, `elm-service`, `elm` | The feature is past its own expiry. | Renew the feature. |
 | `ELM_FINGERPRINT_UNAVAILABLE` | 14 | 400; 409 for an `elm-server` license reload | `ElasticLM.Licensing`, `ElasticLM.Client`, `libelasticlm`, `elm-server`, `elm-service`, `elm` | No machine fingerprint can be computed, or a request that needs fingerprints (a trial, a borrow, an activation under a policy that compares them) has none. | Run where a fingerprint is available, or use a license that is not node-locked. |
-| `ELM_INSTALLATION_KEY_UNREADABLE` | 15 | — | `ElasticLM.Client`, `libelasticlm` | The installation key cannot be read or created, or, in the machine scope, its folder is not safe. [Details](#elm_installation_key_unreadable) | Check the permissions of the key folder for the chosen scope. [Details](#elm_installation_key_unreadable) |
+| `ELM_INSTALLATION_KEY_UNREADABLE` | 15 | — | `ElasticLM.Client`, `libelasticlm` | The installation key cannot be read or created, or, in the machine scope, its folder is not safe. [Details](#elm_installation_key_unreadable) | Check the permissions of the key folder for the chosen scope. |
 | `ELM_WRONG_KIND` | 16 | 409 for an `elm-server` license reload | `ElasticLM.Licensing`, `ElasticLM.Client`, `libelasticlm`, `elm-server`, `elm` | The license has another kind than the one required, such as a trial used as a server license. | Use a license of the required kind. |
 | `ELM_KEY_REVOKED` | 17 | 409 for an `elm-server` license reload | `ElasticLM.Licensing`, `ElasticLM.Client`, `libelasticlm`, `elm-server`, `elm` | The license or lease was signed by a key revoked in the trust store. | Get a file signed with a current key. |
 | `ELM_LEASE_OUT_OF_BOUNDS` | 18 | — | `ElasticLM.Licensing`, `ElasticLM.Client`, `libelasticlm`, `elm-server` | The lease is outside its server license: another server license, a feature or seat count it does not have, too long, or past its end or the feature's own end. `elm-server` gives it per lease in a reclaim answer. | Fetch the server license again; if it repeats, tell the server's administrator. When the server went back to an earlier server license file, see [What a new file cannot take back](../how-to/renew-a-server-license.md#what-a-new-file-cannot-take-back). |
-| `ELM_INVALID_STATE` | 19 | — | `ElasticLM.Client`, `libelasticlm`, `elm` | The call is not allowed now. [Details](#elm_invalid_state) | Follow the message: deactivate first, wait, or call from outside the callback. [Details](#elm_invalid_state) |
-| `ELM_PROOF_INVALID` | 20 | 401; 400 for an offline request file | `elm-server`, `elm-service` | The request proof is not valid, or an offline request file's signature does not verify. [Details](#elm_proof_invalid) | Send the request again from the same installation; for an offline file, make a new one. [Details](#elm_proof_invalid) |
+| `ELM_INVALID_STATE` | 19 | — | `ElasticLM.Client`, `libelasticlm`, `elm` | The call is not allowed now. [Details](#elm_invalid_state) | Follow the message: deactivate first, wait, or call from outside the callback. |
+| `ELM_PROOF_INVALID` | 20 | 401; 400 for an offline request file | `elm-server`, `elm-service` | The request proof is not valid, or an offline request file's signature does not verify. [Details](#elm_proof_invalid) | Send the request again from the same installation; for an offline file, make a new one. |
 | `ELM_NONCE_REQUIRED` | 21 | 401 | `elm-server`, `elm-service` | The proof's nonce is empty, unknown to the server, or expired. A proof without the `nonce` claim gets `ELM_PROOF_INVALID` instead. The answer carries a new nonce in `ELM-Nonce`. | Nothing: the client sends the request again with the new nonce. |
 | `ELM_REPLAYED` | 22 | 401; 409 for an offline request file | `elm-server`, `elm-service` | The proof was already used, or another offline request used this request's nonce. | Make a new request or request file. |
-| `ELM_SERVER_PIN_MISMATCH` | 23 | — | `ElasticLM.Licensing`, `ElasticLM.Client`, `libelasticlm` | The on-premises server is not the one the client is pinned to. [Details](#elm_server_pin_mismatch) | Check that the client reaches the right server. [Details](#elm_server_pin_mismatch) |
+| `ELM_SERVER_PIN_MISMATCH` | 23 | — | `ElasticLM.Licensing`, `ElasticLM.Client`, `libelasticlm` | The on-premises server is not the one the client is pinned to. [Details](#elm_server_pin_mismatch) | Check that the client reaches the right server. |
 | `ELM_PAYLOAD_TOO_LARGE` | 24 | 413 | `elm-server`, `elm-service` | The request body is larger than 64 KiB. | Send a smaller body. |
 
 ### `ELM_INVALID_ARGUMENT`
@@ -146,10 +146,16 @@ The servers also return it in these cases:
 
 - `elm-server` returns it for every lease request once its own server license's expiry plus grace period has passed.
 - `elm-service` returns it when the license's term in the service has ended.
-- Both servers return it for a lease request in the very second that its feature expires, when less than a second of the lease would be left. The message then names the feature:
+- Both servers return it for a lease request in the very second that its feature expires, when less than a second of the lease would be left. The message then names the feature. From `elm-server` it is:
 
   ```text
-  The feature of the ...
+  The feature of the server license has expired.
+  ```
+
+  From `elm-service` it is:
+
+  ```text
+  The feature of the license has expired.
   ```
 
   The same request a second later gets `ELM_FEATURE_EXPIRED`.
@@ -158,6 +164,10 @@ What to do besides renewing or extending the license:
 
 - When the message names the feature, renew the feature.
 - For `elm-server`, get a new server license.
+
+### `ELM_FEATURE_VERSION_NOT_LICENSED`
+
+From an on-premises server, `ElasticLM.Client` and `libelasticlm` also return it when the version the app asked for is outside the version range (`ver`) that the server license gives the feature. They do so even if the server lent the lease.
 
 ### `ELM_INSTALLATION_KEY_UNREADABLE`
 
@@ -177,27 +187,26 @@ See [where the key is stored](../explanation/devices-and-proofs.md#where-the-key
 
 ### `ELM_INVALID_STATE`
 
-The call is not allowed now for one of these reasons:
+The call is not allowed now for one of these causes:
 
-- There is no service URL.
-- An activation is already kept.
-- No activation is kept.
-- A deactivation proof is still kept.
-- A refresh is not due.
-- Another process holds the activation lock.
-- 16 requests got no answer.
-- The call is made inside a callback of the same handle.
-
-`elm` returns it when a server refreshes its license online.
-
-After 16 unanswered requests, an administrator deactivates the installation before it activates again.
+| Cause | What to do |
+| --- | --- |
+| There is no service URL. | Follow the message. |
+| An activation is already kept. | Deactivate first. |
+| No activation is kept. | Follow the message. |
+| A deactivation proof is still kept. | Follow the message. |
+| A refresh is not due. | Wait. |
+| Another process holds the activation lock. | Wait. |
+| 16 requests got no answer. | An administrator deactivates the installation before it activates again. |
+| The call is made inside a callback of the same handle. | Call from outside the callback. |
+| `elm server activate-request` or `elm server refresh-request` runs while the running `elm-server` refreshes its license online on its own. | Use `elm server refresh`, as the message says. |
 
 ### `ELM_PROOF_INVALID`
 
 The request proof is one of these:
 
-- Missing.
-- Not a valid `elm-proof+jws`.
+- A proof that is missing.
+- A proof that is not a valid `elm-proof+jws`.
 - A proof that does not verify.
 - A proof for another method, URI, body, or key.
 
@@ -211,18 +220,18 @@ The request proof is not valid.
 
 The exception is `POST /v1/admin/offline`, which gives the reason. The operational log of `elm-server` or `elm-service` says which check failed, at the `Information` level ([Logs](logs.md#operational-log)).
 
-If it repeats, the log line is read by:
+If it repeats, someone reads that log line:
 
-- the server's administrator, for `elm-server`.
-- the vendor, for `elm-service`.
+- For `elm-server`: the server's administrator.
+- For `elm-service`: the vendor.
 
 See [Handle errors](../how-to/handle-errors.md).
 
 ### `ELM_SERVER_PIN_MISMATCH`
 
-The server is not the one the client is pinned to in one of these ways:
+The client returns the code in these cases:
 
-- Its key or TLS key is not the key of its server license.
+- The server's key or TLS key is not the key of its server license.
 - The saved pin is damaged.
 - The server has a TLS certificate of its own (`tls.certificate`), and the client's operating system does not accept that certificate:
   - its CA is not trusted,
@@ -247,7 +256,7 @@ What to do:
 | `ELM_TRIAL_USED` | 35 | 409 | `elm-service` | A fingerprint of this installation already had a trial of the product. | Buy a license; an administrator can delete the trial record. |
 | `ELM_CLONE_DETECTED` | 36 | 409 | `ElasticLM.Client`, `libelasticlm`, `elm-server`, `elm-service` | A copy of the installation was detected; with the `deny` strategy, the activation or lease is stopped. | Have an administrator deactivate the activation, then activate again. A stopped lease ends at its expiry. |
 | `ELM_REQUEST_EXPIRED` | 37 | 400 | `elm-service` | The offline request file has expired. | Make a new request file. |
-| `ELM_REQUEST_MISMATCH` | 38 | — | `ElasticLM.Client`, `libelasticlm` | An answer is not the answer to the request the client made or is waiting for. [Details](#elm_request_mismatch) | Depends on the answer. [Details](#elm_request_mismatch) |
+| `ELM_REQUEST_MISMATCH` | 38 | — | `ElasticLM.Client`, `libelasticlm` | An answer is not the answer to the request the client made or is waiting for. [Details](#elm_request_mismatch) | Depends on the answer. |
 | `ELM_TRIAL_NOT_OFFERED` | 39 | 404 | `elm-service` | The product does not offer a trial: no product has the code, or the product names no trial policy. | Check the product ID that the app passes. If it is right, ask the vendor; the product needs a trial policy. |
 | `ELM_NO_SEATS` | 40 | 409 | `elm-server`, `elm-service` | No seat of the feature is free, or the license now allows fewer seats than are held. | Wait for a seat, or ask for more seats. |
 | `ELM_UNKNOWN_LEASE` | 41 | 404 | `elm-server`, `elm-service` | The server does not know the lease. | From `elm-server`, nothing: the client reclaims its leases after a server restart. From `elm-service`, the lease is lost; acquire a new one. For an administrator, check the lease ID. |
@@ -269,7 +278,7 @@ What to do:
 
 ### `ELM_REQUEST_MISMATCH`
 
-What the code means, and what to do, by the answer:
+The answer that does not match, and what to do:
 
 | Answer | What to do |
 | --- | --- |
@@ -299,7 +308,7 @@ An administrator of `elm-server` cannot release a borrow.
 | Code | Number | HTTP status | Returned by | Meaning | What to do |
 | --- | --- | --- | --- | --- | --- |
 | `ELM_UNAUTHORIZED` | 50 | 401 | `elm-server`, `elm-service` | Administrator authentication failed: a missing or wrong administrator token, API key, access token, or session. | Check the token, API key, or sign-in. For the `elm server` commands, see [Details](#elm_unauthorized). |
-| `ELM_FORBIDDEN` | 51 | 403 | `elm-server`, `elm-service` | The administrator lacks the permission, the access token maps to no role, the CSRF header is missing, or `elm-server`'s `allow` / `deny` settings refuse the address, host, or user. | Use a key or role with the permission named in the message, or change the server's access settings. |
+| `ELM_FORBIDDEN` | 51 | 403 | `elm-server`, `elm-service` | The administrator or the client is not allowed to make the request. [Details](#elm_forbidden) | Use a key or role with the permission named in the message, or change the server's access settings. |
 | `ELM_RATE_LIMITED` | 52 | 429 | `elm-server`, `elm-service` | Too many requests from this address, installation key, API key, or administrator. The answer has `Retry-After`. [Details](#elm_rate_limited) | Wait for the `Retry-After` time and try again. |
 | `ELM_SERVER_BUSY` | 53 | 503 | `elm-server` | The server holds as many used proof IDs (`jti`) as it can, 100,000, and refuses requests with a proof until some of them expire. | Try again later. |
 | `ELM_NOT_FOUND` | 54 | 404 | `elm-service` | An administration API call names an entity that does not exist, such as an API key, a trial, or a usage log file. | Check the ID or name. |
@@ -311,7 +320,16 @@ An administrator of `elm-server` cannot release a borrow.
 For the `elm server` commands, the code means that the administrator token that `elm` read is not the running server's. Then:
 
 1. Run the command again.
-2. If the code comes again, restart the server ([elm server](elm-cli.md#elm-server)).
+2. If the code comes again, restart the server ([When the token is refused](elm-cli.md#when-the-token-is-refused)).
+
+### `ELM_FORBIDDEN`
+
+The code means one of these:
+
+- The administrator lacks the permission.
+- The access token maps to no role.
+- The CSRF header is missing.
+- `elm-server`'s `allow` / `deny` settings refuse the address, host, or user.
 
 ### `ELM_RATE_LIMITED`
 
@@ -321,6 +339,14 @@ The code can also mean:
 - For `POST /v1/admin/audit/verify` of `elm-service`: another check of the audit log runs on the same node.
 
 ### `ELM_CONFLICT`
+
+The kinds of license that this section names:
+
+- An unbound license is one whose policy has `binding`: `unbound`. It is not tied to a device, is never activated, and its license file comes from the administration API.
+- A node-locked license (`binding`: `nodeLocked`) is activated on each device instead.
+- A cloud-floating license is one whose policy has `floating`: `cloud`: `elm-service` lends its seats as leases.
+
+[Activation](../explanation/activation.md#policy-settings) lists the policy settings.
 
 The request is one of these:
 
@@ -333,20 +359,12 @@ The request is one of these:
 - A lease of a license that is not cloud-floating.
 - A usage log request to a node that writes no usage log.
 
-The kinds of license named here:
-
-- An unbound license is one whose policy has `binding`: `unbound`. It is not tied to a device, is never activated, and its license file comes from the administration API.
-- A node-locked license (`binding`: `nodeLocked`) is activated on each device instead.
-- A cloud-floating license is one whose policy has `floating`: `cloud`: `elm-service` lends its seats as leases.
-
-[Activation](../explanation/activation.md#policy-settings) lists the policy settings.
-
 ## Network and internal errors (90 and 99)
 
 | Code | Number | HTTP status | Returned by | Meaning | What to do |
 | --- | --- | --- | --- | --- | --- |
 | `ELM_NETWORK_ERROR` | 90 | — | `ElasticLM.Client`, `libelasticlm`, `elm`; `elm-service` and `elm-server` write it as a `result` in their logs | The server or service cannot be reached, or its answer did not come whole. [Details](#elm_network_error) | Check the URL, the network, and that the server is running. |
-| `ELM_INTERNAL_ERROR` | 99 | 500; 409 for an `elm-server` license reload | All | An internal error: the database failed, a file cannot be written, or an unexpected failure. [Details](#elm_internal_error) | Read the message. [Details](#elm_internal_error) |
+| `ELM_INTERNAL_ERROR` | 99 | 500; 409 for an `elm-server` license reload | All | An internal error: the database failed, a file cannot be written, or an unexpected failure. [Details](#elm_internal_error) | Read the message. |
 
 ### `ELM_NETWORK_ERROR`
 

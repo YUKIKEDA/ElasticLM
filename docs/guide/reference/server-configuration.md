@@ -33,17 +33,32 @@ Notes on `--set-aside-broken-records`:
 | --- | --- |
 | 0 | The server stopped normally (Ctrl+C, `SIGTERM`, or a service stop), or `--help` printed the usage. |
 | 1 | The server cannot start. The reasons are listed below. |
-| 2 | An unknown argument, `--config` without a path, or a setting error: the configuration file does not exist, cannot be read, is larger than 64 KiB, or is not valid; a value is not valid; `product` is missing; or [`admin.listen`](#admin), which is not a setting, has a value. |
+| 2 | An unknown argument, `--config` without a path, or a setting error. The cases are listed below. |
 
 Before it exits with 1 or 2, `elm-server` prints `error:` and the reason to standard error. As a Windows service, it also writes that line to the Application event log, as an error with event ID 50 ([Windows service](#windows-service)).
 
+Exit code 2 means one of these:
+
+- An unknown argument.
+- `--config` without a path.
+- The configuration file does not exist, cannot be read, is larger than 64 KiB, or is not valid.
+- A value is not valid.
+- `product` is missing.
+- [`admin.listen`](#admin), which is not a setting, has a value.
+
 Exit code 1 means, for example:
 
-- There is no server license yet. This is what happens at the first start.
-  - The server makes its installation key. The message gives the key's [thumbprint](../explanation/devices-and-proofs.md#the-installation-key) and the machine fingerprints.
-  - Send them to the vendor, who issues the server license.
-  - Or activate the server license with the vendor's license key: online with [`elm server activate`](elm-cli.md#elm-server-activate), or offline with [`elm server activate-request`](elm-cli.md#elm-server-activate-request) and [`elm server import`](elm-cli.md#elm-server-import).
-  - [Floating licenses](../explanation/floating-licenses.md#running-elm-server) explains what the server needs from the vendor.
+- There is no server license yet. This is what happens at the first start. The server makes its installation key, and the message gives the key's [thumbprint](../explanation/devices-and-proofs.md#the-installation-key) and the machine fingerprints:
+
+  ```text
+  error: The server license '<path>' does not exist. Ask the vendor for a server license bound to this server: installation key <thumbprint>, fingerprints <fingerprints>. Or activate one with elm server activate, or elm server activate-request offline.
+  ```
+
+  What to do, one of:
+  - Send the thumbprint and the fingerprints to the vendor, who issues the server license.
+  - Activate the server license with the vendor's license key: online with [`elm server activate`](elm-cli.md#elm-server-activate), or offline with [`elm server activate-request`](elm-cli.md#elm-server-activate-request) and [`elm server import`](elm-cli.md#elm-server-import).
+
+  [Floating licenses](../explanation/floating-licenses.md#running-elm-server) explains what the server needs from the vendor.
 - The path of the socket file, `admin.sock` in the data folder, is longer than the system allows. The message is:
 
   ```text
@@ -100,7 +115,7 @@ Exit code 1 means, for example:
 - A certificate after the server's in the TLS certificate file is not a CA certificate. The message names its place in the file and its subject:
 
   ```text
-  The TLS certificate '<file>' cannot be used by a server: its certificate 2 (CN=…) is not a CA certificate.
+  error: The TLS certificate '<file>' cannot be used by a server: its certificate 2 (CN=…) is not a CA certificate.
   ```
 
 - On Windows, the server did not send an intermediate CA certificate of the TLS certificate file, or could not check that it sends them. [When the check stops the start](#when-the-check-stops-the-start) gives the two messages and what to do.
@@ -176,7 +191,13 @@ Two environment variables do not follow this rule:
 | --- | --- | --- |
 | `listen` | `https://0.0.0.0:7070`: port 7070 on every IPv4 address | Clients: the lease protocol, over TLS. |
 
-The local administration API, which the `elm server` commands use, has no port and no setting. The server listens for it on the socket file `admin.sock` in its [data folder](#data-folder), on Windows, Linux, and macOS alike, with plain `http` over that socket. The connection never leaves the machine, so it is not encrypted; the data folder's permissions and the administrator token protect it (see [Security model](../explanation/security-model.md#for-the-customers-administrator)). Only a process on the server's machine that may open the data folder can connect. See [`elm-server` local administration API](administration-api.md#elm-server-local-administration-api).
+The local administration API, which the `elm server` commands use:
+
+- It has no port and no setting.
+- The server listens for it on the socket file `admin.sock` in its [data folder](#data-folder), on Windows, Linux, and macOS alike, with plain `http` over that socket.
+- The connection never leaves the machine, so it is not encrypted. The data folder's permissions and the administrator token protect it (see [Security model](../explanation/security-model.md#for-the-customers-administrator)).
+- Only a process on the server's machine that may open the data folder can connect.
+- See [`elm-server` local administration API](administration-api.md#elm-server-local-administration-api).
 
 ## Top-level settings
 
@@ -207,28 +228,45 @@ Notes:
 
 ### Data folder
 
-`elm-server` keeps these files in its data folder.
-
-- Back up the folder without `admin.sock`, `server.lock`, and `admin.token`. The first two hold nothing, and the server makes a new token at every start.
-- Exclude the same three files from an antivirus scan of the folder.
-- On Windows, a program that reads `admin.sock` or `server.lock` while the server runs gets an error.
+`elm-server` keeps these files in its data folder:
 
 | File | Holds |
 | --- | --- |
 | `installation.key` | The server's installation key, made at the first start. The server license is bound to it, so a new key needs a new server license. On Windows it is protected with DPAPI. |
 | `clock` | The clock state, signed with the installation key, with which the server notices a clock that was set back. |
 | `activation.json` | The activation that `elm server activate` or `elm server import` got from `elm-service`, which renews the server license. It exists only after one of those commands. `activation.lock` beside it is a lock file. |
-| `admin.token` | The administrator token that the `elm server` commands send to the administration API. The server makes a new token at every start and replaces the file, so the token of an earlier start is refused; the file stays after the server stops. Whoever can read it can administer the server. |
-| `admin.sock` | The socket file of the local administration API. It is there while the server runs: the server removes it when it stops, and a server that was killed leaves it, for the next start to remove. It holds no secret. |
-| `server.lock` | The lock file, empty, that the server holds open while it runs, so that a second `elm-server` does not start on the same folder. It stays after the server stops. Do not delete it while the server runs. |
+| `admin.token` | The administrator token that the `elm server` commands send to the administration API. See the notes below. |
+| `admin.sock` | The socket file of the local administration API. See the notes below. |
+| `server.lock` | The lock file, empty, that keeps a second `elm-server` off the same folder. See the notes below. |
 | `borrows-<UTC time>.jsonl` | The borrow record. See [Logs](logs.md#borrow-record-elm-server). |
 | `usage-<UTC time>.jsonl` | The usage log, unless `log.usage` names another folder. See [Logs](logs.md#usage-log). |
+
+Notes on the files:
+
+- `admin.token`:
+  - The server makes a new token at every start and replaces the file, so the token of an earlier start is refused.
+  - The file stays after the server stops.
+  - Whoever can read it can administer the server.
+- `admin.sock`:
+  - It is there while the server runs. The server removes it when it stops.
+  - A server that was killed leaves it, for the next start to remove.
+  - It holds no secret.
+- `server.lock`:
+  - The server holds it open while it runs.
+  - It stays after the server stops.
+  - Do not delete it while the server runs.
+
+Backups and other programs:
+
+- Back up the folder without `admin.sock`, `server.lock`, and `admin.token`. The first two hold nothing, and the server makes a new token at every start.
+- Exclude the same three files from an antivirus scan of the folder.
+- On Windows, a program that reads `admin.sock` or `server.lock` while the server runs gets an error.
 
 Who can read the data folder and `admin.token`:
 
 - On Linux and macOS: only the server's user and root. The server creates the folder with mode `0700`, and `admin.token` with mode `0600`.
 - On Windows: only the server's user, the Administrators group, and SYSTEM. The server creates the folder with an access list of those three, and protects `admin.token` with DPAPI for the machine, not for one user.
-- Here the server's user is the user who started the server when it created the folder.
+- Here the server's user is the user who started the server when it created the folder: that is the account the server gives access to.
 - Only the same users can connect to `admin.sock`.
 - The server does not use an existing folder that users other than these own, can read, or can change. It stops with a message that says what to fix.
 
@@ -245,8 +283,8 @@ The path of the data folder has a limit, in bytes in UTF-8:
 | --- | --- | --- |
 | Absolute path of `admin.sock` | at most 107 bytes | at most 103 bytes |
 | Absolute path of the data folder itself | at most 96 bytes | at most 92 bytes |
-| The default folder is within the limit | for every product ID | only for a product ID of up to 53 characters |
 
+- The default folder is within the limit on Windows and Linux for every product ID. On macOS it is within the limit only for a product ID of up to 53 characters.
 - The name `admin.sock` and its separator take 11 of the bytes.
 - A character outside ASCII takes 2 to 4 bytes.
 - A relative `dataDirectory` is made absolute from the working folder first.
@@ -262,7 +300,15 @@ Moving the data folder:
 
 ### Which folders the server accepts
 
-The server checks its data folder before it uses it, and so do the [server license commands](elm-cli.md#server-license-commands) of `elm`. An app that keeps its installation key in the machine scope checks its folder in the same way ([Where the key is stored](../explanation/devices-and-proofs.md#where-the-key-is-stored) says why). A folder that fails stops the server with a line that starts with `error: The folder '<folder>' is not safe for secrets`, and exit code 1. In the list, "the server's user" is the user that runs the server or the command.
+- The server checks its data folder before it uses it, and so do the [server license commands](elm-cli.md#server-license-commands) of `elm`.
+- An app that keeps its installation key in the machine scope checks its folder in the same way ([Where the key is stored](../explanation/devices-and-proofs.md#where-the-key-is-stored) says why).
+- A folder that fails stops the server with exit code 1 and a line that starts with:
+
+  ```text
+  error: The folder '<folder>' is not safe for secrets
+  ```
+
+- In the list below, "the server's user" is the user that runs the server or the command at the time of the check. That can be another account than the one that created the folder: see the end of this section.
 
 - On Windows:
   - The folder is owned by the server's user, the Administrators group, or SYSTEM.
@@ -277,12 +323,18 @@ The server checks its data folder before it uses it, and so do the [server licen
   - No entry on a folder above it lets anyone else delete, rename, or change the access of what is in it. An entry that only what is created later inherits does not count there.
 - On every OS:
   - When the path goes through a symbolic link or a junction, the folder it leads to, and every folder above that one, are checked in the same way. The server then uses the folder the link leads to.
-  - The folder is on a local disk. On Windows, a UNC path (`\\server\share\…`) and a network drive are refused, and so is a link that leads to one. On Linux and macOS, .NET tells the kind of the file system: NFS, SMB and CIFS, FUSE file systems (sshfs among them), autofs, aufs, ecryptfs, and 9p (WSL 2's `/mnt/c`) are network ones and are refused. A file system whose kind .NET does not know, such as erofs, bcachefs, or virtiofs, is refused too. ext4, xfs, btrfs, zfs, APFS, and tmpfs pass.
+  - The folder is on a local disk:
+    - On Windows, a UNC path (`\\server\share\…`) and a network drive are refused, and so is a link that leads to one.
+    - On Linux and macOS, .NET tells the kind of the file system. NFS, SMB and CIFS, FUSE file systems (sshfs among them), autofs, aufs, ecryptfs, and 9p (WSL 2's `/mnt/c`) are network ones and are refused.
+    - A file system whose kind .NET does not know, such as erofs, bcachefs, or virtiofs, is refused too.
+    - ext4, xfs, btrfs, zfs, APFS, and tmpfs pass.
 
 Let the server create its data folder, or create it as the server's user. A folder that another account created passes only if it meets the rules above:
 
 - On Linux and macOS, the server's user or root owns it, and its mode gives group and others nothing.
-- On Windows, its access list may name only the server's user, the Administrators group, and SYSTEM. The server, and the `elm server` license commands, add the account that runs them to the access list of a folder they create. So a folder that one administrator's run created is refused for a server that runs as another account.
+- On Windows, its access list may name only the server's user, the Administrators group, and SYSTEM.
+- The server, and the `elm server` license commands, add the account that runs them to the access list of a folder they create.
+- So a folder that one administrator's run created is refused for a server that runs as another account.
 
 ### Access rules
 
@@ -296,8 +348,12 @@ An `allow` or `deny` entry is one of:
 | `user:<name>` | The OS user name that the client sends. Case-sensitive. |
 
 - `allow` and `deny` hold at most 1,000 entries together. A `host:` or `user:` name is 1 to 255 characters.
-- IP entries apply to every lease request. `host:` and `user:` entries apply only to new leases. A client sends its host name and OS user name only when the app turns this on (`SendClientInfo` in `LicenseClientOptions`; in C, `send_client_info`), which is off by default. The client states these names itself; the server cannot check them (see [Floating licenses](../explanation/floating-licenses.md#what-the-customers-administrator-can-and-cannot-do)).
+- IP entries apply to every lease request.
+- `host:` and `user:` entries apply only to new leases.
+- A client sends its host name and OS user name only when the app turns this on (`SendClientInfo` in `LicenseClientOptions`; in C, `send_client_info`). It is off by default.
+- The client states these names itself. The server cannot check them (see [Floating licenses](../explanation/floating-licenses.md#what-the-customers-administrator-can-and-cannot-do)).
 - Within each kind (IP, host, user), a request is refused when a `deny` entry matches it, or when `allow` entries of that kind exist and none matches. A new lease without a host or user name matches no `host:` or `user:` entry.
+- A request must pass every kind that applies to it. One kind that refuses it is enough to refuse it.
 - A refused request gets `403` with `ELM_FORBIDDEN`.
 
 The check for one kind:
@@ -438,16 +494,16 @@ error: The check that Windows sends the intermediate CA certificates of the TLS 
 What to do:
 
 1. Start the server again.
-2. If the start stops again, find the cause in this table.
+2. If every start ends this way, find the cause in this table.
 
 | Message | Cause | What to do |
 | --- | --- | --- |
 | `Windows left … out of the first TLS handshake` | The server's user can write to neither store, so Windows never has the intermediate. This is the most likely cause when every start ends this way. | An administrator adds the intermediate CA's certificate to the Intermediate Certification Authorities store of the computer (the Local Computer store, not the user's). |
 | `… did not get an answer …` | TLS versions are turned off for clients in the Windows settings, so the server's own connection offers none that the server accepts. | When every start ends this way, look for what can stop a TLS connection to the server's own address on that machine. This setting is one possible cause. |
-| `… did not get an answer …` | A program intercepts TLS connections on the loopback address, such as some security software. | When every start ends this way, look for such a program on that machine. It is the other possible cause. |
-| `… did not get an answer …` | Another program adds and removes many certificates in the Windows certificate stores. | Start the server again when that program has finished. |
+| `… did not get an answer …` | A program intercepts TLS connections on the loopback address, such as some security software. | When every start ends this way, look for such a program on that machine. It is another possible cause. |
+| `… did not get an answer …` | Another program adds and removes many certificates in the Windows certificate stores. See the note below the table. | Start the server again when that program has finished. |
 
-In the tests, with about 300 certificates added and removed over and over in the user's Intermediate Certification Authorities store, a TLS handshake on the loopback address took tens of seconds or was closed.
+Note on the last row: in the tests, with about 300 certificates added and removed over and over in the user's Intermediate Certification Authorities store, a TLS handshake on the loopback address took tens of seconds or was closed.
 
 ## `borrow`
 
@@ -460,7 +516,13 @@ In the tests, with about 300 certificates added and removed over and over in the
 
 | Setting | Environment variable | Type | Default | Range and notes |
 | --- | --- | --- | --- | --- |
-| `log.usage` | `ELM_LOG_USAGE` | file path | `usage.jsonl` | The usage log. Its folder and its name without the extension name its files, and a new file starts at each start of the server and each UTC day (`usage-<UTC date and time>.jsonl` for the default). A relative path is under `dataDirectory`. It must name a file. |
+| `log.usage` | `ELM_LOG_USAGE` | file path | `usage.jsonl` | The usage log. It must name a file. See the notes below. |
+
+Notes on `log.usage`:
+
+- Its folder and its name without the extension name its files: `usage-<UTC time>.jsonl` for the default. The form of the time is in [Logs](logs.md#usage-log).
+- A new file starts at each start of the server and each UTC day.
+- A relative path is under `dataDirectory`.
 
 ## `admin`
 
@@ -491,8 +553,8 @@ sequenceDiagram
     participant Log as Application event log
     SCM->>Server: Start
     Server-->>SCM: The service is running
-    Server->>Server: Listen, then check that the intermediates of the TLS certificate file are sent
-    alt The start fails
+    Server->>Server: Listen, then, with an intermediate in the TLS certificate file, check that it is sent
+    alt The server cannot listen, or the check stops the start
         Server->>Log: The reason, as event ID 50
         Note over SCM: The service shows as running, then ended
     else The server runs
@@ -505,7 +567,8 @@ sequenceDiagram
 - Start:
   - The server reports that the service is running before it listens.
   - A start can then fail, because the server cannot listen or its check that Windows sends the intermediate CA certificates stops the start. Such a start shows the service as running and then ended.
-  - The reason is in the event log as event ID 50 ([Logs](logs.md#elm-server-as-a-windows-service)).
+  - A start that fails earlier, such as one without a server license, stops before the server reports that the service is running.
+  - In both cases the reason is in the event log as event ID 50 ([Logs](logs.md#elm-server-as-a-windows-service)).
 - Stop:
   - A service stop is a normal stop with exit code 0.
   - The server stops listening, writes `server.stopped` to the usage log and the borrow record, and signs them. Then it reports that the service has stopped.
@@ -514,14 +577,16 @@ sequenceDiagram
   - A server ended that way may not have written `server.stopped`. Then its next start waits for the leases of the run before, as after a crash ([Floating licenses](../explanation/floating-licenses.md)).
 - Account:
   - Run the service as LocalSystem, the account a service gets when none is given, or as a normal user account.
-  - A server that runs as a virtual service account (`NT SERVICE\<name>`) or as LocalService puts that account in the access list of its data folder. Nobody can sign in as it to run the [server license commands](elm-cli.md#server-license-commands) of `elm` ([elm server](elm-cli.md#elm-server)).
+  - A server that runs as a virtual service account (`NT SERVICE\<name>`) or as LocalService puts that account in the access list of its data folder. Nobody can sign in as it to run the [server license commands](elm-cli.md#server-license-commands) of `elm`.
 - First start as LocalSystem:
-  1. Let the service create its data folder. The access list of that folder names only the Administrators group and SYSTEM. So an administrator can run the server license commands on it from a terminal opened with "Run as administrator".
-  2. Without a server license, the first start creates the folder and the installation key and stops with exit code 1. The line with the key's thumbprint and the machine fingerprints is in the event log.
+  1. Start the service, and let it create its data folder. Without a server license, it creates the folder and the installation key and stops with exit code 1.
+  2. Read the line with the key's thumbprint and the machine fingerprints in the event log.
   3. Get the server license, for example with `elm server activate` from a terminal opened with "Run as administrator".
   4. Start the service again.
 
-  A folder that an administrator's run created first, such as an `elm server` command or `elm-server` started in a terminal, names that administrator instead. The server refuses it ([Which folders the server accepts](#which-folders-the-server-accepts)).
+  Notes on the folder:
+  - The access list of the folder that the service creates names only the Administrators group and SYSTEM. So an administrator can run the server license commands on it from a terminal opened with "Run as administrator".
+  - A folder that an administrator's run created first, such as an `elm server` command or `elm-server` started in a terminal, names that administrator instead. The server refuses it ([Which folders the server accepts](#which-folders-the-server-accepts)).
 - As a normal user account:
   - The account needs the right to log on as a service.
   - An administrator registers the event source `elm-server` first, since the account cannot.

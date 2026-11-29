@@ -8,7 +8,11 @@ sidebar_position: 5
 
 ## 運用ログ
 
-`elm-server` と `elm-service` は、動いているあいだ、自分の処理についてのメッセージを .NET のコンソールロガーで標準出力に書く。このログには署名がなく、プログラムはこのログをファイルに残さない。残すには、プログラムを起動するサービスマネージャーやコンテナランタイムなどで、標準出力を記録する。Windows サービスとして動く `elm-server` は、代わりに Windows のイベントログに書く（[Windows サービスとしての `elm-server`](#windows-サービスとしての-elm-server)）。
+`elm-server` と `elm-service` は、動いているあいだ、自分の処理についてのメッセージを .NET のコンソールロガーで標準出力に書く。
+
+- このログには署名がない。
+- プログラムはこのログをファイルに残さない。残すには、プログラムを起動するサービスマネージャーやコンテナランタイムなどで、標準出力を記録する。
+- Windows サービスとして動く `elm-server` は、代わりに Windows のイベントログに書く（[Windows サービスとしての `elm-server`](#windows-サービスとしての-elm-server)）。
 
 各メッセージは 2 行からなる。1 行目はレベル（`dbug`、`info`、`warn`、`fail`、`crit` のいずれか）、カテゴリ、イベント番号で、2 行目は字下げしたメッセージだ。たとえば次のようになる。
 
@@ -19,13 +23,24 @@ info: elm-server[2]
 
 | カテゴリ | メッセージ |
 | --- | --- |
-| `elm-server` | サーバー自身の処理。起動と停止、リース、クローン、拒否したプルーフ、読めなかったリクエストの本文、管理リクエスト、ライセンスの読み直しと更新、利用ログと借用の記録の問題。すべてのメッセージは表の下に載せる。 |
-| `elm-service` | サービス自身の処理。起動と停止、データベース、署名鍵の鍵証明書、利用ログ、管理画面のサインイン、トライアル、拒否したプルーフ、読めなかったリクエストの本文。すべてのメッセージは表の下に載せる。 |
+| `elm-server` | サーバー自身の処理。起動と停止、リース、クローン、拒否したプルーフ、読めなかったリクエストの本文、管理リクエスト、ライセンスの読み直しと更新、利用ログと借用の記録の問題。すべてのメッセージは [`elm-server` と `elm-service` のメッセージ](#elm-server-と-elm-service-のメッセージ)に載せる。 |
+| `elm-service` | サービス自身の処理。起動と停止、データベース、署名鍵の鍵証明書、利用ログ、管理画面のサインイン、トライアル、拒否したプルーフ、読めなかったリクエストの本文。すべてのメッセージは [`elm-server` と `elm-service` のメッセージ](#elm-server-と-elm-service-のメッセージ)に載せる。 |
 | `Microsoft.Hosting.Lifetime` | Web ホストの起動と停止。待ち受けるアドレスとソケットのファイルのそれぞれ（`Now listening on: …`）、`Application started. Press Ctrl+C to shut down.`、ホスティング環境、コンテンツのルートのパス、`Application is shutting down...`。 |
 | `Microsoft.Extensions.Hosting.Internal.Host` | プログラムが待ち受けられないときのエラー `Hosting failed to start` と、その例外。 |
 | `Microsoft.AspNetCore.Routing.EndpointMiddleware` | エンドポイントに届いたリクエストごとに、そのメソッドとルートのパターンを、処理の前とあとに書く。たとえば `Executing endpoint 'HTTP: GET /v1/nonce'` と `Executed endpoint 'HTTP: GET /v1/nonce'` だ。パスの中の値は、`HTTP: DELETE /admin/v1/leases/{id}` の `{id}` のように、プレースホルダーのまま書く。 |
-| `Microsoft.AspNetCore.Server.Kestrel` | リクエストがプログラムの中で失敗したときのエラー `An unhandled exception was thrown by the application.`。接続とリクエストの ID と、例外を添える。このエラーを書かない場合は、表の下に載せる。 |
+| `Microsoft.AspNetCore.Server.Kestrel` | リクエストがプログラムの中で失敗したときのエラー `An unhandled exception was thrown by the application.`。接続とリクエストの ID と、例外を添える。このエラーを書かない場合は、[書かないエントリー](#書かないエントリー)に載せる。 |
 | `Microsoft.AspNetCore.DataProtection.KeyManagement.XmlKeyManager` | 管理画面のサインインを使う `elm-service` だけ。サインイン用の鍵を作る起動で、`Creating key {…} …` と、警告 `No XML encryptor configured. Key {…} may be persisted to storage in unencrypted form.` を書く。[OIDC でサインインする](../how-to/sign-in-with-oidc.md)で説明しているとおり、サービスはこの鍵を保存する前に自分で暗号化する。 |
+
+### ログのレベル
+
+レベルの既定は `Information` だ。変えるには、環境変数 `Logging__LogLevel__Default` に `Trace`、`Debug`、`Information`、`Warning`、`Error`、`Critical`、`None` のどれかを設定する。たとえば `Logging__LogLevel__Default=Warning` にすると、警告とエラーだけを書く。
+
+既定のレベルでは、リクエストのパス、クエリ文字列、ヘッダーを含むエントリーはない。`Debug` では、さらに 2 つのカテゴリがリクエストを引用する。
+
+- `Microsoft.AspNetCore.Routing.Matching.DfaMatcher` は、`No candidates found for the request path '…'` のように、リクエストごとにパスを書く。
+- `Microsoft.AspNetCore.Server.Kestrel.BadRequests` は、`Invalid request line: '…'` や `Invalid request header: '…'` のように、Kestrel が拒否したリクエストの部分を書く。制御文字は `\x0D` のように書く。
+
+### `elm-server` と `elm-service` のメッセージ
 
 `elm-server` のメッセージ:
 
@@ -95,7 +110,7 @@ info: elm-server[2]
   - 時刻は UTC で、`MM/dd/yyyy HH:mm:ss +00:00` の形。
   - ノードごとに、最初に断ったときと、そのノードがその製品について前に警告してから 24 時間たったときに書く。
   - そのため、その 24 時間のうちに製品がもう一度上限に達しても書かず、書いた時刻を過ぎても断られ続けることがある。
-- 拒否した管理画面のサインインと、接続できない ID プロバイダー（どちらも警告。下を参照）。
+- 拒否した管理画面のサインインと、接続できない ID プロバイダー（どちらも警告。[管理画面のサインインの失敗](#管理画面のサインインの失敗)を参照）。
 - 本文を読めなかった管理リクエスト。そのあと、レスポンスを返さずに接続を閉じる。
 
   ```text
@@ -104,7 +119,9 @@ info: elm-server[2]
 
 - 拒否したリクエストのプルーフと、失敗した確認（`elm-server` と同じ `A request proof was refused (<route>): <reason>`）。デバイスのルート、`POST /v1/offline`、`POST /v1/admin/offline` で書く。
 - 本文を読めなかった、デバイスのルートか `POST /v1/offline` へのリクエスト（`elm-server` と同じ `A device request (<route>) could not be read (<status>); the connection was closed.`）。
-- `Debug` レベルでは、アクセストークンを拒否した理由を `An access token was refused: <reason>` として書く（下を参照）。
+- `Debug` レベルでは、アクセストークンを拒否した理由を `An access token was refused: <reason>` として書く（[拒否したアクセストークン](#拒否したアクセストークン)を参照）。
+
+### 書かないエントリー
 
 `Microsoft.AspNetCore.Server.Kestrel` は、次の場合にはエラー `An unhandled exception was thrown by the application.` を書かない。
 
@@ -118,7 +135,11 @@ info: elm-server[2]
 
 管理画面のサインインは、ASP.NET Core の部品である OpenID Connect のハンドラーが処理する。`elm-service` は、このハンドラーのエントリー（カテゴリ `Microsoft.AspNetCore.Authentication.OpenIdConnect.OpenIdConnectHandler`）を、どのレベルでも書かない。これらは、`/auth/callback` への戻りのクエリの `error`、`error_description`、`error_uri` を改行も含めて引用し、リクエストが送った Cookie の値も引用する。`Logging` の下の設定は、上で挙げたどの形でも、これらを書くようにはできない。
 
-サインインが失敗した理由は、代わりに `elm-service` の 2 つの警告にある。
+管理 API の OIDC のアクセストークンは、ASP.NET Core の JwtBearer のハンドラーが確かめる。そのエントリーのカテゴリは `Microsoft.AspNetCore.Authentication.JwtBearer.JwtBearerHandler` だ。`elm-service` は、このエントリーもどのレベルでも書かない。その理由の文は、管理 API に届く誰もが送れるトークンの `kid` と `iss` を引用するからだ。
+
+### 管理画面のサインインの失敗
+
+サインインが失敗した理由は、OpenID Connect のハンドラーのエントリーの代わりに、`elm-service` の 2 つの警告にある。
 
 ```text
 An admin UI sign-in was refused: <reason>
@@ -147,9 +168,9 @@ Message contains error: 'invalid_client', error_description: 'error_description 
 - `/auth/callback` への戻りの `error_description` と `error_uri`。
 - トークンエンドポイントが JSON で返したエラーの HTTP の状態コード。
 
-管理 API の OIDC のアクセストークンは、ASP.NET Core の JwtBearer のハンドラーが確かめる。そのエントリーのカテゴリは `Microsoft.AspNetCore.Authentication.JwtBearer.JwtBearerHandler` だ。`elm-service` は、このエントリーもどのレベルでも書かない。その理由の文は、管理 API に届く誰もが送れるトークンの `kid` と `iss` を引用するからだ。
+### 拒否したアクセストークン
 
-トークンを拒否した理由は、`elm-service` の次の `Debug` のエントリーにある。
+トークンを拒否した理由は、JwtBearer のハンドラーのエントリーの代わりに、`elm-service` の次の `Debug` のエントリーにある。
 
 ```text
 An access token was refused: <reason>
@@ -167,12 +188,7 @@ An access token was refused: <reason>
 1. トークンのヘッダーとペイロード（base64url の JSON）をデコードする。
 2. `kid` を ID プロバイダーの鍵と、`iss` を `oidc.issuer` と比べる。
 
-既定のレベルでは、リクエストのパス、クエリ文字列、ヘッダーを含むエントリーはない。`Debug` では、さらに 2 つのカテゴリがリクエストを引用する。
-
-- `Microsoft.AspNetCore.Routing.Matching.DfaMatcher` は、`No candidates found for the request path '…'` のように、リクエストごとにパスを書く。
-- `Microsoft.AspNetCore.Server.Kestrel.BadRequests` は、`Invalid request line: '…'` や `Invalid request header: '…'` のように、Kestrel が拒否したリクエストの部分を書く。制御文字は `\x0D` のように書く。
-
-レベルの既定は `Information` だ。変えるには、環境変数 `Logging__LogLevel__Default` に `Trace`、`Debug`、`Information`、`Warning`、`Error`、`Critical`、`None` のどれかを設定する。たとえば `Logging__LogLevel__Default=Warning` にすると、警告とエラーだけを書く。
+### 起動時のエラー
 
 起動する前にプログラムを止めたエラーは、このログには入らない。
 
@@ -209,8 +225,9 @@ Windows 11 では、Application ログは、そのマシンにサインインす
 | プログラム | 書き込む条件 | ファイル | 設定 |
 | --- | --- | --- | --- |
 | `elm-server` | 常に書き込む | `log.usage`（環境変数 `ELM_LOG_USAGE`）のパスと同じ場所の `<name>-<UTC time>.jsonl`。既定の `usage.jsonl` なら `usage-<UTC time>.jsonl` になる | `log.usage`。相対パスは、サーバーのデータフォルダー（`dataDirectory`）からのパスになる。 |
-| `elm-service` | `usageLog.directory` を設定したノードだけ | そのフォルダーの `usage-<node>-<UTC time>.jsonl`。チェーンはノードごとに 1 本。書き込んでいるあいだ、ノードは `usage-<node>.lock` も保持する | `usageLog.directory`（`ELM_USAGELOG_DIRECTORY`）。ノード名は `node.name`（`ELM_NODE_NAME`）。 |
+| `elm-service` | `usageLog.directory` を設定したノードだけ | そのフォルダーの `usage-<node>-<UTC time>.jsonl` | `usageLog.directory`（`ELM_USAGELOG_DIRECTORY`）。ノード名は `node.name`（`ELM_NODE_NAME`）。 |
 
+- `elm-service` では、チェーンはノードごとに 1 本。書き込んでいるあいだ、ノードは `usage-<node>.lock` も保持する。
 - 名前の UTC 時刻は `yyyyMMddTHHmmssfffZ` の形で、たとえば `usage-20270125T093000123Z.jsonl` になる。名前を並べ替えると時刻の順になる。時計が戻っても、新しいファイルの名前が最新のファイルより前に来ることはない。
 - 起動のたびと、UTC で日付が変わるたびに、新しいファイルを始める。
 - 名前がこの形でも、数字が実在する日時を表していないファイル（たとえば 13 月を指す `usage-20271301T000000000Z.jsonl`）は、ログのファイルではない。
@@ -229,7 +246,7 @@ Windows 11 では、Application ログは、そのマシンにサインインす
     ```
 
     ファイルのパスを直接指定すれば、検証する。
-  - 名前を変えても、削除より多くは隠せない。こうして検証から外れるのは、削除したときと同じく、いちばん新しいファイルだけである。途中のファイルの名前を変えると、そのあとのファイルとのつながりが切れ、`elm log verify` はそれを誤りとして報告する。
+  - ログのファイルの名前をこの形に変えると、削除したときと同じく、フォルダーを指定した検証から外れる。名前を変えても、削除より多くは隠せない。こうして検証から外れるのは、削除したときと同じく、いちばん新しいファイルだけである。途中のファイルの名前を変えると、そのあとのファイルとのつながりが切れ、`elm log verify` はそれを誤りとして報告する。
 - 時刻 `99991231T235959999Z` より後の名前は付けられない。最新のファイルの名前がこの時刻のとき、プログラムは起動しない。エラーは、利用ログに書き込めないことを伝え、次の文で終わる。
 
   ```text
@@ -252,12 +269,15 @@ stateDiagram-v2
     Partial: name-UTC time.jsonl.partial
     Partial --> Named: 最初の行とその署名がディスクに書き出された
     Partial --> Removed: 停止で残り、次の起動が消す
+    Partial --> Removed: 始めている途中で書き込みに失敗した
     Named: name-UTC time.jsonl
-    Named --> Closed: 日付が変わるか停止するとき、auth 行を書いてから
+    Named --> Closed: 日付が変わるかふつうに停止するとき、auth 行を書いてから
     Named --> Closed: 書き込みに失敗し、次の書き込みが chain.reset でファイルを始める
     Closed --> [*]: 運用者が削除する
     Removed --> [*]
 ```
+
+ふつうの停止をせずに終わったプログラムは、最後の `auth` 行を書かない。最後の署名より後の行はファイルに残り、`elm log verify` はそれを警告する（[利用ログの検証](#利用ログの検証)を参照）。
 
 ### 行の形式
 
@@ -289,7 +309,7 @@ flowchart LR
         S2["chain.start<br/>prev: file と auth"] --> A2["最初の auth 行"]
         A2 --> E2["イベントの行"]
     end
-    subgraph F3["次のファイル: チェーンを続けられない"]
+    subgraph F3["さらに後のファイル: チェーンを続けられない"]
         R3["chain.reset<br/>prev: file と first、reason"] --> A3["最初の auth 行<br/>n = 1、prev は空"]
     end
     L1 -- "prev.auth: 最後の auth 行の SHA-256" --> S2
@@ -298,10 +318,10 @@ flowchart LR
 
 | 種類 | 位置 | 項目 |
 | --- | --- | --- |
-| `chain.start` | 前のファイルのチェーンを続けるファイルの最初の行 | `stream`（`usage`）。`prev`: `file`（前のファイルの名前。このファイルの前にある、ログのいちばん新しいファイル）と `auth`（前のファイルの最後の `auth` 行の SHA-256 を base64url で表したもの）。前のファイルがなければ省く。そのあとに、後述の鍵の項目が続く。 |
+| `chain.start` | 前のファイルのチェーンを続けるファイルの最初の行 | `stream`（`usage`）。`prev`: `file`（前のファイルの名前。このファイルの前にある、ログのいちばん新しいファイル）と `auth`（前のファイルの最後の `auth` 行の SHA-256 を base64url で表したもの）。前のファイルがなければ `prev` ごと省く。そのあとに、後述の鍵の項目が続く。 |
 | `chain.reset` | チェーンを続けられないファイルの最初の行。前のファイルを読めない、前のファイルの最後の 1 MiB に署名がない、または書き込みに失敗した場合に使う | `stream`（`usage`）。`prev`（表の下の注を参照）。そのあとに `reason` と、後述の鍵の項目が続く。 |
 | `key.changed` | `elm-server` だけ。動作中にサーバーライセンスが変わったとき | `license`（新しいサーバーライセンスのファイル）、`key`（JWK で表した新しい公開鍵）。次の署名はまだ古い鍵で作り、それより後の署名は新しい鍵で作る。 |
-| `auth` | 各ファイルの冒頭の行のあと、100 行ごと、書き込み待ちの行があれば 60 秒ごと、ファイルを閉じる前、管理者の指示があったとき | `sig`: `elm-log+jws` のトークン。 |
+| `auth` | 5 つの時点。表の下の注を参照 | `sig`: `elm-log+jws` のトークン。 |
 
 `chain.reset` についての注:
 
@@ -310,11 +330,21 @@ flowchart LR
   - 前のファイルがなければ `prev` ごと省く。
   - チェーンは続かないので、`prev` に `auth` はない。
 - 署名の番号は 1 から振り直す。
-- 前のファイルは、`reason` が名指すファイルと違うことがある。書き込みに失敗した新しいファイルを作れなかったときと、`--set-aside-broken-records` のあとは、そのファイルの前のファイルになる。
+- 前のファイルは、`reason` が名指すファイルと違うことがある。次の 2 つの場合、前のファイルは、`reason` が名指すファイルの前のファイルになる。
+  - 書き込みに失敗した新しいファイルを作れなかったとき。
+  - `--set-aside-broken-records` のあと。
+
+`auth` についての注: `auth` 行を書くのは次のときだ。
+
+- 各ファイルの冒頭の行のあと。
+- 100 行ごと。
+- 書き込み待ちの行があれば 60 秒ごと。
+- ファイルを閉じる前。
+- 管理者の指示があったとき。
 
 起動時、プログラムは前のファイルの最後の 1 MiB を末尾から読み、最初に見つけた `auth` 行からチェーンを続ける。その行より後の行は、中身が何であっても読み飛ばす。途中で切れた行、JSON でないテキスト、`auth` 行でない JSON が、これに当たる。`chain.reset` で始めるしかないときは、理由を添えた警告を運用ログにも書く。
 
-`chain.reset` の `reason` は、ファイルを名前だけで示し、フォルダーは含まない。そのファイルは、上の 2 つの場合を除いて、前のファイルである。
+`chain.reset` の `reason` は、ファイルを名前だけで示し、フォルダーは含まない。そのファイルは、書き込みに失敗した新しいファイルを作れなかったときと、`--set-aside-broken-records` のあと（上の `chain.reset` についての注を参照）を除いて、前のファイルである。
 
 | `reason` | 場合 |
 | --- | --- |
@@ -366,14 +396,24 @@ flowchart LR
 | `lease.expired` | リースが更新されずに期限切れになったとき | `lic`、`feat`、`n`、`key`、`lease` |
 | `borrow.expired` | 借用が終わったとき | `lic`、`feat`、`n`、`key`、`lease` |
 | `lease.reclaimed` | サーバーの再起動のあと、クライアントがリースを再登録したとき | `lic`、`key`、`lease`、`cloneFlagged` |
-| `lease.denied` | 拒否したリースの取得、リースの更新、リースの再登録、早期返却。60 秒ごとと停止時に件数を書く | `feat`（早期返却ではリースの機能。リースの取得では、リクエストが求めた機能で、サーバーライセンスが付与している場合だけ付く）、`code`、`count` |
+| `lease.denied` | 拒否したリースの取得、リースの更新、リースの再登録、早期返却。60 秒ごとと停止時に件数を書く | `feat`（表の下の注を参照）、`code`、`count` |
 | `admin.denied` | 正しいトークンのない管理リクエスト。60 秒ごとと停止時に件数を書く | `code`（`ELM_UNAUTHORIZED`）、`count` |
-| `admin.action` | 正しいトークンのある管理リクエスト | `action`（`status`、`leases`、`release`、`reload`、`seal` のいずれか）、`target`（`release` のリース ID。リクエストの ID がリース ID の形でなければ付かない）、`result`（エラーコードの名前。レスポンスが終わる前に接続が閉じたときは `ELM_NETWORK_ERROR`、サーバーの内部で操作が失敗したときは `ELM_INTERNAL_ERROR`） |
+| `admin.action` | 正しいトークンのある管理リクエスト | `action`、`target`、`result`（表の下の注を参照） |
 | `server.started` | サーバーが起動したとき | `lic`、`key`（ここではサーバーの鍵 ID。クライアントのものではなく、サーバー自身のインストール鍵のサムプリント）、`borrows`（復元した借用） |
 | `server.stopped` | サーバーが停止したとき | `leases`（返却されていないリース） |
 | `records.set_aside` | `--set-aside-broken-records` で動かしたサーバーが、起動中、待ち受けを始める前に、壊れた借用の記録を退避したとき。そのあと待ち受けに失敗した起動でも、この行は残る | `file` |
 | `license.refreshed` | サーバーライセンスを `elm-service` から更新したとき | `lic`、`token`（トークン ID）、`seq` |
 | `license.refresh_failed` | サーバーライセンスの更新に失敗したとき | `stage`（`start`、`write`、`reload`、`service` のいずれか）、`code` |
+
+項目についての注:
+
+- `lease.denied` の `feat`:
+  - 早期返却では、リースの機能。
+  - リースの取得では、リクエストが求めた機能。サーバーライセンスが付与している場合だけ付く。
+- `admin.action`:
+  - `action` は `status`、`leases`、`release`、`reload`、`seal` のいずれか。
+  - `target` は `release` のリース ID。リクエストの ID がリース ID の形でなければ付かない。
+  - `result` はエラーコードの名前。レスポンスが終わる前に接続が閉じたときは `ELM_NETWORK_ERROR`、サーバーの内部で操作が失敗したときは `ELM_INTERNAL_ERROR` になる。
 
 拒否の行は、期間内の 1 つの種類（機能とコードの組）の件数を表す。1 つの期間に数える種類は 100 までで、それを超えた分は機能を区別せずに数える。リクエストが求めた機能のうち、サーバーライセンスが付与していないものの名前は書かないので、そうした拒否は、コードごとに 1 つの種類にまとまる。
 
@@ -514,7 +554,9 @@ No usage log file was found.
   - 1 分ごとに動くサーバーのタイマーが、UTC で日付が変わってから最初に動いたとき。
   - 借用と返却が起きるたびに書いた `borrow.started` と `borrow.returned` の行がファイルに 1,000 行たまってから、そのタイマーが最初に動いたとき。ファイルを始めたときに書き写した行は数えない。
 
-  そのため、日付が変わってから最初の 1 分ほどの借用と返却は前の日のファイルに入ることがあり、1 日にファイルがいくつもできることがある。新しいファイルでは、チェーンの行とその署名の次に、期限の切れていない借用と、過去 30 日の早期返却を書き写す。そのため、最新のファイルだけで全体の状態が分かる。書き写した行の `ts` は、書き写した時刻になる。
+- そのため、日付が変わってから最初の 1 分ほどの借用と返却は前の日のファイルに入ることがあり、1 日にファイルがいくつもできることがある。
+- 新しいファイルでは、チェーンの行とその署名の次に、期限の切れていない借用と、過去 30 日の早期返却を書き写す。そのため、最新のファイルだけで全体の状態が分かる。
+- 書き写した行の `ts` は、書き写した時刻になる。
 - 新しいファイルは `borrows-<UTC time>.jsonl.partial` という名前で書く。チェーンの行と書き写した行が署名されてディスクに書き出されてから、本来の名前に変える。その前にサーバーが止まると `.partial` のファイルが残る。次の起動は、次のことをする。
   - そのファイルを消す。
   - すべての借用と返却を持つ前のファイルを読む。
@@ -534,7 +576,10 @@ No usage log file was found.
 行は JSON Lines で、どの行も利用ログと同じく `type` と `ts`（Unix 秒）で始まる。記録には、`elm-server` の利用ログと同じチェーンで署名する。違いは次のとおり。
 
 - ストリームは `borrows` で、最初の行とすべての `auth` トークンに入る。
-- チェーンの行はそれだけで署名するので、最初の `auth` 行はいつもファイルの 2 行目になる。その次の、書き写した行と、新しいファイルを用意しているあいだに書いた借用と返却の行は、1 つの `auth` 行でまとめて署名する。それより後は、イベントの行ごとに `auth` 行が続く。各 `auth` 行は、借用や返却が反映される前にディスクへ書き出す。
+- チェーンの行はそれだけで署名するので、最初の `auth` 行はいつもファイルの 2 行目になる。
+- その次の、書き写した行と、新しいファイルを用意しているあいだに書いた借用と返却の行は、1 つの `auth` 行でまとめて署名する。
+- それより後は、イベントの行ごとに `auth` 行が続く。
+- 各 `auth` 行は、借用や返却が反映される前にディスクへ書き出す。
 - 最初の行は、`license` と `key` を持つ `chain.start` か `chain.reset` で、サーバーはインストール鍵で署名する。動作中にサーバーライセンスが変わると、利用ログと同じく `key.changed` の行を書く。その行を書けなかったときは、記録は古いライセンスのままになる。
 - 行を書けなかったときは、借用なら `ELM_INTERNAL_ERROR`、早期返却なら `ELM_RETURN_NOT_ALLOWED` で拒否する。運用ログには、次のエラーが原因とともに残る。
 
@@ -544,6 +589,10 @@ No usage log file was found.
 
   次の行からは、`chain.reset` で始まる新しいファイルになる。
 - `--set-aside-broken-records` のあとは、次のファイルが `chain.reset` で始まり、その `reason` に退避したファイルの名前が入る。
+
+#### 最後の `auth` 行より後の行
+
+書き込みの直後に停止すると、最後の `auth` 行より後にイベントの行が残ることがある。起動時、サーバーはそのような行が `borrow.started` なら読むが、`borrow.returned` なら読まない。その返却をしたクライアントには、返却が成功したと伝わっていないからだ。
 
 ### イベント
 
@@ -576,6 +625,15 @@ No usage log file was found.
 
 ### 起動時の処理
 
+1. サーバーは、最新のファイルを `elm log verify` と同じ方法で検証する。ファイルの最後の鍵は、サーバー自身の鍵か、同じサーバーライセンスの鍵（サーバーを別のマシンに移した場合）でなければならない。別のサーバーの記録は、壊れているとみなす。
+2. 記録が壊れていると、サーバーは終了コード 1 で起動を止め、メッセージで問題を示す。`--set-aside-broken-records` を付けると、サーバーはファイルの名前を変えて退避し、その借用なしで起動し、ファイル名を入れた `records.set_aside` を利用ログに書く。
+3. 完全なファイルからは、サーバーが署名したリーストークンを持ち、期限の切れていない借用を、返却済みのものを除いて復元する。
+   - また、2 つの時刻を求める。
+     - 署名のある `leases.until` のうち、いちばん遅い時刻。
+     - ある時刻に、ファイルの終わりに署名したライセンスのリースの期間を足した時刻。その時刻は、ファイルの最後の行が署名のある `server.stopped` ならその `at`、そうでなければこの起動の時刻だ。
+   - 2 つの遅いほうが、この起動から今のライセンスのリースの期間が過ぎた時刻より遅ければ、リースの再登録の期間はその時刻まで続く。
+   - `borrow.started` や `borrow.returned` の行のうち、項目が上の表のとおりでないものと、Unicode として正しくない文字列を持つものは、読み飛ばす。
+
 ```mermaid
 flowchart TD
     V["最新のファイルを elm log verify と同じ方法で検証する"] --> K{"完全で、最後の鍵がサーバー自身の鍵か<br/>同じサーバーライセンスの鍵か"}
@@ -586,20 +644,7 @@ flowchart TD
     S -- "ある" --> A["ファイルの名前を変えて退避し、その借用なしで起動し、<br/>records.set_aside を利用ログに書く"]
 ```
 
-1. サーバーは、最新のファイルを `elm log verify` と同じ方法で検証する。ファイルの最後の鍵は、サーバー自身の鍵か、同じサーバーライセンスの鍵（サーバーを別のマシンに移した場合）でなければならない。別のサーバーの記録は、壊れているとみなす。
-2. 記録が壊れていると、サーバーは終了コード 1 で起動を止め、メッセージで問題を示す。`--set-aside-broken-records` を付けると、サーバーはファイルの名前を変えて退避し、その借用なしで起動し、ファイル名を入れた `records.set_aside` を利用ログに書く。
-3. 完全なファイルからは、サーバーが署名したリーストークンを持ち、期限の切れていない借用を、返却済みのものを除いて復元する。
-   - また、2 つの時刻を求める。
-     - 署名のある `leases.until` のうち、いちばん遅い時刻。
-     - ある時刻に、ファイルの終わりに署名したライセンスのリースの期間を足した時刻。その時刻は、ファイルの最後の行が署名のある `server.stopped` ならその `at`、そうでなければこの起動の時刻だ。
-   - 2 つの遅いほうが、この起動から今のライセンスのリースの期間が過ぎた時刻より遅ければ、リースの再登録の期間はその時刻まで続く。
-   - `borrow.started` や `borrow.returned` の行のうち、項目が上の表のとおりでないものと、Unicode として正しくない文字列を持つものは、読み飛ばす。
-
 退避、削除、書き換えをされたファイルにある借用は、その借用が終わるまで数に入らない。データフォルダーに書き込める管理者は、この方法で借用中のシートを空けられる。痕跡として残るのは、ログの `records.set_aside` と `chain.reset`、または欠けたファイルだ。
-
-#### 記録を自分で読む
-
-書き込みの直後に停止すると、最後の `auth` 行より後にイベントの行が残ることがある。起動時、サーバーはそのような行が `borrow.started` なら読むが、`borrow.returned` なら読まない。その返却をしたクライアントには、返却が成功したと伝わっていないからだ。
 
 ### 借用の記録の検証
 

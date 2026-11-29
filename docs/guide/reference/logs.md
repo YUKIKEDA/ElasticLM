@@ -8,7 +8,11 @@ This page lists what ElasticLM's logs hold: the signed usage log of `elm-server`
 
 ## Operational log
 
-While they run, `elm-server` and `elm-service` write messages about their own work to standard output, with the .NET console logger. This log is not signed, and the programs do not keep it in a file: to keep it, capture standard output, for example with the service manager or the container runtime that starts the program. As a Windows service, `elm-server` writes to the Windows event log instead ([`elm-server` as a Windows service](#elm-server-as-a-windows-service)).
+While they run, `elm-server` and `elm-service` write messages about their own work to standard output, with the .NET console logger.
+
+- This log is not signed.
+- The programs do not keep it in a file. To keep it, capture standard output, for example with the service manager or the container runtime that starts the program.
+- As a Windows service, `elm-server` writes to the Windows event log instead ([`elm-server` as a Windows service](#elm-server-as-a-windows-service)).
 
 Each message takes two lines: the level (`dbug`, `info`, `warn`, `fail`, or `crit`), the category, and the event number, then the message, indented. For example:
 
@@ -19,13 +23,24 @@ info: elm-server[2]
 
 | Category | Messages |
 | --- | --- |
-| `elm-server` | The server's own work: its start and stop, leases, clones, refused proofs, request bodies it could not read, administration requests, license reloads and renewals, and problems of the usage log and the borrow record. Every message is listed below the table. |
-| `elm-service` | The service's own work: its start and stop, the database, signing key certificates, the usage log, the admin UI's sign-in, trials, refused proofs, and request bodies it could not read. Every message is listed below the table. |
+| `elm-server` | The server's own work: its start and stop, leases, clones, refused proofs, request bodies it could not read, administration requests, license reloads and renewals, and problems of the usage log and the borrow record. Every message is listed in [Messages of `elm-server` and `elm-service`](#messages-of-elm-server-and-elm-service). |
+| `elm-service` | The service's own work: its start and stop, the database, signing key certificates, the usage log, the admin UI's sign-in, trials, refused proofs, and request bodies it could not read. Every message is listed in [Messages of `elm-server` and `elm-service`](#messages-of-elm-server-and-elm-service). |
 | `Microsoft.Hosting.Lifetime` | The web host's start and stop: each address and socket file it listens on (`Now listening on: …`), `Application started. Press Ctrl+C to shut down.`, the hosting environment, the content root path, and `Application is shutting down...`. |
 | `Microsoft.Extensions.Hosting.Internal.Host` | The error `Hosting failed to start`, with the exception, when the program cannot listen. |
 | `Microsoft.AspNetCore.Routing.EndpointMiddleware` | For each request that reaches an endpoint, its method and route pattern, before and after it runs: for example `Executing endpoint 'HTTP: GET /v1/nonce'` and `Executed endpoint 'HTTP: GET /v1/nonce'`. A value in the path stays a placeholder, such as `{id}` in `HTTP: DELETE /admin/v1/leases/{id}`. |
-| `Microsoft.AspNetCore.Server.Kestrel` | The error `An unhandled exception was thrown by the application.`, with the IDs of the connection and the request and the exception, when a request fails inside the program. When it is not written is listed below the table. |
+| `Microsoft.AspNetCore.Server.Kestrel` | The error `An unhandled exception was thrown by the application.`, with the IDs of the connection and the request and the exception, when a request fails inside the program. When it is not written is in [Entries that are not written](#entries-that-are-not-written). |
 | `Microsoft.AspNetCore.DataProtection.KeyManagement.XmlKeyManager` | `elm-service` with the admin UI's sign-in only, at the start that makes a key for it: `Creating key {…} …` and the warning `No XML encryptor configured. Key {…} may be persisted to storage in unencrypted form.` The service encrypts these keys itself before it stores them, as [Sign in with OIDC](../how-to/sign-in-with-oidc.md) explains. |
+
+### Log level
+
+The level is `Information` by default. To change it, set the environment variable `Logging__LogLevel__Default` to `Trace`, `Debug`, `Information`, `Warning`, `Error`, `Critical`, or `None`: for example, `Logging__LogLevel__Default=Warning` writes only warnings and errors.
+
+At the default level, no entry holds the path, the query string, or a header of a request. At `Debug`, two more categories quote requests:
+
+- `Microsoft.AspNetCore.Routing.Matching.DfaMatcher` writes the path of each request, as in `No candidates found for the request path '…'`.
+- `Microsoft.AspNetCore.Server.Kestrel.BadRequests` writes the part of a request that Kestrel refused, such as `Invalid request line: '…'` or `Invalid request header: '…'`, with control characters written as `\x0D`.
+
+### Messages of `elm-server` and `elm-service`
 
 Messages of `elm-server`:
 
@@ -95,7 +110,7 @@ Messages of `elm-service`:
   - The time is UTC, as `MM/dd/yyyy HH:mm:ss +00:00`.
   - Each node writes it at the first refusal, and then once 24 hours have passed since that node's last warning about the product.
   - So a second time the product reaches its limit within those 24 hours writes nothing, and refusals can go on past the time it gives.
-- Refused admin UI sign-ins and an identity provider that cannot be reached, as warnings (see below).
+- Refused admin UI sign-ins and an identity provider that cannot be reached, as warnings (see [Admin UI sign-in failures](#admin-ui-sign-in-failures)).
 - Administration requests whose body could not be read. After it, the connection is closed without an answer:
 
   ```text
@@ -104,7 +119,9 @@ Messages of `elm-service`:
 
 - A refused request proof, with the check that failed, as on `elm-server` (`A request proof was refused (<route>): <reason>`), for the routes of devices, `POST /v1/offline`, and `POST /v1/admin/offline`.
 - A request to a route of devices or to `POST /v1/offline` whose body could not be read, as on `elm-server` (`A device request (<route>) could not be read (<status>); the connection was closed.`).
-- At the `Debug` level, why an access token was refused, as `An access token was refused: <reason>` (see below).
+- At the `Debug` level, why an access token was refused, as `An access token was refused: <reason>` (see [Refused access tokens](#refused-access-tokens)).
+
+### Entries that are not written
 
 `Microsoft.AspNetCore.Server.Kestrel` does not write the error `An unhandled exception was thrown by the application.` in these cases:
 
@@ -118,7 +135,11 @@ The web host's own entries for each request, `Request starting …` and `Request
 
 The admin UI's sign-in is run by the OpenID Connect handler, a component of ASP.NET Core, whose entries have the category `Microsoft.AspNetCore.Authentication.OpenIdConnect.OpenIdConnectHandler`. `elm-service` does not write these entries at any level: they quote the `error`, `error_description`, and `error_uri` of a return to `/auth/callback`, line breaks included, and the value of a cookie that the request sent. No setting under `Logging` brings them back, in any of the forms above.
 
-Why a sign-in failed is in two warnings of `elm-service` instead:
+The administration API's OIDC access tokens are checked by the JwtBearer handler of ASP.NET Core, whose entries have the category `Microsoft.AspNetCore.Authentication.JwtBearer.JwtBearerHandler`. `elm-service` does not write these entries at any level either: their reasons quote the `kid` and the `iss` of a token that anyone who reaches the administration API can send.
+
+### Admin UI sign-in failures
+
+Why a sign-in failed is in two warnings of `elm-service`, in place of the entries of the OpenID Connect handler:
 
 ```text
 An admin UI sign-in was refused: <reason>
@@ -147,9 +168,9 @@ No entry holds these; look for them in the identity provider's own log:
 - the `error_description` or the `error_uri` of a return to `/auth/callback`;
 - the HTTP status code of an error that the token endpoint answered in JSON.
 
-The administration API's OIDC access tokens are checked by the JwtBearer handler of ASP.NET Core, whose entries have the category `Microsoft.AspNetCore.Authentication.JwtBearer.JwtBearerHandler`. `elm-service` does not write these entries at any level either: their reasons quote the `kid` and the `iss` of a token that anyone who reaches the administration API can send.
+### Refused access tokens
 
-Why a token was refused is in this `Debug` entry of `elm-service`:
+Why a token was refused is in this `Debug` entry of `elm-service`, in place of the entries of the JwtBearer handler:
 
 ```text
 An access token was refused: <reason>
@@ -167,12 +188,7 @@ It never holds a value of the token, so the `kid` or the `iss` that a refused to
 1. Decode its header and payload (they are base64url JSON).
 2. Compare the `kid` with the keys of the identity provider, and the `iss` with `oidc.issuer`.
 
-At the default level, no entry holds the path, the query string, or a header of a request. At `Debug`, two more categories quote requests:
-
-- `Microsoft.AspNetCore.Routing.Matching.DfaMatcher` writes the path of each request, as in `No candidates found for the request path '…'`.
-- `Microsoft.AspNetCore.Server.Kestrel.BadRequests` writes the part of a request that Kestrel refused, such as `Invalid request line: '…'` or `Invalid request header: '…'`, with control characters written as `\x0D`.
-
-The level is `Information` by default. To change it, set the environment variable `Logging__LogLevel__Default` to `Trace`, `Debug`, `Information`, `Warning`, `Error`, `Critical`, or `None`: for example, `Logging__LogLevel__Default=Warning` writes only warnings and errors.
+### Errors at start
 
 The error that stops a program before it starts is not part of this log:
 
@@ -209,8 +225,9 @@ The usage log records leases, borrows, refusals, and events of the program that 
 | Program | When | Files | Setting |
 | --- | --- | --- | --- |
 | `elm-server` | Always | `<name>-<UTC time>.jsonl` beside the path in `log.usage` (environment variable `ELM_LOG_USAGE`); the default `usage.jsonl` gives `usage-<UTC time>.jsonl` | `log.usage`. A relative path is under the server's data folder (`dataDirectory`). |
-| `elm-service` | Only on a node with `usageLog.directory` set | `usage-<node>-<UTC time>.jsonl` in that folder, one chain per node; the node also holds `usage-<node>.lock` while it writes | `usageLog.directory` (`ELM_USAGELOG_DIRECTORY`); the node name is `node.name` (`ELM_NODE_NAME`). |
+| `elm-service` | Only on a node with `usageLog.directory` set | `usage-<node>-<UTC time>.jsonl` in that folder | `usageLog.directory` (`ELM_USAGELOG_DIRECTORY`); the node name is `node.name` (`ELM_NODE_NAME`). |
 
+- On `elm-service`, each node has one chain. The node also holds `usage-<node>.lock` while it writes.
 - The UTC time in a name has the form `yyyyMMddTHHmmssfffZ`, for example `usage-20270125T093000123Z.jsonl`. Names sort in time order: a new file is never named before the newest one, even when the clock went back.
 - A new file starts at each start and at each new UTC day.
 - A file whose name has this form but whose digits are not a real date and time, such as month 13 in `usage-20271301T000000000Z.jsonl`, is not a file of the log.
@@ -229,7 +246,7 @@ The usage log records leases, borrows, refusals, and events of the program that 
     ```
 
     It still verifies the file when the file's own path is given.
-  - Renaming hides no more than deleting does. Only the newest files can drop out this way, as when they are deleted. A file renamed in the middle breaks the link of the file after it, which `elm log verify` reports as an error.
+  - A file of the log renamed to such a name goes unverified in a folder, as a deleted file would. Renaming hides no more than deleting does: only the newest files can drop out this way, as when they are deleted. A file renamed in the middle breaks the link of the file after it, which `elm log verify` reports as an error.
 - No file name comes after the time `99991231T235959999Z`. When the newest file has that time in its name, the program does not start. The error says that the usage log cannot be written, and ends with:
 
   ```text
@@ -252,12 +269,15 @@ stateDiagram-v2
     Partial: name-UTC time.jsonl.partial
     Partial --> Named: first line and its signature on the disk
     Partial --> Removed: a stop left it, the next start removes it
+    Partial --> Removed: a write failed while it was started
     Named: name-UTC time.jsonl
-    Named --> Closed: a new UTC day or a stop, after an auth line
+    Named --> Closed: a new UTC day or a normal stop, after an auth line
     Named --> Closed: a write failed, the next write starts a file with chain.reset
     Closed --> [*]: the operator deletes it
     Removed --> [*]
 ```
+
+A program that ends without a normal stop writes no last `auth` line: the lines after the last signature stay in the file, and `elm log verify` warns about them (see [Verifying the usage log](#verifying-the-usage-log)).
 
 ### Line format
 
@@ -289,7 +309,7 @@ flowchart LR
         S2["chain.start<br/>prev: file and auth"] --> A2["first auth line"]
         A2 --> E2["event lines"]
     end
-    subgraph F3["The next file: the chain cannot continue"]
+    subgraph F3["A later file: the chain cannot continue"]
         R3["chain.reset<br/>prev: file and first, reason"] --> A3["first auth line<br/>n = 1, prev empty"]
     end
     L1 -- "prev.auth: SHA-256 of the last auth line" --> S2
@@ -298,10 +318,10 @@ flowchart LR
 
 | Type | Where | Members |
 | --- | --- | --- |
-| `chain.start` | First line of a file that continues the chain of the previous file | `stream` (`usage`); `prev`: `file` (the previous file's name: the newest file of the log before this one) and `auth` (the SHA-256 of its last `auth` line, base64url), left out when there is no previous file; then the key members below. |
+| `chain.start` | First line of a file that continues the chain of the previous file | `stream` (`usage`); `prev`: `file` (the previous file's name: the newest file of the log before this one) and `auth` (the SHA-256 of its last `auth` line, base64url); `prev` is left out when there is no previous file; then the key members below. |
 | `chain.reset` | First line of a file whose chain cannot continue: the previous file cannot be read, has no signature in its last 1 MiB, or a write failed | `stream` (`usage`); `prev` (see the notes below the table); `reason`; then the key members below. |
 | `key.changed` | `elm-server` only, when the server license changes while it runs | `license` (the new server license file), `key` (the new public key, as a JWK). The next signature is still made with the old key; later ones use the new key. |
-| `auth` | After the first lines of each file, after every 100 lines, every 60 seconds when lines are pending, before a file is closed, and on an administrator's order | `sig`: an `elm-log+jws` token. |
+| `auth` | At five points; see the notes below the table | `sig`: an `elm-log+jws` token. |
 
 Notes on `chain.reset`:
 
@@ -310,11 +330,21 @@ Notes on `chain.reset`:
   - `prev` is left out when there is no previous file.
   - `prev` has no `auth`: the chain does not continue.
 - Signature numbering starts again at 1.
-- The previous file can differ from the file that `reason` names. After a write failed on a new file that could not be created, and after `--set-aside-broken-records`, it is the file before that one.
+- The previous file can differ from the file that `reason` names. In these two cases, the previous file is the file before the one that `reason` names:
+  - after a write failed on a new file that could not be created;
+  - after `--set-aside-broken-records`.
+
+Notes on `auth`: an `auth` line is written
+
+- after the first lines of each file;
+- after every 100 lines;
+- every 60 seconds when lines are pending;
+- before a file is closed;
+- on an administrator's order.
 
 At a start, the program reads the last 1 MiB of the previous file from its end and continues the chain from the first `auth` line it finds. It passes over the lines after that one, whatever they hold: a line cut in the middle, text that is not JSON, or JSON that is not an `auth` line. When it has to start with `chain.reset`, it also writes a warning with the reason to the operational log.
 
-The `reason` of a `chain.reset` names a file by its name, without its folder. That file is the previous file, except in the two cases above:
+The `reason` of a `chain.reset` names a file by its name, without its folder. That file is the previous file, except after a write failed on a new file that could not be created, and after `--set-aside-broken-records` (see the notes on `chain.reset` above):
 
 | `reason` | When |
 | --- | --- |
@@ -366,14 +396,24 @@ Lease lines carry `lic` (the server license ID), `feat` (the feature), `n` (the 
 | `lease.expired` | A lease expires without renewal | `lic`, `feat`, `n`, `key`, `lease` |
 | `borrow.expired` | A borrow reaches its end | `lic`, `feat`, `n`, `key`, `lease` |
 | `lease.reclaimed` | A client reclaims a lease after a server restart | `lic`, `key`, `lease`, `cloneFlagged` |
-| `lease.denied` | Refused acquisitions, renewals, reclaims, and early returns, counted every 60 seconds and at stop | `feat` (for an early return, the feature of the lease; for an acquisition, the feature asked for when the server license grants it), `code`, `count` |
+| `lease.denied` | Refused acquisitions, renewals, reclaims, and early returns, counted every 60 seconds and at stop | `feat` (see the notes below the table), `code`, `count` |
 | `admin.denied` | Administration requests without the right token, counted every 60 seconds and at stop | `code` (`ELM_UNAUTHORIZED`), `count` |
-| `admin.action` | An administration request with the right token | `action` (`status`, `leases`, `release`, `reload`, or `seal`), `target` (the lease ID of `release`; absent when the request's ID does not have the form of a lease ID), `result` (an error code name; `ELM_NETWORK_ERROR` when the connection was closed before the answer ended, `ELM_INTERNAL_ERROR` when the operation failed inside the server) |
+| `admin.action` | An administration request with the right token | `action`, `target`, `result` (see the notes below the table) |
 | `server.started` | The server starts | `lic`, `key` (here the server's key ID: the thumbprint of the server's own installation key, not a client's), `borrows` (the borrows restored) |
 | `server.stopped` | The server stops | `leases` (the leases not returned) |
 | `records.set_aside` | The server, run with `--set-aside-broken-records`, moved a broken borrow record aside at start, before it listens; the line is there also when the start then fails to listen | `file` |
 | `license.refreshed` | The server license was renewed from `elm-service` | `lic`, `token` (the token ID), `seq` |
 | `license.refresh_failed` | Renewing the server license failed | `stage` (`start`, `write`, `reload`, or `service`), `code` |
+
+Notes on the members:
+
+- `feat` of `lease.denied`:
+  - for an early return, the feature of the lease;
+  - for an acquisition, the feature asked for when the server license grants it.
+- `admin.action`:
+  - `action` is `status`, `leases`, `release`, `reload`, or `seal`.
+  - `target` is the lease ID of `release`. It is absent when the request's ID does not have the form of a lease ID.
+  - `result` is an error code name. It is `ELM_NETWORK_ERROR` when the connection was closed before the answer ended, and `ELM_INTERNAL_ERROR` when the operation failed inside the server.
 
 A refusal line counts one kind (feature and code) for the period. Up to 100 kinds are counted in one period; beyond that, refusals are counted without their feature. A feature name that a request asks for and the server license does not grant is not written, so such refusals share one kind for each code.
 
@@ -514,7 +554,9 @@ A borrowed client is away from the network and cannot reclaim its lease after a 
   - when the server's timer, which runs once a minute, first runs on a new UTC day;
   - when that timer first runs after the file holds 1,000 `borrow.started` and `borrow.returned` lines written as borrows and returns happened. The lines a file copied when it started are not counted.
 
-  So the borrows and returns of up to the first minute of a day can be in the file of the day before, and a day can have several files. After the chain line and its signature, a new file copies the borrows that have not expired and the early returns of the last 30 days, so the newest file alone holds the whole state. A copied line has the `ts` of the copy.
+- So the borrows and returns of up to the first minute of a day can be in the file of the day before, and a day can have several files.
+- After the chain line and its signature, a new file copies the borrows that have not expired and the early returns of the last 30 days. So the newest file alone holds the whole state.
+- A copied line has the `ts` of the copy.
 - A new file is written as `borrows-<UTC time>.jsonl.partial` and takes its name only when its first lines are signed and on the disk. A server that stops before that leaves the `.partial` file. The next start:
   - removes it;
   - reads the file before it, which holds every borrow and return;
@@ -534,7 +576,10 @@ A borrowed client is away from the network and cannot reclaim its lease after a 
 The lines are JSON Lines, and every line starts with `type` and `ts` (Unix seconds), as in the usage log. The record is signed with the same chain as the usage log of `elm-server`, with these differences:
 
 - The stream is `borrows`, in the first line and in every `auth` token.
-- The chain line is signed alone, so the first `auth` line is always the second line of a file. The copied lines that follow, and the borrows and returns written while the new file was being prepared, are covered by one `auth` line. After them, an `auth` line follows every event line, and each `auth` line is flushed to the disk before the borrow or the return takes effect.
+- The chain line is signed alone, so the first `auth` line is always the second line of a file.
+- One `auth` line covers the copied lines that follow, and the borrows and returns written while the new file was being prepared.
+- After them, an `auth` line follows every event line.
+- Each `auth` line is flushed to the disk before the borrow or the return takes effect.
 - The first line is `chain.start` or `chain.reset` with `license` and `key`, and the server signs with its installation key. When the server license changes while it runs, a `key.changed` line is written as in the usage log; when that line cannot be written, the record keeps the old license.
 - When a line cannot be written, the borrow is refused with `ELM_INTERNAL_ERROR`, or the early return with `ELM_RETURN_NOT_ALLOWED`. The operational log has this error with the cause:
 
@@ -544,6 +589,10 @@ The lines are JSON Lines, and every line starts with `type` and `ts` (Unix secon
 
   The next line starts a new file with `chain.reset`.
 - After `--set-aside-broken-records`, the next file starts with `chain.reset` whose `reason` names the file that was set aside.
+
+#### Lines after the last `auth` line
+
+A stop right after a write can leave event lines after the last `auth` line. At start, the server reads such a line when it is `borrow.started`, but not when it is `borrow.returned`: the client of such a return was not told that it succeeded.
 
 ### Events
 
@@ -576,6 +625,15 @@ For example, an early return (fake values):
 
 ### At start
 
+1. The server verifies the newest file as `elm log verify` does. The file's last key must be the server's own key, or a key of the same server license (the server moved to another machine). A record of another server counts as broken.
+2. A broken record stops the start with exit code 1, and the message names the problem. With `--set-aside-broken-records`, the server renames the file, starts without its borrows, and writes `records.set_aside` with the file name to the usage log.
+3. From an intact file, the server restores the borrows whose lease token it signed and that have not expired, less the returned ones.
+   - It also takes two times:
+     - the latest signed `leases.until`;
+     - one lease time of the license that signed the end of the file, counted from the `at` of the file's last line when that is a signed `server.stopped`, and from this start otherwise.
+   - The reclaim window lasts until the later of the two, when that is later than one lease time of the current license after this start.
+   - It skips a `borrow.started` or `borrow.returned` line whose members are not as the table above gives them, or that holds a string that is not valid Unicode.
+
 ```mermaid
 flowchart TD
     V["Verify the newest file as elm log verify does"] --> K{"Intact, and its last key is the server's own key<br/>or a key of the same server license?"}
@@ -586,20 +644,7 @@ flowchart TD
     S -- "yes" --> A["Rename the file, start without its borrows,<br/>write records.set_aside to the usage log"]
 ```
 
-1. The server verifies the newest file as `elm log verify` does. The file's last key must be the server's own key, or a key of the same server license (the server moved to another machine). A record of another server counts as broken.
-2. A broken record stops the start with exit code 1, and the message names the problem. With `--set-aside-broken-records`, the server renames the file, starts without its borrows, and writes `records.set_aside` with the file name to the usage log.
-3. From an intact file, the server restores the borrows whose lease token it signed and that have not expired, less the returned ones.
-   - It also takes two times:
-     - the latest signed `leases.until`;
-     - one lease time of the license that signed the end of the file, counted from the `at` of the file's last line when that is a signed `server.stopped`, and from this start otherwise.
-   - The reclaim window lasts until the later of the two, when that is later than one lease time of the current license after this start.
-   - It skips a `borrow.started` or `borrow.returned` line whose members are not as the table above gives them, or that holds a string that is not valid Unicode.
-
 The borrows in a file that was set aside, deleted, or edited are not counted until they end. An administrator who can write to the data folder can free borrowed seats this way; the traces are `records.set_aside` and `chain.reset` in the logs, or a missing file.
-
-#### Reading the record yourself
-
-A stop right after a write can leave event lines after the last `auth` line. At start, the server reads such a line when it is `borrow.started`, but not when it is `borrow.returned`: the client of such a return was not told that it succeeded.
 
 ### Verifying the borrow record
 

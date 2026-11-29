@@ -6,7 +6,7 @@ sidebar_position: 10
 
 This page lists every function, type, and constant of `libelasticlm`, the C library of ElasticLM, for developers of C and C++ apps. The library offers the same license verification, activation, and leases as the .NET packages behind a C ABI; read the [Overview](../explanation/overview.md) first for what each of them does.
 
-Each function's prototype is on this page. The comments in `elasticlm.h` are the full reference for every argument, and the copy in the archive is the one that matches your library. The header of the `main` branch is at <https://github.com/YUKIKEDA/ElasticLM/blob/main/include/elasticlm.h>.
+Each function's prototype is on this page. The comments in `elasticlm.h` are the full reference for every argument, and the copy in the archive (see [Getting and linking the library](#getting-and-linking-the-library)) is the one that matches your library. The header of the `main` branch is at <https://github.com/YUKIKEDA/ElasticLM/blob/main/include/elasticlm.h>.
 
 To build a first program with the library, step by step, follow [Issue a license and verify it in a C app](../tutorials/verify-a-license-in-c.md).
 
@@ -21,12 +21,16 @@ A release publishes one archive per platform on the [GitHub Releases page](https
 
 The files are at the top of each archive, not inside a folder; the table below lists them. The archive whose name ends in `-symbols` holds only the debug symbols. [SECURITY.md](https://github.com/YUKIKEDA/ElasticLM/blob/main/SECURITY.md) says how to check a downloaded archive.
 
-- It is a NativeAOT library and cannot be unloaded: do not call `FreeLibrary` or `dlclose` on it.
-- It carries the .NET runtime inside. Besides the library itself, an app needs only what the table below lists at run time.
-- An app can link against the library at build time, as the table below shows, or load it at run time.
-  - `ELM_FUNCTION` declares each function and also a pointer type to it, named after the function with `_fn` (`elm_verifier_create_fn`).
-  - The `_fn` types are for programs that load the library with `LoadLibrary` and `GetProcAddress`, or `dlopen` and `dlsym`, and call each function through its `_fn` type.
-  - `LoadLibrary` with a full path loads that file. With a bare name, Windows looks for it in its DLL search order.
+The library:
+
+- is a NativeAOT library and cannot be unloaded: do not call `FreeLibrary` or `dlclose` on it.
+- carries the .NET runtime inside. Besides the library itself, an app needs only what the table below lists at run time.
+
+An app can link against the library at build time, as the table below shows, or load it at run time. To load it at run time:
+
+- `ELM_FUNCTION` declares each function and also a pointer type to it, named after the function with `_fn` (`elm_verifier_create_fn`).
+- The `_fn` types are for programs that load the library with `LoadLibrary` and `GetProcAddress`, or `dlopen` and `dlsym`, and call each function through its `_fn` type.
+- `LoadLibrary` with a full path loads that file. With a bare name, Windows looks for it in its DLL search order.
 
 The table uses these terms:
 
@@ -131,18 +135,20 @@ Two inputs are not strings: the license file of `elm_verifier_verify` and the se
 
 ### Errors
 
-- The functions under "Functions that return a number" in the header return an error number. `0` (`ELM_OK`) is success; every other number is one of the [error codes](error-codes.md).
+- The functions whose Returns column in the tables below says "Error number" return an `int32_t` error number. `0` (`ELM_OK`) is success; every other number is one of the [error codes](error-codes.md).
 - Each of them empties this thread's error message when it starts and writes it when it fails. `elm_last_error_message` returns that message: empty after a success, and valid until the next such call on the same thread.
 - On every failure they set their outputs to `NULL` and `0`. An `elm_feature` with a right `struct_size` gets its other members set to `NULL` and `0`. Two outputs are exceptions:
-  - `retry_after_seconds` gets the time to wait on a failure.
-  - `*needed` of `elm_activation_id` gets the size when the buffer is too small.
-- `retry_after_seconds` is an output of `elm_activation_activate`, `elm_activation_start_trial`, `elm_activation_refresh`, `elm_client_acquire_lease`, and `elm_client_borrow_lease` only.
-  - It gets `0`, or, when the server refused with a time to wait (such as `ELM_SERVER_RECOVERING` or `ELM_RATE_LIMITED`), that time in seconds, rounded up.
-  - The library does not wait by itself.
+  - `retry_after_seconds`, described below.
+  - `*needed` of `elm_activation_id`, which gets the size when the buffer is too small.
 - A `NULL` output argument is `ELM_INVALID_ARGUMENT`, with two exceptions:
-  - `retry_after_seconds` may be `NULL`.
-  - The buffer of `elm_activation_id` may be `NULL` when its size is `0`.
-- The functions under "Functions that return a value" never fail. With a `NULL` handle they return `NULL`, `0`, or `-1`, as the tables below say, and they do not change the error message.
+  - `retry_after_seconds`, described below.
+  - The buffer of `elm_activation_id`, which may be `NULL` when its size is `0`.
+- `retry_after_seconds`:
+  - It is an output of `elm_activation_activate`, `elm_activation_start_trial`, `elm_activation_refresh`, `elm_client_acquire_lease`, and `elm_client_borrow_lease` only.
+  - It may be `NULL`.
+  - It gets `0`, or, when the server refused with a time to wait (such as `ELM_SERVER_RECOVERING` or `ELM_RATE_LIMITED`), that time in seconds, rounded up. Unlike the other outputs, it gets that time on a failure.
+  - The library does not wait by itself.
+- The functions whose Returns column names a type other than `void` never fail. With a `NULL` handle they return `NULL`, `0`, or `-1`, as the tables below say, and they do not change the error message.
 - No .NET exception leaves the library. An internal failure is `ELM_INTERNAL_ERROR` (`99`).
 
 ### Structs
@@ -167,7 +173,7 @@ Two inputs are not strings: the license file of `elm_verifier_verify` and the se
 - Handles may be used from several threads at once. A license may be read from several threads, but not freed while another thread reads it.
 - The online calls of an activation, and acquiring, borrowing, releasing, and listing borrows on a client, wait until they end and cannot be cancelled. The header gives the longest wait of each.
 - The callbacks an operation causes have returned before its function returns, and none starts after the handle's `_destroy` returns.
-- Inside a callback, the blocking functions of the same handle return `ELM_INVALID_STATE` and its `_destroy` does nothing. [Callbacks](#callbacks) lists what each callback may call.
+- Inside a callback, the functions of the previous bullet, called on the same handle, return `ELM_INVALID_STATE`, and the handle's `_destroy` does nothing. [Callbacks](#callbacks) lists what each callback may call.
 - Calling `elm_activation_destroy` or `elm_client_destroy` while another thread is inside a function of the same handle is undefined behavior.
 
 ### ABI version
@@ -278,20 +284,22 @@ Notes on `elm_activation_refresh`: it checks the cases below before it sends a r
 ```mermaid
 flowchart TD
     Call["elm_activation_refresh"] --> Cases{"Does one of the cases below hold?"}
-    Cases -- "Yes" --> InvalidState["ELM_INVALID_STATE, no request sent"]
-    Cases -- "No" --> Send["Sends the request, even when the refresh is not due yet"]
-    Send --> Answer{"Is the license file in the answer the answer to this request?"}
-    Answer -- "No" --> Mismatch["ELM_REQUEST_MISMATCH, the kept activation does not change"]
-    Answer -- "Yes" --> NewLicense["Gives a new elm_license"]
+    Cases -->|"Yes"| InvalidState["ELM_INVALID_STATE, no request sent"]
+    Cases -->|"No"| Send["Sends the request, even when the refresh is not due yet"]
+    Send --> Result{"What came back?"}
+    Result -->|"A license file that is not the answer to this request"| Mismatch["ELM_REQUEST_MISMATCH, the kept activation does not change"]
+    Result -->|"The answer to this request"| NewLicense["ELM_OK and a new elm_license"]
+    Result -->|"Another failure"| Other["Its error number"]
 ```
 
-It returns `ELM_INVALID_STATE` without a request when:
+- It returns `ELM_REQUEST_MISMATCH` when the license file in the answer is not the answer to this request; the kept activation does not change.
+- It returns `ELM_INVALID_STATE` without a request when:
 
-- there is no `service_url`,
-- no activation is kept,
-- another process of this device still holds the activation lock after 10 seconds,
-- 16 requests got no answer (a waiting offline request counts as one), or
-- it is called inside the state callback of the same activation.
+  - there is no `service_url`,
+  - no activation is kept,
+  - another process of this device still holds the activation lock after 10 seconds,
+  - 16 requests got no answer (a waiting offline request counts as one), or
+  - it is called inside the state callback of the same activation.
 
 Notes on `elm_activation_id`:
 
@@ -306,7 +314,7 @@ Notes on `elm_activation_id`:
 | --- | --- | --- |
 | `elm_client_create` | Error number | Makes a lease client of an on-premises license server, or of the hosted service's leases when `license_key` is set. It does not contact the server. See the notes below. |
 | `elm_client_acquire_lease` | Error number | Acquires a lease of a feature for one or more seats, gives a new `elm_lease`, and renews it in the background. See the notes below. |
-| `elm_client_borrow_lease` | Error number | Borrows a lease for 1 to 3162240000 seconds and gives a new `elm_lease`. See the notes below. |
+| `elm_client_borrow_lease` | Error number | Borrows a lease for 1 to 3,162,240,000 seconds (100 years of 366 days) and gives a new `elm_lease`. See the notes below. |
 | `elm_client_release_lease` | Error number | Returns a lease this client made; another client's lease is `ELM_INVALID_ARGUMENT`. See the notes below. |
 | `elm_client_get_borrowed_leases` | Error number | Gives the saved borrows that are still valid as an array of new handles, freed with `elm_lease_list_free`. |
 | `elm_client_reset_server_pin` | Error number | Deletes the pin of an on-premises server. See the notes below. |
@@ -316,7 +324,7 @@ Notes on `elm_activation_id`:
 | `elm_lease_seats` | `int32_t`; `-1` for `NULL` | The number of seats. |
 | `elm_lease_is_borrow` | `int32_t`: `1` or `0`; `-1` for `NULL` | Whether the lease is a borrow. |
 | `elm_lease_state` | `int32_t`: an `ELM_LEASE_*` value; `-1` for `NULL` | The state of the lease. |
-| `elm_lease_last_error` | `int32_t`: an error number; `0` when none; `-1` for `NULL` | The error of the last failed renewal or reclaim, or of a return the server did not confirm. It stays after a recovery. A borrow the server does not take back keeps its earlier error. |
+| `elm_lease_last_error` | `int32_t`: an error number; `0` when none; `-1` for `NULL` | The error of the last failed renewal or reclaim, or of a return the server did not confirm. See the notes below. |
 
 ```c
 int32_t elm_client_create(const elm_client_options* options, elm_client** out);
@@ -369,6 +377,11 @@ Notes on `elm_client_reset_server_pin`:
 - `*deleted` is `1` when a pin was deleted. A client with a license key has no pin, so it is always `0` there.
 - It also lets the client lease again from a server that went back to an earlier server license file (see [What a new file cannot take back](../how-to/renew-a-server-license.md#what-a-new-file-cannot-take-back)).
 
+Notes on `elm_lease_last_error`:
+
+- The error stays after a recovery.
+- A borrow the server does not take back keeps its earlier error.
+
 A lease handle can still be read after `elm_client_destroy`. [Floating licenses](../explanation/floating-licenses.md) explains leases, renewal, borrowing, and the server pin.
 
 ### Errors and version
@@ -416,8 +429,11 @@ void elm_string_free(char* text);
 `elm_client_destroy`:
 
 1. Waits for running callbacks and for an operation in progress (no time bound).
-2. Within 5 seconds in all, sends the releases still owed for acquisitions and borrows whose answer did not come or was not taken, and returns the leases that are not borrows.
-3. Frees the handle.
+2. Sends the releases still owed for acquisitions and borrows whose answer did not come or was not taken.
+3. Returns the leases that are not borrows.
+4. Frees the handle.
+
+Steps 2 and 3 take at most 5 seconds in all.
 
 ## Handle types
 

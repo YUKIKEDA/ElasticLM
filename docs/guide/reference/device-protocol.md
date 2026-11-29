@@ -38,21 +38,24 @@ The client accepts the TLS certificate of `elm-server` on either of two grounds:
 
 The client takes `cnf.jkt` from the server license that `GET /v1/server/license` returned, after it has verified that license. On the first connection, the libraries:
 
-1. Record the certificate.
+1. Record the certificate, so that its key can be compared once the server license has verified.
 2. Fetch and verify the server license.
-3. Compare only then.
+3. Only then, when the OS did not validate the certificate, compare its key with `cnf.jkt`.
 
 On a mismatch they discard the answer and report `ELM_SERVER_PIN_MISMATCH`.
 
 ```mermaid
 flowchart TD
-    A{"Does the OS validate the certificate of elm-server?"}
+    S(["First connection to elm-server"]) --> R["Record the certificate"]
+    R --> F["Fetch GET /v1/server/license and verify the server license"]
+    F --> A{"Did the OS validate the certificate?"}
     A -->|yes| OK["The client accepts the certificate"]
-    A -->|no| B["Record the certificate, then fetch GET /v1/server/license and verify the server license"]
-    B --> C{"Is the certificate's key a P-256 key whose thumbprint is the cnf.jkt?"}
+    A -->|no| C{"Is the certificate's key a P-256 key whose thumbprint is the cnf.jkt?"}
     C -->|yes| OK
     C -->|no| X["Discard the answer and report ELM_SERVER_PIN_MISMATCH"]
 ```
+
+On later connections, a certificate that the OS validates is accepted. Any other certificate is accepted only when its key is the key of the server license the client verified; another key gets `ELM_SERVER_PIN_MISMATCH`.
 
 - A proxy that intercepts TLS is accepted only when the OS trusts its certificate.
 - `elm-service` is checked with the OS's trust only.
@@ -120,7 +123,8 @@ Which key checks the signature:
 
 | Routes | Key |
 | --- | --- |
-| `elm-service`: `POST /v1/activations`, `POST /v1/trials`, `POST /v1/leases`. `elm-server`: `POST /v1/leases`, `POST /v1/leases/reclaim`, and `DELETE /v1/leases/{id}` of a borrow. Both: `DELETE /v1/leases/requests/{jti}` | The `jwk` in the proof. |
+| `elm-service`: `POST /v1/activations`, `POST /v1/trials`, `POST /v1/leases`, `DELETE /v1/leases/requests/{jti}` | The `jwk` in the proof. |
+| `elm-server`: `POST /v1/leases`, `POST /v1/leases/reclaim`, `DELETE /v1/leases/requests/{jti}`, `DELETE /v1/leases/{id}` of a borrow | The `jwk` in the proof. |
 | `elm-service`: `POST /v1/activations/{id}/refresh`, `POST /v1/activations/{id}/deactivate` | The key the activation was made with. |
 | Both: `POST /v1/leases/{id}/renew`, `DELETE /v1/leases/{id}` of a lease that is not a borrow | The key the lease was acquired or reclaimed with. |
 
@@ -132,7 +136,7 @@ The server finds the key for the signature by `kid`, in this order:
 
 How `jwk` and the bound key are used:
 
-- `jwk` missing where the server does not know the key yet, such as on a first activation or after a restart: `401` with `ELM_PROOF_INVALID`. A proof without `jwk` passes on a route of the first row only while the server still remembers the key, so send `jwk` on those routes every time.
+- `jwk` missing where the server does not know the key yet, such as on a first activation or after a restart: `401` with `ELM_PROOF_INVALID`. A proof without `jwk` passes on a route whose key is the `jwk` in the proof only while the server still remembers the key, so send `jwk` on those routes every time.
 - `jwk` present where the server knows the key: the known key checks the signature, and `jwk` is not used. It must still be an object with only the string members `kty`, `crv`, `x`, and `y`; otherwise the proof gets `ELM_PROOF_INVALID`.
 - A proof signed by another key than the one the activation or lease is bound to gets `401` with `ELM_PROOF_INVALID`.
 - `elm-server` does not keep the key of a borrow that it restored from its borrow record after a restart, so the return of a borrow must carry `jwk`.
@@ -211,7 +215,13 @@ The client puts in `htu` the absolute URL it sends the request to, in this form:
 
 The libraries take the server URL the app was given, add a `/` when it does not end with one, and append the route's path without its leading `/`, such as `v1/activations`. A path in the server URL is kept.
 
-The server makes its own list of accepted values. For each entry of its `publicUrls`, it takes the entry with any `/` at the end of its path removed, appends the path the request arrived at, and normalizes the result the same way. `htu` must equal one of these values exactly. The `Host` header is not used. So:
+The server makes its own list of accepted values. For each entry of its `publicUrls`, it:
+
+1. Takes the entry and removes any `/` at the end of its path.
+2. Appends the path the request arrived at.
+3. Normalizes the result the same way.
+
+`htu` must equal one of these values exactly. The `Host` header is not used. So:
 
 - A `publicUrls` entry with or without a `/` at the end gives the same value.
 - The case of the host and a default port written out in a `publicUrls` entry do not matter, because the entry is normalized.
@@ -288,10 +298,13 @@ The limits of `seq` and `retry`:
   - A longer list, another length, or a `null` entry gets `ELM_MALFORMED`.
   - Both programs apply the same limits.
 
-Lost answers and stopped tokens:
+Lost answers:
 
 - An acquisition or a borrow (`POST /v1/leases`) has no `retry`: no request after it names the lease. When its answer is lost, or the client does not take it, the client releases what the server issued for it with `DELETE /v1/leases/requests/{jti}`, named by that request's `jti`.
 - A first activation whose answer was lost is sent again with `seq` `0` and the first request's `jti` in `retry`. A trial whose answer was lost is sent again with the first request's `jti` in `retry`. Both get the file they were issued.
+
+Stopped activations and leases. A clone under `cloneStrategy` `deny` stops the activation or lease (see the notes on a clone above). Then:
+
 - A stopped activation refuses every refresh and activation with `ELM_CLONE_DETECTED`. It is deactivated only with the `seq` of its last token, or by an administrator.
 - A stopped lease refuses renewal and release until it expires.
 
@@ -376,7 +389,7 @@ Each route below lists its other codes, in the order the service checks them.
 
 The policy settings named below, such as `binding`, `floating`, `fingerprintMatching`, and `cloneStrategy`, are listed in [Policy settings](../explanation/activation.md#policy-settings).
 
-A license is found by its license key, in which case and `-` do not matter. A value that is not a license key, and a key that the service does not know, get the same answer: `404` with `ELM_LICENSE_NOT_FOUND`.
+A license is found by its license key. Upper or lower case and the `-` signs in a license key do not matter. A value that is not a license key, and a key that the service does not know, get the same answer: `404` with `ELM_LICENSE_NOT_FOUND`.
 
 ### `GET /v1/nonce`
 
@@ -533,14 +546,17 @@ Starts a trial: the service makes a license of the product's trial policy, the `
 - Success:
   - `201` for a new trial.
   - `200` for a retry: the same installation key, an activation that is still at `seq` 1, and `retry` holding the `jti` of the request that got it.
-  - The retry gets the file it was issued, unless the trial's license is suspended, revoked, or expired, or the activation was stopped as a clone: a retry is refused as a retried activation is.
 - Response headers: `ELM-Nonce`. A refusal at the product's limit also has `Retry-After`.
-- Order of the checks:
-  1. An empty `fingerprints` is refused.
-  2. A product that has no trial is refused.
-  3. A retry of a trial whose answer was lost gets its file, or is refused for the license's state and then for a clone.
-  4. Only then does a used fingerprint get `ELM_TRIAL_USED`.
-  5. Last, the product's limit applies.
+
+A retry gets the file it was issued, unless the trial's license is suspended, revoked, or expired, or the activation was stopped as a clone: a retry is refused as a retried activation is.
+
+The service checks a trial in this order, which the error table below follows:
+
+1. An empty `fingerprints` is refused.
+2. A product that has no trial is refused.
+3. A retry of a trial whose answer was lost gets its file, or is refused for the license's state and then for a clone.
+4. Only then does a used fingerprint get `ELM_TRIAL_USED`.
+5. Last, the product's limit applies.
 
 | Name | Type | Required | Range and meaning |
 | --- | --- | --- | --- |
@@ -578,8 +594,8 @@ The product has reached its limit of N trials in 24 hours.
 ```
 
 - `Retry-After` is the seconds until one place frees, from 1 to 86,400. A place frees:
-  - when the oldest of them is 24 hours old;
-  - or, when the limit was lowered below their number, when enough of them are.
+  - when the oldest of those trials is 24 hours old;
+  - or, when the limit was lowered below their number, when enough of those trials are.
 - Only that place frees, and the next request takes it.
 - Nothing is written.
 
@@ -638,10 +654,11 @@ How files sent again are answered:
 | Status | Code | When |
 | --- | --- | --- |
 | `413` | `ELM_PAYLOAD_TOO_LARGE` | The body is larger than 64 KiB. |
-| `400` | `ELM_MALFORMED` | The text is not a compact JWS of either type, or a claim is missing or out of range, or `iat` is more than 5 minutes ahead of the service's clock. |
+| `400` | `ELM_MALFORMED` | The text is not a compact JWS of either type. |
 | `400` | `ELM_PROOF_INVALID` | An activation or refresh request has no valid `jwk` whose thumbprint is its `kid`, or its signature does not verify with that `jwk`. |
 | `404` | `ELM_ACTIVATION_NOT_FOUND` | A deactivation proof names no activation. Checked once `act` is read, before the signature and the other claims. |
 | `400` | `ELM_PROOF_INVALID` | A deactivation proof is not signed by the activation's key. |
+| `400` | `ELM_MALFORMED` | A claim is missing or out of range, or `iat` is more than 5 minutes ahead of the service's clock. |
 | `400` | `ELM_REQUEST_EXPIRED` | An activation or refresh request is past its `exp`. |
 | `429` | `ELM_RATE_LIMITED` | Too many requests with this installation key. |
 | `404`, `400`, `409`, `403` | The codes of `POST /v1/activations` | For an activation request, checked in the same order. |
@@ -820,6 +837,8 @@ Every route with a proof can also answer:
 
 Each route below lists its other codes, in the order the server checks them.
 
+The server license's claims named below, such as `clone`, `brl`, and `sbrl`, are listed in [Token and file formats](formats.md#server-license).
+
 `elm-server` lends the features of its server license. After every start, it refuses new leases for a reclaim window, while clients reclaim the leases they still hold:
 
 - The window is as long as the server license's lease time.
@@ -900,7 +919,7 @@ Lends seats of a feature of the server license, or borrows them when the body ha
 
 - Authentication: a proof with `jwk`.
 - Success: `201`.
-- Response headers: `ELM-Nonce` and `ELM-Server-License`. A refusal during the reclaim window also has `Retry-After`.
+- Response headers: `ELM-Nonce` and `ELM-Server-License`, such as `ELM-Server-License: FAKElicenseJti00000001`. A refusal during the reclaim window also has `Retry-After`.
 
 | Name | Type | Required | Range and meaning |
 | --- | --- | --- | --- |
@@ -933,8 +952,6 @@ The answer holds the lease token, which the server signed with its installation 
   "certificates": []
 }
 ```
-
-An example of `ELM-Server-License`: `ELM-Server-License: FAKElicenseJti00000001`.
 
 | Status | Code | When |
 | --- | --- | --- |

@@ -105,10 +105,14 @@ The service tells the credential by the request's headers:
 ```mermaid
 flowchart TD
   A{"Authorization header?"} -->|"Bearer elm_…"| K["API key"]
-  A -->|"Bearer, value not starting with elm_"| T["OIDC access token (only with oidc.issuer set)"]
-  A -->|"none"| C{"Cookie __Host-elm-session?"}
-  C -->|"yes"| S["Admin UI session (only with oidc.webClientId set)"]
-  C -->|"no"| U["401 ELM_UNAUTHORIZED"]
+  A -->|"Bearer, value not starting with elm_"| O{"oidc.issuer set?"}
+  O -->|"yes"| T["OIDC access token"]
+  O -->|"no"| K
+  A -->|"another scheme"| U["401 ELM_UNAUTHORIZED"]
+  A -->|"none"| C{"Cookie __Host-elm-session, and oidc.webClientId set?"}
+  C -->|"yes"| S["Admin UI session"]
+  C -->|"no"| U
+  K -->|"not a valid key"| U
 ```
 
 The settings are in [elm-service configuration](service-configuration.md#oidc). The sign-in itself (`/auth/login`, `/auth/callback`, `/auth/logout`) is part of the admin UI, not of this API.
@@ -145,6 +149,8 @@ Its `iss` and the claim that `oidc.subjectClaim` names (`sub` by default) name t
 
 - The scheme name `Bearer` is not case-sensitive.
 - A request with an `Authorization` header is never authenticated by its cookie.
+- Without `oidc.issuer`, a `Bearer` value that does not start with `elm_` is checked as an API key, and so gets `401`.
+- An `Authorization` header with another scheme is not a credential: it gets `401`, and the cookie is not tried.
 - These all get the same answer, `401` with `ELM_UNAUTHORIZED`:
   - a missing, unknown, revoked, or expired credential
   - a disabled administrator
@@ -205,7 +211,11 @@ A call without the permission gets `403` with `ELM_FORBIDDEN`, and the message n
   - a member given twice
   - a string or a member name with an unpaired surrogate (such as `\ud800`) at any depth
   - bytes that are not valid UTF-8 anywhere in the body
-- Some text members are kept by the service: the `name` of a product, feature, policy, license, or API key, and each key and value of a license's `meta`. Such a member gets `400` with `ELM_MALFORMED` when it holds a control character (U+0000 to U+001F, U+007F, and U+0080 to U+009F). This is checked before its length.
+- Some text members are kept by the service:
+  - the `name` of a product, feature, policy, license, or API key
+  - each key and value of a license's `meta`
+
+  Such a member gets `400` with `ELM_MALFORMED` when it holds a control character (U+0000 to U+001F, U+007F, and U+0080 to U+009F). This is checked before its length.
 - A value of the right type outside its range or set gets `400` with `ELM_INVALID_ARGUMENT`. So does an ID in the body that names nothing, such as a `productId` of no product.
 - Unknown members are ignored, so that a newer client works with an older service.
 - Times are written in one form only, UTC to the second: `2027-11-01T00:00:00Z`. Answers use the same form. A time in another form (fractions of a second, `+00:00`) gets `ELM_MALFORMED`.
@@ -273,7 +283,7 @@ The call is still recorded in the audit log, with `ELM_MALFORMED` or `ELM_NETWOR
 - Every request is first limited per source address (an IPv4 address, or an IPv6 /64) by `rateLimit.perIp`.
 - An authenticated request is then also limited by `rateLimit.perKey`: per API key, or per administrator for an access token or a session.
 
-The checks run in this order: the limit per source, authentication, the limit per key, the permission, then the route itself.
+The checks run in this order: the limit per source, authentication, the limit per key, the permission, then the route itself. Authentication answers `401` for a credential that is not valid. It answers `403` with `ELM_FORBIDDEN`, before the limit per key, for an access token whose role claim maps to no role and for a session request that fails the CSRF or origin check.
 
 ```mermaid
 flowchart TD
@@ -281,6 +291,7 @@ flowchart TD
   P -->|"no"| P429["429 ELM_RATE_LIMITED"]
   P -->|"yes"| A{"Valid credential?"}
   A -->|"no"| A401["401 ELM_UNAUTHORIZED"]
+  A -->|"token maps to no role, or session fails CSRF or origin"| A403["403 ELM_FORBIDDEN"]
   A -->|"yes"| K{"Within rateLimit.perKey?"}
   K -->|"no"| K429["429 ELM_RATE_LIMITED"]
   K -->|"yes"| M{"Holds the route's permission?"}
@@ -298,7 +309,7 @@ Every answer under `/v1/admin/`, errors included, has three headers:
 - `X-Content-Type-Options: nosniff`: a browser takes the answer as the type it is given and does not show a JSON answer as a page.
 - `Content-Security-Policy: frame-ancestors 'none'`: a browser shows the answer inside no frame, of this site or another.
 
-The one exception is the empty `500` that the web server sends when a call fails inside the service before its answer started: it has no body, and only the `Date`, `Content-Length`, and `Server` headers.
+The one exception is the empty `500` that the web server sends when a call fails inside the service before its answer started: it has no body, and only the `Date`, `Content-Length`, and `Server` headers. This is not the `500` with `ELM_INTERNAL_ERROR` of [Errors](#errors): a failed database gets that problem response, with the three headers.
 
 #### Audit log
 
@@ -312,7 +323,7 @@ Every authenticated call writes one row to the audit log, reads and refusals inc
 These write no row:
 
 - `GET /v1/admin/oidc` and a successful `GET /v1/admin/me`.
-- A request that the web server refuses before the service reads it, such as a path with a percent-encoded NUL character (see [Errors](#errors)).
+- A request that the web server refuses before the service reads it, such as a path with a percent-encoded NUL character (see [Paths and methods](#paths-and-methods)).
 
 The actions and the row fields are in [Logs](logs.md#audit-log).
 
@@ -409,7 +420,7 @@ Every member is present, the defaults included. What each setting decides is in 
 | `deactivations` | number | Deactivations by devices so far, counted against the policy's `deactivationLimit`. Deactivations by an administrator are not counted. |
 | `key` | string | The license key, such as `ELM-FAKE4-FAKE5-FAKE6-FAKE7`. Only in the answer to `POST /v1/admin/licenses`: the service keeps only its hash and cannot show it again. |
 
-A trial is also a license, named `trial`, without a key.
+A trial is also a license. Its `name` is the text `trial`, and it has no license key.
 
 #### Activation
 
@@ -1005,7 +1016,11 @@ For a member that takes a number without `null`, or a string, `null` is `ELM_MAL
 
 What `licenseKind` and `floating` make:
 
-- A policy with `licenseKind` `server` makes server licenses, which `elm-server` runs on. It is `nodeLocked`, and its `floating` is `none` or `onPremises`. Each feature of its licenses needs `seats`. How `elm-server` uses a server license is in [Floating licenses](../explanation/floating-licenses.md#the-server-license-how-the-client-trusts-an-on-premises-server).
+- A policy with `licenseKind` `server` makes server licenses, which `elm-server` runs on.
+  - It is `nodeLocked`.
+  - Its `floating` is `none` or `onPremises`.
+  - Each feature of its licenses needs `seats`.
+  - How `elm-server` uses a server license is in [Floating licenses](../explanation/floating-licenses.md#the-server-license-how-the-client-trusts-an-on-premises-server).
 - A policy with `floating` `cloud` makes cloud-floating licenses: `elm-service` lends their seats as [cloud leases](#lease), and they are not activated. Its `licenseKind` is `standard`.
 - `elm-service` treats `onPremises` as `none`. A `standard` policy with `onPremises` makes licenses that are activated like those of a policy with `none`.
 
@@ -1182,9 +1197,19 @@ Answers `200`:
 | Member | Type | Meaning |
 | --- | --- | --- |
 | `keyId` | string | The signing key's key ID (`kid`). |
-| `uses` | array of strings | The uses that the key's certificates allowed at the service's start, in this order: `license`, `lease`, `log`. `log` can be listed even when the service writes no usage log. |
-| `expiresAt` | time | When the first of the uses the service needs stops being covered by a certificate: `license` and `lease`, and `log` with a usage log. For each use, the latest-ending certificate counts. |
+| `uses` | array of strings | The uses that the key's certificates allowed at the service's start. See the notes below the table. |
+| `expiresAt` | time | When the first of the uses the service needs stops being covered by a certificate. See the notes below the table. |
 | `expiresSoon` | boolean | Whether fewer than 30 days remain until `expiresAt`. |
+
+`uses`:
+
+- The uses are listed in this order: `license`, `lease`, `log`.
+- `log` can be listed even when the service writes no usage log.
+
+`expiresAt`:
+
+- The uses the service needs are `license` and `lease`, and `log` with a usage log.
+- For each use, the latest-ending certificate counts.
 
 ```json
 {
@@ -1213,6 +1238,7 @@ The routes below move a license between its states (`state` of the [license](#li
 stateDiagram-v2
   [*] --> active : POST /v1/admin/licenses
   active --> expired : its expiry passes
+  active --> active : extend
   expired --> active : extend
   active --> suspended : suspend
   expired --> suspended : suspend
@@ -1222,7 +1248,13 @@ stateDiagram-v2
   suspended --> revoked : revoke
   expired --> revoked : revoke
   note right of revoked : suspend, resume, and extend get 409 ELM_CONFLICT
+  note left of suspended : extend gets 409 ELM_CONFLICT
 ```
+
+Other answers that the figure does not draw:
+
+- Suspending a suspended license, resuming a license that is not suspended, and revoking a revoked license change nothing and answer the same.
+- Extend of a license that has no expiry gets `409` with `ELM_CONFLICT`.
 
 #### `POST /v1/admin/licenses`
 
@@ -1299,6 +1331,8 @@ It sent no `expiresAt`, so the expiry in the answer is `createdAt` plus 366 days
   "key": "ELM-FAKE4-FAKE5-FAKE6-FAKE7"
 }
 ```
+
+Repeated requests and `meta`:
 
 - The route takes no idempotency key. The same request sent again, for example after a network failure lost the answer, creates a second license with its own ID and key.
 - `meta` is stored as sent and returned with the license.
@@ -1732,11 +1766,6 @@ Permission: `activation.offline`. The rate limit per installation key does not a
 
 The body is the content of the file as it is (the request file's text). The `Content-Type` is not checked; `elm offline process` sends `application/jose`.
 
-Answers:
-
-- For an activation or a refresh: `200` with `activationId` (the activation ID) and `license` (the signed license file). `elm offline process` saves this body unchanged as the answer file (`.elmresp`), which the customer imports on the device.
-- For a deactivation: `204` without a body.
-
 For an activation or a refresh, the files travel like this:
 
 ```mermaid
@@ -1744,11 +1773,18 @@ sequenceDiagram
   participant D as Customer's device
   participant E as elm offline process
   participant S as elm-service
-  D->>E: request file (.elmreq)
+  D-->>E: the request file (.elmreq) reaches the vendor
   E->>S: POST /v1/admin/offline (the file's text)
   S-->>E: 200 activationId and license
-  E->>D: answer file (.elmresp), imported on the device
+  E-->>D: the customer imports the answer file (.elmresp) on the device
 ```
+
+Answers:
+
+- For an activation or a refresh: `200` with `activationId` (the activation ID) and `license` (the signed license file). `elm offline process` saves this body unchanged as the answer file (`.elmresp`), which the customer imports on the device.
+- For a deactivation: `204` without a body.
+
+For example:
 
 ```json
 {
@@ -1786,7 +1822,7 @@ Audit action: `activation.offline`, for every file, refused ones included. Other
 
 - A file that activates or deactivates also writes the device's row, `activation.activate` or `activation.deactivate`.
 - A detected clone writes `activation.clone`.
-- These rows have the caller as the actor and `channel` `offline`.
+- These rows have the caller as the actor, and `channel` `offline` in their `detail` ([Logs](logs.md#actions)).
 - A refresh writes no row of its own.
 
 ### Leases
@@ -1911,7 +1947,7 @@ Audit action: `usagelog.get`.
 
 #### `POST /v1/admin/usage-log/seal`
 
-Writes the refusals counted so far and signs the pending lines now, as the timer does every minute.
+Writes the refused lease requests counted so far (the `lease.denied` line, see [Logs](logs.md#events-of-elm-service)) and signs the pending lines now, as the timer does every minute.
 
 Permission: `usagelog.seal`.
 

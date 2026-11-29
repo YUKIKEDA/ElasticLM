@@ -69,11 +69,11 @@ The verification library. It has no dependency outside the .NET base class libra
 | `LeaseExpectation` | Record | What a lease must be for: `ProductId` and `InstallationKeyThumbprint`. |
 | `LeaseVerificationResult` | Abstract record | The result of a lease check: the case `Valid` holds a `VerifiedLease` (`Lease`), the case `Invalid` a `LicenseError` (`Error`). |
 | `LeaseVerifier` | Class | Checks lease tokens from an on-premises server or from `elm-service`. See [below](#leaseverifier). |
-| `LicensedFeature` | Record | A feature of a verified license: `Id`, `VersionRange` (`null` for every version), `Seats` (server licenses only), and `ExpiresAt` (the feature's own expiry, or `null`). Its method `CoversVersion` is described below the table. |
+| `LicensedFeature` | Record | A feature of a verified license. Its members are below the table. |
 | `LicenseError` | Record | Why a check failed: `Code`, `Message`, and `WireName`. |
 | `LicenseKind` | Enum | The kind of a license: `Standard`, `Trial`, or `Server`. |
-| `LicenseRequirement` | Record struct | What the app requires of a license: `ProductId`, `Kind`, `FeatureId` (`null` checks no feature), `FeatureVersion` (`major.minor[.patch]`, or `null` to skip the version check), and `Installation` (`null` when the app uses only licenses not bound to a device). `Standard` also accepts a trial unless the options turn it off. |
-| `LicenseVerificationResult` | Abstract record | The result of `LicenseVerifier.Verify`: the case `Valid` holds a `VerifiedLicense` (`License`) and whether it is past its expiry but inside its grace period (`InGracePeriod`); the case `Invalid` holds the `LicenseError` of the first check that failed (`Error`). |
+| `LicenseRequirement` | Record struct | What the app requires of a license. Its members are below the table. |
+| `LicenseVerificationResult` | Abstract record | The result of `LicenseVerifier.Verify`, with the cases `Valid` and `Invalid`, described below the table. |
 | `LicenseVerifier` | Class | Verifies license files offline. See [below](#licenseverifier). |
 | `LicenseVerifierOptions` | Class | The options of `LicenseVerifier` and `LeaseVerifier`. See [below](#licenseverifier). |
 | `MachineFingerprint` | Static class | `Compute` returns this machine's fingerprints for a product, 32 lowercase hex characters each, or an empty list when the OS gives no machine ID (for example, a container without `/etc/machine-id`). The OS IDs are read once per process. |
@@ -81,8 +81,39 @@ The verification library. It has no dependency outside the .NET base class libra
 | `StatelessClockGuard` | Class | A clock guard without state, used as `StatelessClockGuard.Instance`. It accepts every time, so it does not detect a clock set back; the verifier still rejects a token issued in the future. |
 | `TokenTypes` | Static class | The `typ` header values as constants: `KeyCertificate` (`elm-cert+jws`), `License` (`elm-license+jws`), `Lease` (`elm-lease+jws`), `Proof` (`elm-proof+jws`), `ActivationRequest` (`elm-actreq+jws`), `DeactivationProof` (`elm-deact+jws`), and `Log` (`elm-log+jws`). |
 | `TrustStore` | Class | The vendor's root keys that the app trusts, and the key IDs it has revoked. See [below](#truststore). |
-| `VerifiedLease` | Class | A lease token that passed every check: its IDs, feature, seats, the installation key it is bound to, whether it is a borrow, its sequence number, the `jti` of the request proof it answers (`AnsweredProofId`), issue time, expiry, and the token itself. Only `LeaseVerifier` makes one. |
+| `VerifiedLease` | Class | A lease token that passed every check. Only `LeaseVerifier` makes one. What it holds is below the table. |
 | `VerifiedLicense` | Class | A license that passed every check, with its claims in typed form; the claims are listed below the table. Only `LicenseVerifier` makes one, so code that holds one knows the checks passed. |
+
+The members of `LicensedFeature`:
+
+- `Id`.
+- `VersionRange`: `null` for every version.
+- `Seats`: server licenses only.
+- `ExpiresAt`: the feature's own expiry, or `null`.
+- `CoversVersion`, described below.
+
+The members of `LicenseRequirement`:
+
+- `ProductId`.
+- `Kind`. `Standard` also accepts a trial unless the options turn it off.
+- `FeatureId`: `null` checks no feature.
+- `FeatureVersion`: `major.minor[.patch]`, or `null` to skip the version check.
+- `Installation`: `null` when the app uses only licenses not bound to a device.
+
+The cases of `LicenseVerificationResult`:
+
+- `Valid` holds a `VerifiedLicense` (`License`) and whether it is past its expiry but inside its grace period (`InGracePeriod`).
+- `Invalid` holds the `LicenseError` of the first check that failed (`Error`).
+
+What a `VerifiedLease` holds:
+
+- Its IDs, feature, and seats.
+- The installation key it is bound to.
+- Whether it is a borrow.
+- Its sequence number.
+- The `jti` of the request proof it answers (`AnsweredProofId`).
+- Its issue time and expiry.
+- The token itself.
 
 `LicensedFeature.CoversVersion(string version)`:
 
@@ -128,7 +159,9 @@ Verifies a license file offline, step by step in the order that [The order of ch
 
 | Constructor | Parameters |
 | --- | --- |
-| `LicenseVerifier` | `TrustStore trust`, `TimeProvider time`, `IClockGuard clockGuard`, `LicenseVerifierOptions? options = null`. The options are copied; `null` uses the defaults. Throws `ArgumentOutOfRangeException` when the clock skew is negative or more than one hour. |
+| `LicenseVerifier` | `TrustStore trust`, `TimeProvider time`, `IClockGuard clockGuard`, `LicenseVerifierOptions? options = null` |
+
+The options are copied; `null` uses the defaults. The constructor throws `ArgumentOutOfRangeException` when the clock skew is negative or more than one hour.
 
 | Method | Parameters | Returns | What it does |
 | --- | --- | --- | --- |
@@ -151,7 +184,7 @@ var requirement = new LicenseRequirement(ProductId, LicenseKind.Standard, Featur
 LicenseVerificationResult result = verifier.Verify(File.ReadAllBytes(args[1]), requirement);
 ```
 
-The sample passes `StatelessClockGuard`, which keeps no state and so does not detect a clock set back. [Clock rollback detection and its limits](../explanation/license-files-and-verification.md#clock-rollback-detection-and-its-limits) explains what a guard with state, `FileClockGuard` or `InstallationClockGuard`, detects and what it does not.
+The sample passes `StatelessClockGuard`, which keeps no state and so does not detect a clock set back. [Clock rollback detection and its limits](../explanation/license-files-and-verification.md#clock-rollback-detection-and-its-limits) explains what a guard with state, `FileClockGuard` or `InstallationClockGuard` (in `ElasticLM.Client`), detects and what it does not.
 
 ### `LeaseVerifier`
 
@@ -159,7 +192,9 @@ Checks a lease token when it arrives and before a borrowed lease is used; [What 
 
 | Constructor | Parameters |
 | --- | --- |
-| `LeaseVerifier` | `TrustStore trust`, `TimeProvider time`, `IClockGuard clockGuard`, `LicenseVerifierOptions? options = null`. Throws `ArgumentOutOfRangeException` when the clock skew is negative or more than one hour. |
+| `LeaseVerifier` | `TrustStore trust`, `TimeProvider time`, `IClockGuard clockGuard`, `LicenseVerifierOptions? options = null` |
+
+The constructor throws `ArgumentOutOfRangeException` when the clock skew is negative or more than one hour.
 
 | Method | Parameters | Returns | What it does |
 | --- | --- | --- | --- |
@@ -195,7 +230,9 @@ The installation that a node-locked license must match, passed in `LicenseRequir
 
 | Constructor | Parameters |
 | --- | --- |
-| `InstallationIdentity` | `string keyThumbprint`, `IReadOnlyList<string> fingerprints`. The fingerprint list may be empty. Throws `ArgumentException` when the thumbprint is empty and `ArgumentNullException` when either argument is `null`. |
+| `InstallationIdentity` | `string keyThumbprint`, `IReadOnlyList<string> fingerprints` |
+
+The fingerprint list may be empty. The constructor throws `ArgumentException` when the thumbprint is empty and `ArgumentNullException` when either argument is `null`.
 
 | Property | Type | What it is |
 | --- | --- | --- |
@@ -219,7 +256,9 @@ A clock guard that keeps the last time seen in the file whose path the app passe
 
 | Constructor | Parameters |
 | --- | --- |
-| `FileClockGuard` | `string path`, `ECDsa? installationKey = null`. The folder of `path` must exist. Throws `ArgumentException` when `path` is empty. The key is described below the table. |
+| `FileClockGuard` | `string path`, `ECDsa? installationKey = null` |
+
+The folder of `path` must exist. The constructor throws `ArgumentException` when `path` is empty.
 
 The key:
 
@@ -294,26 +333,37 @@ The client for activation and leases. It depends on `ElasticLM.Licensing` and ch
 The values of `ActivationState`:
 
 - `None`: no activation is kept.
-- `Active`.
+- `Active`: an activation is kept, and no refresh has failed since this client started or since it last kept a license file.
 - `RefreshFailing`: refreshes fail. The kept file is used until it ends.
 - `Refused`: the service refused the license: revoked, suspended, or expired.
 - `CloneDetected`: the service found another copy of this installation. The automatic refresh stops.
 
-In `Refused` and `CloneDetected` the kept file is still used until it ends: `Check` keeps returning `Valid` until the file's expiry and grace period, so the app decides what to do.
+In `Refused` and `CloneDetected` the kept file is still used until it ends: `Check` keeps returning `Valid` until the file's expiry and grace period, so the app decides what to do. Neither state is final: the events below still change it.
 
-The figure shows the changes of state that raise `ActivationClient.StateChanged`:
+What sets the state. Each change to another state raises `ActivationClient.StateChanged`:
+
+- `TryCreate` starts at `Active` when an activation is kept, and at `None` otherwise. This raises no event.
+- `ActivateAsync`, `StartTrialAsync`, or `ImportResponseAsync` whose license file is kept sets `Active`, whatever the state before. This is how an activation replaces a kept trial.
+- A refresh sets the state from its result, whatever the state before. This holds for the automatic refresh and for `RefreshAsync`, and the figure below shows it:
+  - A license file is kept: `Active`.
+  - `ELM_LICENSE_REVOKED`, `ELM_LICENSE_SUSPENDED`, or `ELM_EXPIRED`: `Refused`.
+  - `ELM_CLONE_DETECTED`: `CloneDetected`, and the automatic refresh stops.
+  - `ELM_ACTIVATION_NOT_FOUND`: an administrator removed the activation. The kept file is removed, the automatic refresh stops, and the state is `None`.
+  - `ELM_PROOF_INVALID`: `RefreshFailing`, and the automatic refresh stops.
+  - Any other failure: `RefreshFailing`.
+- A deactivation or an activation that the service answers with `ELM_CLONE_DETECTED` while an activation is kept also sets `CloneDetected`.
+- `DeactivateAsync` that succeeds, and `CreateDeactivationProofAsync`, set `None`.
+
+The state a refresh sets:
 
 ```mermaid
-stateDiagram-v2
-    [*] --> None
-    None --> Active: an activation or a trial
-    Active --> RefreshFailing: a refresh fails
-    RefreshFailing --> Active: a refresh works
-    Active --> Refused: the service refuses the license
-    RefreshFailing --> Refused: the service refuses the license
-    Active --> CloneDetected: the service finds another copy
-    RefreshFailing --> CloneDetected: the service finds another copy
-    Active --> None: a deactivation, or an administrator removed the activation
+flowchart TD
+    R["A refresh ends"] --> Q{"Its result"}
+    Q -->|"a license file is kept"| A["Active"]
+    Q -->|"ELM_LICENSE_REVOKED, ELM_LICENSE_SUSPENDED, or ELM_EXPIRED"| F["Refused"]
+    Q -->|"ELM_CLONE_DETECTED"| C["CloneDetected"]
+    Q -->|"ELM_ACTIVATION_NOT_FOUND"| N["None"]
+    Q -->|"ELM_PROOF_INVALID or any other failure"| RF["RefreshFailing"]
 ```
 
 `Lease.LastError` is the error of the last failed renewal or reclaim, or of a release the server did not confirm. A borrow the server does not take back keeps its earlier error.
@@ -344,7 +394,9 @@ Creates and reads the installation key of a product. `ActivationClient` and `Lic
 
 | Constructor | Parameters |
 | --- | --- |
-| `InstallationKeyStore` | `string productId`, `KeyScope scope = KeyScope.User`, `string? directory = null` (`null` for the [default folder](../explanation/devices-and-proofs.md#where-the-key-is-stored) of the scope). Throws `ArgumentException` when the product ID is not 1 to 64 lowercase letters, digits, and `-`, or the scope is not defined, and `ArgumentNullException` when the product ID is `null`. |
+| `InstallationKeyStore` | `string productId`, `KeyScope scope = KeyScope.User`, `string? directory = null` (`null` for the [default folder](../explanation/devices-and-proofs.md#where-the-key-is-stored) of the scope) |
+
+The constructor throws `ArgumentException` when the product ID is not 1 to 64 lowercase letters, digits, and `-`, or the scope is not defined, and `ArgumentNullException` when the product ID is `null`.
 
 | Method | Parameters | Returns | What it does |
 | --- | --- | --- | --- |
@@ -383,15 +435,15 @@ Activates this installation with a license key or starts a trial, keeps the lice
 | --- | --- | --- | --- |
 | `TryCreate` | `ActivationClientOptions options`, `out ActivationClient? client`, `out LicenseError? error` | `bool` | Reads the installation key if there is one, computes the machine fingerprints, reads the kept activation, and schedules its refresh. It does not contact the service. More is below the table. |
 | `ActivateAsync` | `string licenseKey`, `CancellationToken cancellationToken = default` | `Task<ActivationResult>` | Activates this installation with a license key. More is below the table. |
-| `StartTrialAsync` | `CancellationToken cancellationToken = default` | `Task<ActivationResult>` | Starts a trial of the product. With any activation kept, a trial included, or a deactivation proof kept, it answers `ELM_INVALID_STATE` without a request. An answer whose license file answers another request fails with `ELM_REQUEST_MISMATCH`. |
+| `StartTrialAsync` | `CancellationToken cancellationToken = default` | `Task<ActivationResult>` | Starts a trial of the product. More is below the table. |
 | `RefreshAsync` | `CancellationToken cancellationToken = default` | `Task<ActivationResult>` | Refreshes the kept activation now, even when the refresh is not due yet. The client also refreshes on its own when the token's refresh window starts. More is below the table. |
-| `DeactivateAsync` | `CancellationToken cancellationToken = default` | `Task<LicenseError?>` | Deactivates this installation: the service frees its place and the kept license file is removed. The installation key stays. An activation the service no longer has counts as deactivated. On failure nothing is removed. |
+| `DeactivateAsync` | `CancellationToken cancellationToken = default` | `Task<LicenseError?>` | Deactivates this installation: the service frees its place and the kept license file is removed. More is below the table. |
 | `CreateActivationRequestAsync` | `string licenseKey`, `bool renew = false`, `CancellationToken cancellationToken = default` | `Task<OfflineRequestResult>` | Makes an offline activation request (`.elmreq`). More is below the table. |
 | `CreateRefreshRequestAsync` | `bool renew = false`, `CancellationToken cancellationToken = default` | `Task<OfflineRequestResult>` | Makes an offline refresh request for the kept activation. The same request comes back until it expires or its answer is imported. Answers `ELM_INVALID_STATE` without an activation. |
-| `ImportResponseAsync` | `string response`, `CancellationToken cancellationToken = default` | `Task<ActivationResult>` | Imports the service's answer (`.elmresp`, at most 256 KiB) to the waiting request, checks it like an online answer, and keeps it. Fails with `ELM_REQUEST_MISMATCH` for an answer to another request or one whose `activationId` is not its token's, and `ELM_MALFORMED` for text that is not an answer. Importing the kept answer again changes nothing. |
-| `CreateDeactivationProofAsync` | `CancellationToken cancellationToken = default` | `Task<OfflineRequestResult>` | Makes an offline deactivation proof (`.elmdeact`) and removes the kept activation; the installation key stays. The proof is kept and returned again until `ForgetDeactivationProofAsync`; until then, activations and trials are refused. Answers `ELM_INVALID_STATE` without an activation. |
+| `ImportResponseAsync` | `string response`, `CancellationToken cancellationToken = default` | `Task<ActivationResult>` | Imports the service's answer (`.elmresp`, at most 256 KiB) to the waiting request, checks it like an online answer, and keeps it. More is below the table. |
+| `CreateDeactivationProofAsync` | `CancellationToken cancellationToken = default` | `Task<OfflineRequestResult>` | Makes an offline deactivation proof (`.elmdeact`) and removes the kept activation. More is below the table. |
 | `ForgetDeactivationProofAsync` | `CancellationToken cancellationToken = default` | `Task<LicenseError?>` | Forgets the kept deactivation proof once the user has passed it to the service, so the installation may activate again. Without a proof it does nothing. |
-| `Check` | `string? featureId`, `string? version`, `LicenseKind kind = LicenseKind.Standard` | `LicenseVerificationResult` | Checks the kept license file offline against this installation's key and its current machine fingerprints. It reads the file at each call and does not contact the service. Fails with `ELM_LICENSE_NOT_FOUND` when none is kept and `ELM_MALFORMED` when the kept file is damaged. It does not look at `State`: in `Refused` and `CloneDetected` it returns `Valid` while the kept file verifies. |
+| `Check` | `string? featureId`, `string? version`, `LicenseKind kind = LicenseKind.Standard` | `LicenseVerificationResult` | Checks the kept license file offline against this installation's key and its current machine fingerprints. More is below the table. |
 | `DisposeAsync` | none | `ValueTask` | Stops the refresh timer, cancels a refresh that has started, and waits for it at most 5 seconds. The activation stays. A `StateChanged` handler may call it. |
 
 More on the methods:
@@ -407,13 +459,32 @@ More on the methods:
   - Any other kept activation, or a kept deactivation proof, answers `ELM_INVALID_STATE` without a request: deactivate first.
   - A canceled request ends as `ELM_NETWORK_ERROR`.
   - An answer whose license file answers another request fails with `ELM_REQUEST_MISMATCH` and changes nothing kept.
+- `StartTrialAsync`:
+  - With any activation kept, a trial included, or a deactivation proof kept, it answers `ELM_INVALID_STATE` without a request.
+  - An answer whose license file answers another request fails with `ELM_REQUEST_MISMATCH`.
 - `RefreshAsync`:
   - It answers `ELM_INVALID_STATE` without a request when there is no `ServiceUrl`, no activation is kept, another process of this device still holds the activation lock after 10 seconds, or 16 requests got no answer (a waiting offline request counts as one).
   - An answer fails with `ELM_REQUEST_MISMATCH` when its license file is of another activation, has no later sequence number than the kept one, or answers another request. The kept activation stays, and the state becomes `RefreshFailing`.
+- `DeactivateAsync`:
+  - The installation key stays.
+  - An activation the service no longer has counts as deactivated.
+  - On failure nothing is removed.
 - `CreateActivationRequestAsync`:
   - The same request comes back, signed again, until it expires after 7 days or its answer is imported.
   - `renew` makes a new one before then, for when the service answered `ELM_REQUEST_EXPIRED` because the device's clock is behind.
   - It answers `ELM_INVALID_STATE` with an activation kept that is not a trial, or with a deactivation proof kept.
+- `ImportResponseAsync`:
+  - It fails with `ELM_REQUEST_MISMATCH` for an answer to another request or one whose `activationId` is not its token's.
+  - It fails with `ELM_MALFORMED` for text that is not an answer.
+  - Importing the kept answer again changes nothing.
+- `CreateDeactivationProofAsync`:
+  - The installation key stays.
+  - The proof is kept and returned again until `ForgetDeactivationProofAsync`. Until then, activations and trials are refused.
+  - It answers `ELM_INVALID_STATE` without an activation.
+- `Check`:
+  - It reads the file at each call and does not contact the service.
+  - It fails with `ELM_LICENSE_NOT_FOUND` when none is kept and `ELM_MALFORMED` when the kept file is damaged.
+  - It does not look at `State`: in `Refused` and `CloneDetected` it returns `Valid` while the kept file verifies.
 
 | Property or event | Type | What it is |
 | --- | --- | --- |
@@ -426,15 +497,25 @@ The settings, `ActivationClientOptions` (each property has an `init` accessor, s
 | Property | Type | Default | Required | Meaning |
 | --- | --- | --- | --- | --- |
 | `ProductId` | `string` | none | Yes | The product's `code`: 1 to 64 lowercase letters, digits, and `-`. It also names the installation key's folder. |
-| `ServiceUrl` | `Uri?` | `null` | No | The URL of `elm-service`: https, or http on a loopback address for tests and for trying it out locally (production uses https). `null` is for a device that never reaches the service and uses only offline files; the online operations then answer `ELM_INVALID_STATE` and nothing is refreshed on its own. |
+| `ServiceUrl` | `Uri?` | `null` | No | The URL of `elm-service`: https, or http on a loopback address. See below the table. |
 | `Trust` | `TrustStore` | none | Yes | The vendor's root keys, which the license files are checked against. |
 | `KeyScope` | `KeyScope` | `KeyScope.User` | No | Where the installation key and the activation are kept. |
 | `DataDirectory` | `string?` | `null` | No | The folder of the installation key and the activation, or `null` for the default folder of the scope ([Where the key is stored](../explanation/devices-and-proofs.md#where-the-key-is-stored)). |
 | `SendClientInfo` | `bool` | `false` | No | Whether the host name and the OS user name are sent. The service keeps them only when the policy's `clientInfoStrategy` is `hostAndUser`. |
-| `AppVersion` | `string?` | `null` | No | The app's version, sent for the audit log; at most 64 bytes in UTF-8, without control characters (U+0000 to U+001F, U+007F, and U+0080 to U+009F). The library checks only the length; the service refuses a request whose version holds a control character with `ELM_MALFORMED`. |
+| `AppVersion` | `string?` | `null` | No | The app's version, sent for the audit log; at most 64 bytes in UTF-8, without control characters. See below the table. |
 | `ClockGuard` | `IClockGuard?` | `null` | No | The clock guard, or `null` for a `FileClockGuard` in the file `clock` in the installation key's folder, signed with the installation key. |
 | `VerifierOptions` | `LicenseVerifierOptions?` | `null` | No | The verifier's options, or `null` for their defaults. |
 | `TimeProvider` | `TimeProvider` | `TimeProvider.System` | No | The clock. It also counts the 30 seconds a request may take, and on Windows a wait to replace `activation.json`; see below the table. |
+
+`ServiceUrl`:
+
+- http on a loopback address is for tests and for trying it out locally; production uses https.
+- `null` is for a device that never reaches the service and uses only offline files. The online operations then answer `ELM_INVALID_STATE`, and nothing is refreshed on its own.
+
+`AppVersion`:
+
+- The control characters it must not hold are U+0000 to U+001F, U+007F, and U+0080 to U+009F.
+- The library checks only the length. The service refuses a request whose version holds a control character with `ELM_MALFORMED`.
 
 What `TimeProvider` counts besides the time:
 
@@ -528,17 +609,24 @@ The settings, `LicenseClientOptions` (each property has an `init` accessor, so i
 | Property | Type | Default | Required | Meaning |
 | --- | --- | --- | --- | --- |
 | `ProductId` | `string` | none | Yes | The app's product ID: 1 to 64 lowercase letters, digits, and `-`. |
-| `ServerUrl` | `Uri` | none | Yes | The URL of the on-premises license server, which must be https (for example `https://licenses.example:7070/`); with `LicenseKey`, the URL of `elm-service` (https, or http on a loopback address for tests and for trying it out locally; production uses https). |
+| `ServerUrl` | `Uri` | none | Yes | The URL of the on-premises license server, which must be https (for example `https://licenses.example:7070/`); with `LicenseKey`, the URL of `elm-service`. See below the table. |
 | `LicenseKey` | `string?` | `null` | No | The license key to lease from `elm-service`, or `null` for an on-premises server. With a key, the client keeps no server pin. The key is held in memory only and sent only when a lease is acquired. |
 | `Trust` | `TrustStore` | none | Yes | The vendor's trust store, which verifies the server license, or with `LicenseKey` the certificates of the service's leases. |
 | `ExpectedServerLicenseId` | `string?` | `null` | No | The server license ID the server must hold, or `null` to accept the first one seen and require it afterwards. With an ID, a server moved to another machine is accepted under the same ID. Not allowed with `LicenseKey`. |
 | `KeyScope` | `KeyScope` | `KeyScope.User` | No | Where the installation key and the server pins are kept. |
 | `DataDirectory` | `string?` | `null` | No | The folder of the installation key and the pins, or `null` for the default folder of the scope ([Where the key is stored](../explanation/devices-and-proofs.md#where-the-key-is-stored)). |
 | `SendClientInfo` | `bool` | `false` | No | Whether the host name and the OS user name are sent with each new lease. On premises, `host:` and `user:` entries of the server's [access rules](server-configuration.md#access-rules) use them; the client states them itself and the server cannot check them. |
-| `AppVersion` | `string?` | `null` | No | The app version sent with each new lease; at most 64 bytes in UTF-8, without control characters (U+0000 to U+001F, U+007F, and U+0080 to U+009F). The library checks only the length; both servers refuse a lease request whose version holds a control character with `ELM_MALFORMED`. |
+| `AppVersion` | `string?` | `null` | No | The app version sent with each new lease; at most 64 bytes in UTF-8, without control characters. See below the table. |
 | `ClockGuard` | `IClockGuard?` | `null` | No | The clock guard for the server license and the leases, or `null` for a `FileClockGuard` in the file `clock` in the installation key's folder, signed with the installation key. |
 | `VerifierOptions` | `LicenseVerifierOptions?` | `null` | No | The verifier's options (the clock skew), or `null` for their defaults. |
 | `TimeProvider` | `TimeProvider` | `TimeProvider.System` | No | The clock. It also counts the 30 seconds a request may take, and on Windows a wait to replace the server pin's file; see below the table. |
+
+`ServerUrl` with `LicenseKey`: https, or http on a loopback address for tests and for trying it out locally; production uses https.
+
+`AppVersion`:
+
+- The control characters it must not hold are U+0000 to U+001F, U+007F, and U+0080 to U+009F.
+- The library checks only the length. Both servers refuse a lease request whose version holds a control character with `ELM_MALFORMED`.
 
 What `TimeProvider` counts besides the time:
 

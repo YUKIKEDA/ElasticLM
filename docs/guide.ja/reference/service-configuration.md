@@ -89,12 +89,17 @@ The backup file path is empty.
 - ルート公開鍵が指定されていない。
 - 署名鍵のパスフレーズが指定されていない。
 - 署名鍵やその証明書を読めない。
-- ファイルが上限より大きい。対象は `trust.rootKeys`、`signing.key`、`signing.certificates`、`tls.certificate`、`tls.key` で、上限は下の表のとおり。
+- ファイルが上限より大きい。
+  - `trust.rootKeys` のファイル: 16 KiB
+  - `signing.key`: 64 KiB
+  - `signing.certificates` のファイル: 16,386 バイト
+  - `tls.certificate`: 64 KiB
+  - `tls.key`: 64 KiB
 - 署名鍵と証明書が対応していない。
 - TLS 証明書を読めない。
 - TLS 証明書の拡張キー使用法（証明書を使ってよい用途の一覧）にサーバー認証（`1.3.6.1.5.5.7.3.1`。OpenSSL では `TLS Web Server Authentication`、Windows では `Server Authentication`、日本語の Windows では「サーバー認証」と表示される）が含まれていない。
 - TLS 証明書のファイルで、最初の証明書のあとにある証明書が CA の証明書ではない。
-- Windows で、サービスが TLS 証明書のファイルの中間 CA の証明書を送らなかったか、送っているかを確かめられなかった（[中間 CA の証明書](#tls)）。
+- Windows で、サービスが TLS 証明書のファイルの中間 CA の証明書を送らなかったか、送っているかを確かめられなかった（[`tls`](#tls) を参照）。
 - データベースでエラーが起きた。
 - 利用ログを書き込めない。
 - `listen` で待ち受けられない。原因は次のどれかだ。
@@ -115,8 +120,22 @@ The backup file path is empty.
 | 終了コード | 意味 |
 | --- | --- |
 | 0 | API キーを作った |
-| 1 | データベースでエラーが起きた。使えない、スキーマがこのバージョンの `elm-service` より新しいか、別のバージョンによって違う形に変えられている、`bootstrapOwner` の管理者が存在するが無効になっているか別のロールを持っている、キーを記録できない、のいずれか |
-| 2 | 引数が有効でない、サービスと同じ設定のエラーがある、`bootstrapOwner` が設定されていない、または `database` の設定を使えない（`Password` を設定した接続文字列など。`elm-service` に組み込んだ SQLite は暗号化に対応していない） |
+| 1 | データベースでエラーが起きた。場合は表の下に挙げる |
+| 2 | 引数か設定が有効でない。場合は表の下に挙げる |
+
+`setup` の終了コード 1 は、次のどれかだ。
+
+- データベースを使えない。
+- スキーマがこのバージョンの `elm-service` より新しいか、別のバージョンによって違う形に変えられている。
+- `bootstrapOwner` の管理者が存在するが、無効になっているか別のロールを持っている。
+- キーを記録できない。
+
+`setup` の終了コード 2 は、次のどれかだ。
+
+- 引数が有効でない。
+- サービスと同じ設定のエラーがある。
+- `bootstrapOwner` が設定されていない。
+- `database` の設定を使えない。たとえば `Password` を設定した接続文字列だ。`elm-service` に組み込んだ SQLite は暗号化に対応していない。
 
 `backup` の終了コード:
 
@@ -151,7 +170,7 @@ The backup file path is empty.
 - ファイルは 64 KiB までだ。ファイルが知らないキー（たとえばつづりを間違えたキー）はエラーになる。キーの名前は大文字と小文字を区別する。
 - ファイルの値は省略してよいが、空にしてはならない。空の文字列や、リストの中の空または `null` の要素は、既定値にはならずエラーになる。
 - シークレットは設定ファイルに書かない。[シークレット](#シークレット)を参照。
-- `elm-service setup` には、`signing.*`、`trust.*`、ノンスのシークレットは要らない。使うのは `database` の設定と `bootstrapOwner` だ。`elm-service backup` が使うのは `database` の設定だけだ。
+- `elm-service setup` には、`signing.*`、`trust.*`、[ノンスのシークレット](#nonce)は要らない。使うのは `database` の設定と `bootstrapOwner` だ。`elm-service backup` が使うのは `database` の設定だけだ。
 - 設定にエラーがあると、`elm-service` は起動する前に止まり、理由を表示する。終了コードは[コマンドラインと終了コード](#コマンドラインと終了コード)にある。
 
 ### 環境変数の名前
@@ -205,7 +224,7 @@ The backup file path is empty.
 - Linux の OCSP ステープリングも同じだ。
 - Windows の中間証明機関の証明書ストアも同じように使う。
 - Windows では、中間 CA が送られているかを、起動のたびに同じように確認する。確認の間のリクエストには答えない。
-- 送られていないか、この確認で答えが得られなければ、同じメッセージ（前に `error:` は付かない）を出して終了コード 1 で止まる。
+- Windows で、送られていないか、この確認で答えが得られなければ、同じメッセージ（前に `error:` は付かない）を出して終了コード 1 で止まる（[確認で起動が止まるとき](server-configuration.md#確認で起動が止まるとき)）。
 - 起動のたびに止まるときに確かめることも、`elm-server` と同じだ。
 
 ## `database`
@@ -224,13 +243,16 @@ Host=db.example.com;Port=5432;Database=elm;Username=elm;Password=example-passwor
 
 ### ネットワーク越しの PostgreSQL
 
-`elm-service` は、サーバーが TLS に対応していれば、PostgreSQL に TLS で接続する。接続文字列のホストがこのマシン上にないときは、`SSL Mode` を次のどれかにしなければならない。
+`elm-service` は、サーバーが TLS に対応していれば、PostgreSQL に TLS で接続する。接続文字列のホストがこのマシン上にないときは、`SSL Mode` によって、`setup` とサービスが起動するかが決まる。
 
-- `VerifyFull`: TLS で接続し、サーバーの証明書が信頼する CA のもので、ホストの名前を含むことを確かめる。これを使うこと。
-- `VerifyCA`: TLS で接続し、サーバーの証明書が信頼する CA のものであることを確かめる。名前は確かめないので、同じ CA の証明書を持つ別のサーバーにも接続する。
-- `Disable`: TLS を使わない。別の方法で守ったネットワークの経路でだけ使うこと。
-
-そのようなホストに対して、`setup` とサービスは、ほかのモード、つまり `Prefer`（`SSL Mode` を書かないときの Npgsql の既定）、`Allow`、`Require` を断り、終了コード 2 で止まる。`Prefer` と `Allow` は TLS なしで接続することがあり、3 つのどれもサーバーの証明書を確かめない。Npgsql の `Require` は、`Root Certificate` を設定しても証明書を確かめない。
+| `SSL Mode` | 別のマシンのホストに対して | モードの働き |
+| --- | --- | --- |
+| `VerifyFull` | 受け付ける。これを使うこと | TLS で接続し、サーバーの証明書が信頼する CA のもので、ホストの名前を含むことを確かめる |
+| `VerifyCA` | 受け付ける | TLS で接続し、サーバーの証明書が信頼する CA のものであることを確かめる。名前は確かめないので、同じ CA の証明書を持つ別のサーバーにも接続する |
+| `Disable` | 受け付ける。別の方法で守ったネットワークの経路でだけ使うこと | TLS を使わない |
+| `Prefer` | 断る: 終了コード 2。`SSL Mode` を書かないときの Npgsql の既定 | TLS なしで接続することがあり、サーバーの証明書を確かめない |
+| `Allow` | 断る: 終了コード 2 | TLS なしで接続することがあり、サーバーの証明書を確かめない |
+| `Require` | 断る: 終了コード 2 | `Root Certificate` を設定しても、サーバーの証明書を確かめない |
 
 ```mermaid
 flowchart TD
@@ -240,8 +262,23 @@ flowchart TD
     Mode -- "いいえ: Prefer（書かないときも）、Allow、Require" --> Refused["setup とサービスは終了コード 2 で止まる"]
 ```
 
-- このマシン上とは、ループバックの IP アドレス（`127.0.0.0/8` か `::1`）、名前 `localhost`、Unix ソケット（ルートからのパスか、`@` で始まる名前）のことだ。ほかの名前は、ループバックアドレスに解決されるとしても、別のマシンとして扱う。ホストが複数あるとき（`Host=db1,db2`）は、すべてのホストがこのマシン上にあるときだけ、ほかのモードを受け付ける。
-- 信頼する CA は、`Root Certificate` が指す PEM ファイルだ。これがないと、Npgsql は環境変数 `PGSSLROOTCERT` が指すファイルを読み、次に Windows では `%APPDATA%\postgresql\`、Linux と macOS では `~/.postgresql/` の `root.crt` を読み、どれもなければ、OS が信頼するルートにつながる証明書でなければならない。
+このマシン上とは、次のどれかのことだ。
+
+- ループバックの IP アドレス（`127.0.0.0/8` か `::1`）
+- 名前 `localhost`
+- Unix ソケット（ルートからのパスか、`@` で始まる名前）
+
+ほかの名前は、ループバックアドレスに解決されるとしても、別のマシンとして扱う。ホストが複数あるとき（`Host=db1,db2`）は、すべてのホストがこのマシン上にあるときだけ、ほかのモードを受け付ける。
+
+信頼する CA は、Npgsql が次の順に探して最初に見つけたものだ。
+
+1. `Root Certificate` が指す PEM ファイル。
+2. 環境変数 `PGSSLROOTCERT` が指すファイル。
+3. Windows では `%APPDATA%\postgresql\`、Linux と macOS では `~/.postgresql/` の `root.crt`。
+4. どれもなければ、証明書は OS が信頼するルートにつながっていなければならない。
+
+そのほかの点:
+
 - `Root Certificate`、`SSL Certificate`、`SSL Key` は、存在するファイルを指さなければならない。そうでなければ、`setup` とサービスは終了コード 2 で止まる。相対パスは、`elm-service` を起動したフォルダーから読む。
 - TLS での接続に失敗したとき（サーバーの証明書がその CA のものでないときなど）は、`The database cannot be used: Exception while performing SSL handshake: …` の行のコロンのあとに、Npgsql の理由が出る。
 
@@ -255,7 +292,7 @@ flowchart TD
 
 `signing.certificates` の注意:
 
-- 16,386 バイトは、証明書 1 つとその改行の大きさだ。16 KiB の証明書を UTF-8 の BOM 付きで保存すると、この上限を超えて断られる。
+- 16,386 バイトは、16 KiB（16,384 バイト）までの証明書と、そのあとの改行（CR LF を含む）の大きさだ。16 KiB の証明書を UTF-8 の BOM 付きで保存すると、この上限を超えて断られる。
 - 証明書は現在有効で、ライセンスとリースへの署名を許可していなければならない。
 - `usageLog.directory` を設定したときは、ログへの署名も許可していなければならない。
 
@@ -271,12 +308,21 @@ flowchart TD
 | 設定 | 環境変数 | 型 | 既定 | 範囲と注意 |
 | --- | --- | --- | --- | --- |
 | `bootstrapOwner.iss` | `ELM_BOOTSTRAPOWNER_ISS` | 文字列 | なし | 最初の `owner` の管理者の OIDC 発行者（issuer）。1 から 255 文字。`iss` と `sub` は両方設定するか、どちらも設定しない。`oidc.issuer` を設定したときは、`oidc.issuer` と同じでなければならない |
-| `bootstrapOwner.sub` | `ELM_BOOTSTRAPOWNER_SUB` | 文字列 | なし | 最初の `owner` の管理者について、その発行者で `oidc.subjectClaim` が指すクレームの値（既定は `sub`）。1 から 255 文字。どのクレームを指しても、キーの名前は `sub` のまま |
+| `bootstrapOwner.sub` | `ELM_BOOTSTRAPOWNER_SUB` | 文字列 | なし | 発行者が、最初の `owner` の管理者に、`oidc.subjectClaim` が指すクレーム（既定は `sub`）で与える値。1 から 255 文字。どのクレームを指しても、キーの名前は `sub` のまま |
 
 `elm-service setup` には `bootstrapOwner` が必要で、この管理者の API キーを作る。
 
-- OIDC を使うとき（`oidc.issuer` を設定したとき）: `iss` は ID プロバイダーの発行者、`sub` は、最初の `owner` になる人に ID プロバイダーが `oidc.subjectClaim` のクレームで与える値だ。既定ではサブジェクト（`sub`）、`oid` にしたときはオブジェクト ID になる。その人がサインインすると、`oidc.roleMap` の内容にかかわらず `owner` のロールを得る。
-- OIDC を使わないとき: 誰もサインインせず、最初の `owner` は `setup` が作る API キーで操作する。`iss` と `sub` はその管理者に名前を付けるだけなので、`local` と `owner` のように、1 から 255 文字の任意の文字列でよい。あとで OIDC を有効にするかもしれないなら、最初から、その ID プロバイダーの発行者と、`oidc.subjectClaim` があとで指すクレーム（既定は `sub`）でのその人の値を使う。OIDC を有効にすると、`bootstrapOwner.iss` は `oidc.issuer` と同じでなければならず、その値を持つ人がサインインのときに `owner` のロールを得る。
+OIDC を使うとき（`oidc.issuer` を設定したとき）:
+
+- `iss` は ID プロバイダーの発行者だ。
+- `sub` は、最初の `owner` になる人に、ID プロバイダーが `oidc.subjectClaim` のクレームで与える値だ。既定ではサブジェクト（`sub`）、`oid` にしたときはオブジェクト ID になる。
+- その人がサインインすると、`oidc.roleMap` の内容にかかわらず `owner` のロールを得る。
+
+OIDC を使わないとき:
+
+- 誰もサインインしない。最初の `owner` は `setup` が作る API キーで操作する。
+- `iss` と `sub` はその管理者に名前を付けるだけだ。`local` と `owner` のように、1 から 255 文字の任意の文字列でよい。
+- あとで OIDC を有効にするかもしれないなら、最初から、その ID プロバイダーの発行者と、`oidc.subjectClaim` があとで指すクレーム（既定は `sub`）でのその人の値を使う。OIDC を有効にすると、`bootstrapOwner.iss` は `oidc.issuer` と同じでなければならず、その値を持つ人がサインインのときに `owner` のロールを得る。
 
 ## `nonce`
 
@@ -333,18 +379,26 @@ flowchart TD
 - サービスはその値を管理者の `subject` にし、`bootstrapOwner.sub` と比べる。
 - クレームがないトークン、2 回以上あるトークン、制御文字を含まない 1 から 255 文字の文字列 1 つになっていないトークンは拒否する。
 - クレームは ID トークンとアクセストークンの両方に、同じ値で入れる。
-- 管理者がサインインしたあとで変えると、新しい管理者になる。この注意の下の段落を参照。
+- 管理者がサインインしたあとで変えると、新しい管理者になる。[管理者を見分けるクレームを変えたとき](#管理者を見分けるクレームを変えたとき)を参照。
 
 `oidc.webScopes` の注意:
 
 - Microsoft Entra ID で `oidc.subjectClaim` を `oid` にするときは `openid profile` にする。Entra ID は、リクエストに `profile` があるときだけトークンに `oid` を入れるからだ。
 
-`oidc.subjectClaim` を変えても、サービスは既存の管理者を新しいクレームの値に移さない。管理者がサインインしたあとで変えると、次のようになる。
+### 管理者を見分けるクレームを変えたとき
+
+サービスは、発行者と、`oidc.subjectClaim` が指すクレームの値で管理者を探す。`oidc.subjectClaim` を変えても、既存の管理者を新しいクレームの値に移さない。管理者がサインインしたあとで変えると、次のようになる。
 
 - どの人も次のサインインで新しい管理者になる。
 - 古い管理者としては誰もサインインしなくなるので、古い管理者の API キーは、`apiKeys.inactiveAdminDays` の日数が過ぎると使えなくなる。
 - 動いているサービスで変える手順は、OIDC のハウツーガイドの[管理者を見分けるクレームを変える](../how-to/sign-in-with-oidc.md#管理者を見分けるクレームを変える)にある。
-- ほとんどの ID プロバイダーでは、`sub` と `oid` の値は形が違う。2 つが同じ値になる ID プロバイダーでも、どの人も自分の管理者のままで、ほかの人の管理者になることはない。
+
+変えたことで、ある人がほかの人の管理者になることはあるか。ない。
+
+- ほとんどの ID プロバイダーでは、`sub` と `oid` の値は形が違う。そのため、上のとおり新しい管理者になる。
+- 2 つが同じ値になる ID プロバイダーでは、どの人も自分の管理者のままだ。ほかの人の管理者になることはない。
+
+### 管理画面のサインイン
 
 管理画面のサインインを使うには、ID プロバイダーに Web クライアントを次の URL で登録する。`<origin>` は、`publicUrls` の最初の URL（`https://activation.example.com` など）のスキーム、ホスト、ポートだ。`publicUrls` がなければ、ループバックの `listen` の URL のものになる。
 
@@ -383,8 +437,8 @@ flowchart TD
 | シークレット | 環境変数（値） | 設定（ファイル） | 形式 | 必須 |
 | --- | --- | --- | --- | --- |
 | データベースの接続文字列 | `ELM_DATABASE_CONNECTION` | `database.connectionFile` | `database.provider` の接続文字列 | 常に必須 |
-| 署名鍵のパスフレーズ | `ELM_SIGNING_PASSPHRASE` | `signing.passphraseFile` | 暗号化した `signing.key` のパスフレーズ | サービスでは必須。`setup` には不要 |
-| ノンスのシークレット | `ELM_NONCE_SECRET` | `nonce.secretFile` | 32 バイト以上の乱数を base64 で書く。すべてのノードで同じ値 | サービスでは必須。`setup` には不要 |
+| 署名鍵のパスフレーズ | `ELM_SIGNING_PASSPHRASE` | `signing.passphraseFile` | 暗号化した `signing.key` のパスフレーズ | サービスでは必須。`setup` と `backup` には不要 |
+| ノンスのシークレット | `ELM_NONCE_SECRET` | `nonce.secretFile` | 32 バイト以上の乱数を base64 で書く。すべてのノードで同じ値 | サービスでは必須。`setup` と `backup` には不要 |
 | Web クライアントのシークレット | `ELM_OIDC_WEBCLIENTSECRET` | `oidc.webClientSecretFile` | 空白を含まない 1 から 1024 文字の印字可能な ASCII 文字 | `oidc.webClientId` を設定したとき |
 | 鍵暗号化鍵 | `ELM_DATAPROTECTION_KEK` | `dataProtection.kekFile` | 32 バイトを base64 で書く。すべてのノードで同じ値 | `oidc.webClientId` を設定したとき |
 

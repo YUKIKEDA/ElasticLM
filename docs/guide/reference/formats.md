@@ -9,9 +9,11 @@ This page lists the formats of the files and signed tokens that ElasticLM writes
 The page covers, in this order:
 
 - key files and key IDs
+- the rules of every signed token (JWS)
 - key certificates
 - license tokens and license files
 - lease tokens
+- request proofs
 - the offline request, answer, and deactivation files
 - the server license
 
@@ -93,7 +95,7 @@ eyJ….eyJ….eyJ…
 - A token has at most 16,384 characters.
 - The signature is ES256 (ECDSA with P-256 and SHA-256) in the 64-byte `r || s` form, 86 characters in base64url. A DER signature is refused. The low-S form is not required: a signature with a high `s` that verifies is accepted.
 - The signature is checked over the ASCII bytes of `header.payload` exactly as received. The payload is not read as JSON before the signature is checked.
-- The exceptions are the members that name the key which checks the signature: the `jwk` of a proof or of an [offline request](#offline-request-elm-actreqjws), and the `act` of an [offline deactivation proof](#offline-deactivation-proof-elm-deactjws). Only that member is read first.
+  - The exceptions are the members that name the key which checks the signature: the `jwk` of a proof or of an [offline request](#offline-request-elm-actreqjws), and the `act` of an [offline deactivation proof](#offline-deactivation-proof-elm-deactjws). Only that member is read first.
 
 ### Header
 
@@ -233,8 +235,10 @@ Header:
 | Name | Type | Required | Range and meaning |
 | --- | --- | --- | --- |
 | `alg` | string | yes | `ES256`. |
-| `kid` | string | yes | The key ID of the signing key. A key certificate in the same file must certify this key for `license`. |
+| `kid` | string | yes | The key ID of the signing key. |
 | `typ` | string | yes | `elm-license+jws`. |
+
+A key certificate in the same file must certify the key that `kid` names for `license`.
 
 Payload:
 
@@ -250,9 +254,9 @@ Payload:
 | `kind` | string | yes | `standard`, `trial`, or `server`. |
 | `feat` | array of objects | yes | The features, 0 to 256, members below. |
 | `cnf` | object | in a `server` token; optional otherwise | The installation key the token is bound to: one member, `jkt`, its key ID. With `cnf`, the token verifies only for an installation with that key ID (`ELM_WRONG_INSTALLATION`). |
-| `fp` | array of strings | no | The machine fingerprints the token is bound to, 0 to 8, compared as `fpm` says. An empty or missing `fp` binds the token to no fingerprint, and `fpm` is then not read. |
+| `fp` | array of strings | no | The machine fingerprints the token is bound to, 0 to 8 (see below the table). |
 | `fpm` | string | when `fp` has an entry | How `fp` is compared: `any` (one must match), `all` (all must match), or `ignore` (not compared). |
-| `grace` | integer | no | How long after `exp` the token is still valid, in the grace period: a duration. It must be `0` or absent in a `trial` token. The issuers write it only with `exp`, and it has no effect without `exp`. |
+| `grace` | integer | no | How long after `exp` the token is still valid, in the grace period: a duration (see below the table). |
 | `refresh` | integer | no | How long before `exp` the client starts to refresh online: a duration. `elm-service` writes the policy's `refreshWindow`; `elm license issue` writes it only with `--refresh-days`. |
 | `seq` | integer | no | The activation's sequence number: `1` in the first file of an activation, and one more in each new file. |
 | `areq` | string | no | The ID of the request that this token answers, 1 to 64 characters of base64url (`A-Z`, `a-z`, `0-9`, `-`, and `_`). |
@@ -264,6 +268,13 @@ Payload:
 | `brl` | integer | in a `server` token; optional otherwise | How many early returns of borrows one installation key, or one machine fingerprint, may make in 30 days: 0 to 1,000. |
 | `sbrl` | integer | in a `server` token; optional otherwise | How many early returns of borrows the server takes in 30 days, from all installation keys and machines together: 1 to 10,000. |
 | `meta` | object | no | Vendor values: 0 to 32 members, each a string. A key is at most 64 bytes and a value at most 1,024 bytes in UTF-8. The verifier does not read them. |
+
+Notes on `fp` and `grace`:
+
+- `fp` is compared as `fpm` says.
+- An empty or missing `fp` binds the token to no fingerprint, and `fpm` is then not read.
+- `grace` must be `0` or absent in a `trial` token.
+- The issuers write `grace` only with `exp`, and it has no effect without `exp`.
 
 Notes on `seq`, `areq`, and `act`:
 
@@ -346,7 +357,7 @@ flowchart TD
   F["License file (.elmlic)"] --> T["license: the license token, signed by the signing key that its kid names"]
   F --> C["certificates: 1 to 4 key certificates of that signing key"]
   R["A root key of the trust store"] -- "signs" --> C
-  C -- "certify the signing key for license" --> T
+  C -- "certify the key that signed it, for the use license" --> T
 ```
 
 | Name | Type | Required | Range and meaning |
@@ -480,7 +491,7 @@ A lease token that `elm-server` returned for `{"feature":"pro","version":"2.1","
 }
 ```
 
-The server license it was issued under is the one in the [offline answer](#offline-answer-elmresp) example: `lic` is that license's ID, `slic` its `jti`, and `exp` minus `iat` is its `lease` of 600 seconds.
+The server license it was issued under is the one in the [offline answer](#offline-answer-elmresp) example below: `lic` is that license's ID, `slic` its `jti`, and `exp` minus `iat` is its `lease` of 600 seconds.
 
 ## Request proof: `elm-proof+jws`
 
@@ -791,7 +802,7 @@ Each writer writes the file first to a temporary file beside it, which then repl
 
 A write goes in this order:
 
-1. The writer looks at up to 1,000 files of that form beside the license, counting the ones it leaves in place. It removes the regular files among them that no other writer holds open, such as one that an earlier write could not remove.
+1. The writer looks at up to 1,000 files of that form beside the license, and then stops looking. The files it leaves in place count toward the 1,000 too. It removes the regular files among them that no other writer holds open, such as one that an earlier write could not remove.
 2. It makes the temporary file as a new file, and keeps it open until it is in place.
 3. It writes the license to the temporary file.
 4. The temporary file replaces the license file.
@@ -815,7 +826,7 @@ On Linux and macOS, telling a file that another writer holds from one left behin
 - `DOTNET_SYSTEM_IO_DISABLEFILELOCKING` is set;
 - the license is on a network file system.
 
-That write then fails and must be done again; the server tries again at its hourly check. Keep the license on a local file system.
+That write then fails and must be done again; the server tries again at its hourly check (see [Servers activated with elm-service](../how-to/renew-a-server-license.md#servers-activated-with-elm-service)). Keep the license on a local file system.
 
 #### The check at the start
 
@@ -849,7 +860,7 @@ The `jti` of the server license is also the value of the `ELM-Server-License` he
 | File or folder | Where | What it holds | Copy or delete |
 | --- | --- | --- | --- |
 | `installation.key` | The installation key's folder | The device's installation key, a P-256 private key. | Do not copy it. Do not delete it while an activation, a lease, a borrow, or a server pin depends on it. |
-| `activation.json` and `activation.lock` | The installation key's folder | The kept activation. `activation.lock` lets one process at a time send activation requests. | Do not copy it. Delete it only after the activation is deactivated, or when an administrator has deactivated it. |
+| `activation.json` and `activation.lock` | The installation key's folder | The kept activation. `activation.lock` lets one process at a time send activation requests. | Do not copy `activation.json`. Delete `activation.json` only after the activation is deactivated, or when an administrator has deactivated it. |
 | `borrows/` | A folder in the installation key's folder | One file per borrowed lease, `<lease ID>.json`. | A copy is of no use on another device. Deleting a file loses the borrow on this device after a restart. |
 | `servers/` | A folder in the installation key's folder | One file per `elm-server` URL. | It holds no secret. Deleting a file makes the client accept the next server license it sees at that URL. |
 | `clock` | The installation key's folder, in the cases listed under [`clock`](#clock) | The clock state of the clock guard: the last time seen, signed with the installation key. | Deleting or editing it lets the clock be set back as far as the `iat` of the token being verified, and no further. |
@@ -872,8 +883,8 @@ The `jti` of the server license is also the value of the `ELM-Server-License` he
   - the `jti` of requests that got no answer;
   - a waiting offline request;
   - a deactivation proof not yet handed in.
-- Do not copy it: with the key, a copy is a clone.
-- Delete it only after the activation is deactivated, or when an administrator has deactivated it: an activation request without the last `seq` looks like a clone.
+- Do not copy `activation.json`: with the key, a copy is a clone.
+- Delete `activation.json` only after the activation is deactivated, or when an administrator has deactivated it: an activation request without the last `seq` looks like a clone.
 - A damaged file makes `Check` return `ELM_MALFORMED`.
 - `activation.lock` holds nothing and is made again when it is needed.
 
@@ -892,7 +903,7 @@ The `jti` of the server license is also the value of the `ELM-Server-License` he
 - The normalized form is the one a proof signs in `htu` (see [Device protocol](device-protocol.md#the-target-url-in-htu)):
   - scheme and host in lowercase;
   - no default port;
-  - percent-encodings in uppercase;
+  - the path with `.` and `..` segments resolved, percent-encoded unreserved characters decoded, and the remaining percent-encodings in uppercase;
   - no query or fragment.
 - So `https://Licenses.Example:443/` becomes `https://licenses.example/`.
 - The file holds the normalized URL, and the license ID and the server key ID the client accepted first for that URL.

@@ -200,8 +200,20 @@ UTF-8 で保存し直してから、もう一度コマンドを実行する。
 | --- | --- | --- |
 | `0` | 成功 | コマンドが求められたことをした。`elm log verify` は、ログが壊れていなければ、警告があっても 0 を返す |
 | `1` | 検証の失敗 | ライセンスファイルやログの検証に失敗した。または、サーバー、`elm-service`、ID プロバイダーがリクエストを拒否したか、エラーを返した |
-| `2` | 不正な入力 | 引数、オプション、値が間違っているか足りない。ファイルがない、読めない、大きすぎる、UTF-8 のテキストでない、または `--force` なしで出力先がすでにある。パスフレーズ、ライセンスキー、信頼する鍵、資格情報のどれかが見つからない |
-| `3` | ネットワークのエラー | サーバー、`elm-service`、ID プロバイダーに接続できない、リクエストがタイムアウトした、または（`elm server`、`elm offline process`、`elm admin` では）レスポンスを読めないか、レスポンスが `elm` の読むサイズより大きい |
+| `2` | 不正な入力 | 入力が間違っているか足りない（表の下の一覧を参照） |
+| `3` | ネットワークのエラー | 接続できないか、レスポンスを使えない（表の下の一覧を参照） |
+
+終了コード `2` は、次のどれかを示す。
+
+- 引数、オプション、値が間違っているか足りない。
+- ファイルがない、読めない、大きすぎる、UTF-8 のテキストでない、または `--force` なしで出力先がすでにある。
+- パスフレーズ、ライセンスキー、信頼する鍵、資格情報のどれかが見つからない。
+
+終了コード `3` は、次のどれかを示す。
+
+- サーバー、`elm-service`、ID プロバイダーに接続できない。
+- リクエストがタイムアウトした。
+- `elm server`、`elm offline process`、`elm admin` では、レスポンスを読めないか、レスポンスが `elm` の読むサイズより大きい。
 
 `elm` が[エラーコード](error-codes.md)を表示したときは、終了コードはそのエラーコードで決まる。
 
@@ -209,8 +221,8 @@ UTF-8 で保存し直してから、もう一度コマンドを実行する。
 | --- | --- |
 | `ELM_NETWORK_ERROR` | `3` |
 | 下の 4 つのメッセージのどれかの `ELM_MALFORMED` | `3` |
-| それ以外のコード。`elm` が自分で行った検証によるものでも、サーバーや `elm-service` のレスポンスによるものでも同じ | `1` |
 | `elm license issue` が、ライセンスを書き出す前に行う検証で出たコード | `2` |
+| それ以外のコード。`elm` が自分で行った検証によるものでも、サーバーや `elm-service` のレスポンスによるものでも同じ | `1` |
 
 `ELM_MALFORMED` の次の 4 つのメッセージは、レスポンスが `elm` の読むサイズより大きいことを示す。
 
@@ -285,7 +297,12 @@ elm key certify --root <file> --public <file> --out <file> [options]
 elm key thumbprint <public-key-file>
 ```
 
-ルート鍵や署名鍵などの公開鍵の、鍵 ID（`kid`、JWK のサムプリント）を表示する。`--revoked` に渡す鍵 ID を調べるときや、鍵のファイルを、`elm license inspect` が証明書やライセンスに表示する `kid` と照らし合わせるときに使う。インストール鍵には公開鍵のファイルがないので、`--bind-key` に渡すサムプリントはこのコマンドでは得られない。[紐付けに使う値の入手先](#紐付けに使う値の入手先)を参照。
+ルート鍵や署名鍵などの公開鍵の、鍵 ID（`kid`、JWK のサムプリント）を表示する。次のときに使う。
+
+- `--revoked` に渡す鍵 ID を調べるとき。
+- 鍵のファイルを、`elm license inspect` が証明書やライセンスに表示する `kid` と照らし合わせるとき。
+
+インストール鍵には公開鍵のファイルがないので、`--bind-key` に渡すサムプリントはこのコマンドでは得られない。[紐付けに使う値の入手先](#紐付けに使う値の入手先)を参照。
 
 | オプションまたは引数 | 値 | 既定 | 必須 | 意味 |
 | --- | --- | --- | --- | --- |
@@ -430,17 +447,21 @@ elm license verify <license-file> --product <id> [options]
 
 各リクエストは、送ってから 30 秒以内に、本文を含むレスポンスの全体が届かなければタイムアウトする。
 
+### コマンドを実行するユーザー
+
 `elm server` のコマンドは、`elm-server` を動かしているユーザーで実行する。コマンドは、サーバーのデータフォルダーから管理者トークンを読む。
 
-- Linux と macOS では、このフォルダーを開けるのはサーバーのユーザーと root だけだ。たとえば `sudo -u <server user> <full path of elm> server status --product <id>` のように実行する（`elm` のフルパスについては後で述べる）。これらの管理のコマンドは root でも実行できる。[サーバーライセンスのコマンド](#サーバーライセンスのコマンド)は、次の段落のとおり、サーバーのユーザー自身で実行する必要がある。
+- Linux と macOS では、このフォルダーを開けるのはサーバーのユーザーと root だけだ。たとえば `sudo -u <server user> <full path of elm> server status --product <id>` のように実行する（フルパスにする理由は [sudo を使うとき](#sudo-を使うとき)にある）。これらの管理のコマンドは root でも実行できる。[サーバーライセンスのコマンド](#サーバーライセンスのコマンド)は、サーバーのユーザー自身で実行する必要がある。[サーバーライセンスのコマンドのフォルダーの確認](#サーバーライセンスのコマンドのフォルダーの確認)を参照。
 - Windows では、フォルダーのアクセス制御リストが Administrators グループと SYSTEM にもアクセスを許す。管理者トークンは 1 人のユーザーではなくマシンに対して保護してあるので、これらのアカウントもトークンを読める。
+
+#### サーバーライセンスのコマンドのフォルダーの確認
 
 OS を問わず、[サーバーライセンスのコマンド](#サーバーライセンスのコマンド)は、サーバーのユーザー自身で実行する。これらのコマンドはサーバーのインストール鍵も読む。その前に、サーバーと同じようにデータフォルダーを確かめる（[サーバーが受け付けるフォルダー](server-configuration.md#サーバーが受け付けるフォルダー)）。
 
 - フォルダーの所有者は、コマンドを実行するユーザーか、Linux と macOS では root、Windows では Administrators グループか SYSTEM でなければならない。
 - フォルダーとその上のすべてのフォルダーは、そのほかの確認も通らなければならない。
 
-別のユーザーで実行すると、終了コード 1 で止まる。
+次の 2 つの場合は、終了コード 1 で止まる。
 
 - Linux と macOS で、サーバーのユーザーが所有するフォルダーに対して root で実行すると、次の文で始まる行を出す。
 
@@ -456,6 +477,13 @@ OS を問わず、[サーバーライセンスのコマンド](#サーバーラ�
 
 行がデータフォルダーそのものを示すときは、行の終わりは、フォルダーを消すか制限するよう求める。ここではそうせず、サーバーのユーザーでコマンドを実行する。
 
+#### Windows のアカウント
+
+- LocalSystem で動くサーバーは、データフォルダーを作るとき、動いているアカウントである SYSTEM をアクセス制御リストに入れる。そのため、リストにあるのは Administrators グループと SYSTEM だけになる。確認は Administrators グループを通すので、管理者はこのフォルダーでコマンドを実行できる。
+- 仮想サービスアカウントや LocalService には、誰もサインインしてコマンドを実行できないので、そのどちらかで動くサーバーには、これらのコマンドを使えない。サーバーを LocalSystem か通常のユーザーアカウントで動かし、後者ならそのアカウントでコマンドを実行する。
+
+### sudo を使うとき
+
 Linux と macOS では `sudo -u <server user>` を使う。`sudo` は、既定では環境変数をコマンドに渡さない（`env_reset` の設定）。
 
 - トラストストアは、`ELM_TRUST_ROOT_KEYS` ではなく `--trust <file>` で渡す。
@@ -467,10 +495,7 @@ Linux と macOS では `sudo -u <server user>` を使う。`sudo` は、既定�
 
 サーバーのユーザーが読めるファイルと作業フォルダーを使い、コマンドが書く場所には、サーバーのユーザーが書き込めるようにする。サーバーのユーザーは、`--license` のフォルダーにファイルを作れる必要もある。コマンドは、ライセンスファイルを、隣の一時ファイルを通して書くからだ。このファイルは、データフォルダーか、そのユーザーが書き込める別のフォルダーに置く。
 
-Windows では次のようになる。
-
-- LocalSystem で動くサーバーは、データフォルダーを作るとき、動いているアカウントである SYSTEM をアクセス制御リストに入れる。そのため、リストにあるのは Administrators グループと SYSTEM だけになる。確認は Administrators グループを通すので、管理者はこのフォルダーでコマンドを実行できる。
-- 仮想サービスアカウントや LocalService には、誰もサインインしてコマンドを実行できないので、そのどちらかで動くサーバーには、これらのコマンドを使えない。サーバーを LocalSystem か通常のユーザーアカウントで動かし、後者ならそのアカウントでコマンドを実行する。
+### 管理用のソケットとパスの上限
 
 `elm server` のコマンドは、同じデータフォルダーにあるソケットのファイル `admin.sock` を通して、サーバーの[ローカルの管理 API](administration-api.md#elm-server-のローカルの管理-api) に接続する（Unix ドメインソケット。同じマシンのプログラムどうしが、ポートの代わりに接続に使うファイルだ）。ほかの経路は使わない。TCP の接続は開かず、アドレスも受け取らず、別のマシンのサーバーは管理できない。
 
@@ -500,6 +525,8 @@ error: The path of the administration socket '<path>' is <length> bytes in UTF-8
 
 サーバー自身は、そのようなフォルダーでは起動せず、終了コード 1 で終わる。
 
+### トークンが拒否されたとき
+
 コマンドが `ELM_UNAUTHORIZED` を表示したときは、`elm` が読んだ管理者トークンが、実行中のサーバーが持つものではない。読んでからリクエストを送るまでのあいだにサーバーが起動し直したか、`admin.token` が手で置き換えられたか、バックアップから戻されている。次のようにする。
 
 1. コマンドをもう一度実行する。`elm` はトークンを読み直す。
@@ -519,12 +546,14 @@ error: The path of the administration socket '<path>' is <length> bytes in UTF-8
 
 | 場合 | コマンドが出す行 | 終了コード | すること |
 | --- | --- | --- | --- |
-| フォルダーに読める管理者トークンがない。指定したフォルダーがサーバーのものではない、サーバーがサーバーライセンスを持って起動したことがない（サーバーは、ライセンスの検証が通ってからトークンを作る）、またはコマンドを実行しているユーザーがトークンを読めない | `error: The administrator token cannot be read in '<folder>'. Run elm server as the server's user, on its machine.` | 2 | サーバーの `dataDirectory` が既定のものでなければ、`--data` でそのフォルダーを指定する。または、サーバーを起動するか、サーバーのユーザーでコマンドを実行する |
+| フォルダーに読める管理者トークンがない。指定したフォルダーがサーバーのものではないため | `error: The administrator token cannot be read in '<folder>'. Run elm server as the server's user, on its machine.` | 2 | サーバーの `dataDirectory` が既定のものでなければ、`--data` でそのフォルダーを指定する |
+| フォルダーに読める管理者トークンがない。サーバーがサーバーライセンスを持って起動したことがないため（サーバーは、ライセンスの検証が通ってからトークンを作る） | `error: The administrator token cannot be read in '<folder>'. Run elm server as the server's user, on its machine.` | 2 | サーバーを起動する |
+| フォルダーに読める管理者トークンがない。コマンドを実行しているユーザーがトークンを読めないため | `error: The administrator token cannot be read in '<folder>'. Run elm server as the server's user, on its machine.` | 2 | サーバーのユーザーでコマンドを実行する |
 | フォルダーに `admin.sock` がない。サーバーが実行中ではない | `error: The server cannot be reached: the administration socket '<path>' does not exist.` | 3 | サーバーを起動する。または、サーバーの `dataDirectory` が既定のものでなければ、`--data` でそのフォルダーを指定する |
 | 接続に失敗した、または、リクエストから 30 秒以内に、本文を含むレスポンスの全体が届かない。強制終了されたサーバーが残したソケットのファイルは、接続を拒否する | `error: The server cannot be reached: <reason>` | 3 | 理由によって違う。表の下の説明を参照 |
 | 成功でもエラーでも、レスポンスの本文が 64 MiB より大きい | `error: ELM_MALFORMED: The server's administration API answered with a body larger than 67108864 bytes.` | 3 | コマンドによって違う。表の下の説明を参照 |
 | 成功でもエラーでも、レスポンスの本文が JSON でない。または、`status`、`leases`、`reload` の成功のレスポンスが、JSON だがそのコマンドのレスポンスの形でない | `error: The server answered <status> with a body that is not JSON.` または `error: The server answered <status> with a body that is not the answer asked for.` | 3 | そのフォルダーの `admin.sock` で待ち受けているのは、このリリースの `elm-server` ではない。`--data` か `--product` がサーバーのフォルダーを指していることと、`elm` と `elm-server` が同じリリースのものであることを確かめる。そのあと、サーバーを再起動する |
-| サーバーが管理者トークンを拒否した（`401`） | `error: ELM_UNAUTHORIZED: The administrator token is missing or wrong.` | 1 | コマンドをもう一度実行する。上の説明を参照 |
+| サーバーが管理者トークンを拒否した（`401`） | `error: ELM_UNAUTHORIZED: The administrator token is missing or wrong.` | 1 | [トークンが拒否されたとき](#トークンが拒否されたとき)を参照 |
 | エラーコードのある、そのほかのエラーのレスポンス | `error: <code>: <reason>` | 1 | [エラーコード](error-codes.md)の、そのコードの行を参照 |
 | 本文が JSON か空で、エラーコードのないエラーのレスポンス | `error: The server's administration API answered <status>.` | 1 | そのフォルダーの `admin.sock` で待ち受けているのは、このリリースの `elm-server` ではない。`--data` か `--product` がサーバーのフォルダーを指していることを確かめ、サーバーと同じリリースの `elm` を使う |
 
@@ -593,7 +622,32 @@ elm server release <lease-id> (--data <folder> | --product <id>) [options]
 | `--trust` | ファイルのパス | `ELM_TRUST_ROOT_KEYS` | いいえ | 信頼するルート公開鍵のファイル。複数を指定するときは繰り返す |
 | `--revoked` | 鍵 ID | — | いいえ | 失効した鍵 ID。複数を指定するときは繰り返す |
 
-新しいライセンスファイルを書いたとき、サーバーが実行中なら、コマンドはサーバーの[ローカルの管理 API](administration-api.md#elm-server-のローカルの管理-api) にファイルの読み直しを求める。サーバーが止まっていれば、サーバーは起動するときにファイルを読む。下のどの場合も、ファイルは書かれていて、エラーは標準エラー出力の 1 行で、終了コードは 1 だ。
+新しいライセンスファイルを書いたとき、サーバーが実行中なら、コマンドはサーバーの[ローカルの管理 API](administration-api.md#elm-server-のローカルの管理-api) にファイルの読み直しを求める。サーバーが止まっていれば、サーバーは起動するときにファイルを読む。`--license` が、フォルダーを指定したサーバーの設定 `license` であれば、そのサーバーは、次に起動するとき、または `elm server reload` のときに、書かれたファイルを読む。
+
+`deactivate`、`deactivate-proof`、`activate-request`、`refresh-request` は、最初に同じ API にサーバーの状態を問い合わせる。コマンドの処理のどこで状態の問い合わせと読み直しのリクエストが入るかを、次の図に示す。
+
+```mermaid
+flowchart TD
+    Start{"コマンドは deactivate、deactivate-proof、activate-request、refresh-request のどれか？"}
+    Start -->|"はい"| Status["サーバーの状態を問い合わせる"]
+    Start -->|"いいえ"| Work["コマンドの処理"]
+    Status -->|"サーバーは実行中でないとみなした"| Work
+    Status -->|"状態が返った。サーバーは動いている"| Which{"どのコマンドか。サーバーはオンラインでライセンスのトークンの更新をしているか？"}
+    Which -->|"deactivate か deactivate-proof"| Running["終了コード 1 で止まる"]
+    Which -->|"activate-request か refresh-request で、サーバーがオンラインで更新している"| Running
+    Which -->|"activate-request か refresh-request で、更新していない"| Work
+    Status -->|"ほかのレスポンスや失敗"| Stop["止まり、何も書かない。終了コード 1 か 3"]
+    Work --> Written{"新しいライセンスファイルを書いたか？"}
+    Written -->|"いいえ"| Done["終わり"]
+    Written -->|"はい"| Reload["サーバーにファイルの読み直しを求める"]
+    Reload -->|"管理者トークンがない、admin.sock がない、または接続が拒否された"| NotRunning["サーバーは実行中でなく、起動するときにライセンスを読むと表示する。終了コード 0"]
+    Reload -->|"サーバーが書いたファイルを読み直した"| Done
+    Reload -->|"ほかのレスポンスや失敗"| Failed["ファイルは書かれたまま。エラーの行は 1 つ。終了コード 1 か 3"]
+```
+
+#### 読み直しが確かめられないとき
+
+下のどの場合も、ファイルは書かれていて、エラーは標準エラー出力の 1 行で、終了コードは 1 だ。
 
 | 読み直しのリクエストへのレスポンス | コマンドが出す行 | すること |
 | --- | --- | --- |
@@ -607,30 +661,14 @@ elm server release <lease-id> (--data <folder> | --product <id>) [options]
 1. `elm server reload` を実行する。このとき `elm` は管理者トークンを読み直す。
 2. 同じコードがまた出るなら、`admin.token` は実行中のサーバーのものではない（手で置き換えられたか、バックアップから戻されている）。サーバーを再起動する。サーバーは新しいトークンを書き、ライセンスファイルを読む。
 
-`--license` が、フォルダーを指定したサーバーの設定 `license` であれば、そのサーバーは、次に起動するとき、または `elm server reload` のときに、書かれたファイルを読む。
+#### 状態の問い合わせや読み直しのリクエストが失敗したとき
 
-`deactivate`、`deactivate-proof`、`activate-request`、`refresh-request` は、最初に同じ API にサーバーの状態を問い合わせる。コマンドの処理のどこで状態の問い合わせと読み直しのリクエストが入るかを、次の図に示す。
-
-```mermaid
-flowchart TD
-    Start{"コマンドは deactivate、deactivate-proof、activate-request、refresh-request のどれか？"}
-    Start -->|"はい"| Status["サーバーの状態を問い合わせる"]
-    Start -->|"いいえ"| Work["コマンドの処理"]
-    Status -->|"状態が返った、またはサーバーは実行中でないとみなした"| Work
-    Status -->|"ほかのレスポンスや失敗"| Stop["止まり、何も書かない。終了コード 1 か 3"]
-    Work --> Written{"新しいライセンスファイルを書いたか？"}
-    Written -->|"いいえ"| Done["終わり"]
-    Written -->|"はい"| Reload["サーバーにファイルの読み直しを求める"]
-    Reload -->|"管理者トークンがない、admin.sock がない、または接続が拒否された"| NotRunning["サーバーは実行中でなく、起動するときにライセンスを読むと表示する。終了コード 0"]
-    Reload -->|"サーバーが書いたファイルを読み直した"| Done
-    Reload -->|"ほかのレスポンスや失敗"| Failed["ファイルは書かれたまま。エラーの行は 1 つ。終了コード 1 か 3"]
-```
-
-この問い合わせと、ファイルを書いたあとの読み直しのリクエストは、状態も読み直しのレスポンスも得られないとき、次のどれかになる。
+状態の問い合わせと、ファイルを書いたあとの読み直しのリクエストは、状態も読み直しのレスポンスも得られないとき、次のどれかになる。
 
 | 場合 | コマンドの動作 | コマンドが出す行 | 終了コード |
 | --- | --- | --- | --- |
-| フォルダーに読める管理者トークンがない、フォルダーに `admin.sock` がない、または `admin.sock` への接続が拒否された（強制終了されたサーバーが残したソケットのファイル） | サーバーは実行中でないとみなす。状態の問い合わせのあとなら、コマンドは処理を続ける | 状態の問い合わせのあとは、なし。ファイルを書いたあとは、標準出力に `The server is not running; it reads the license when it starts.` | コマンドの処理の結果による。ファイルを書いたあとは 0 |
+| 状態の問い合わせで、フォルダーに読める管理者トークンがない、フォルダーに `admin.sock` がない、または `admin.sock` への接続が拒否された（強制終了されたサーバーが残したソケットのファイル） | サーバーは実行中でないとみなし、処理を続ける | なし | コマンドの処理の結果による |
+| ファイルを書いたあとの読み直しのリクエストで、同じ 3 つの場合 | サーバーは実行中でないとみなす | 標準出力に `The server is not running; it reads the license when it starts.` | 0 |
 | 接続がほかの理由で失敗した、または、レスポンスが最後まで届く前に接続が終わった。どちらも同じ行になる | 止まる | `error: The server's administration API gave no whole answer.` | 3 |
 | 何かが接続を受け付けたが、リクエストから 30 秒以内に、本文を含むレスポンスが最後まで返らない | 止まる | `error: The server's administration API did not answer in time.` | 3 |
 | 成功でもエラーでも、レスポンスの本文が 64 MiB より大きい | 止まる | `error: ELM_MALFORMED: The server's administration API answered with a body larger than 67108864 bytes.` | 3 |
@@ -638,14 +676,14 @@ flowchart TD
 | 状態の問い合わせに、`ELM_UNAUTHORIZED` など、コードのあるエラーが返った | 止まる | `error: <code>: <reason>` | 1 |
 | 状態の問い合わせに、状態ではなく、エラーコードもないレスポンスが返った | 止まる | `error: The server's administration API answered <status>.` | 1 |
 
-状態の問い合わせで止まったコマンドは、何も書かない。ファイルを書いたあとは、終了コード 3 のどの行でも、その行に続けて `The license file is written; the server did not confirm a reload.` が出る。読み直しのリクエストへのレスポンスのうち終了コード 1 になるものは、上の表にある。
+状態の問い合わせで止まったコマンドは、何も書かない。ファイルを書いたあとは、終了コード 3 のどの行でも、その行に続けて `The license file is written; the server did not confirm a reload.` が出る。読み直しのリクエストへのレスポンスのうち終了コード 1 になるものは、[読み直しが確かめられないとき](#読み直しが確かめられないとき)にある。
 
-上の表の、終了コード 3 の行と最後の行の場合は、何かがソケットのファイルで待ち受けているかもしれないので、サーバーが実行中かもしれない。次のようにする。
+この表の、終了コード 3 の行と最後の行の場合は、何かがソケットのファイルで待ち受けているかもしれないので、サーバーが実行中かもしれない。次のようにする。
 
 - `deactivate` と `deactivate-proof` では、サーバーを止めて、コマンドをもう一度実行する。
 - ほかのコマンドでは、コマンドをもう一度実行し、同じ行がまた出るなら、サーバーを再起動する。
 
-`ELM_UNAUTHORIZED` については、[elm server](#elm-server) の冒頭を参照。
+`ELM_UNAUTHORIZED` については、[トークンが拒否されたとき](#トークンが拒否されたとき)を参照。
 
 ### サーバーライセンスのライセンスキー
 
@@ -755,7 +793,7 @@ elm server deactivate --product <id> --service <url> [options]
 elm server activate-request --product <id> --out <file> [options]
 ```
 
-`elm offline process` に渡す、オフラインのアクティベーションのリクエストファイル（`.elmreq`）を書く。実行中のサーバーがオンラインでライセンスのトークンの更新をしているあいだは、終了コード 1 で止まる。ライセンスキーは `ELM_LICENSE_KEY` から読むか、尋ねる（[サーバーライセンスのライセンスキー](#サーバーライセンスのライセンスキー)）。[サーバーライセンスのコマンドのオプション](#サーバーライセンスのコマンド)もとる。
+`elm offline process` に渡す、オフラインのアクティベーションのリクエストファイル（`.elmreq`）を書く。実行中のサーバーがオンラインでライセンスのトークンの更新をしているあいだは、終了コード 1 で止まる。これは、設定 [`service.url`](server-configuration.md#service) があり、データフォルダーにアクティベーションがあるサーバーが動いているあいだのことだ。ライセンスキーは `ELM_LICENSE_KEY` から読むか、尋ねる（[サーバーライセンスのライセンスキー](#サーバーライセンスのライセンスキー)）。[サーバーライセンスのコマンドのオプション](#サーバーライセンスのコマンド)もとる。
 
 リクエストファイルはライセンスキーを含む。
 
@@ -776,7 +814,7 @@ elm server activate-request --product <id> --out <file> [options]
 elm server refresh-request --product <id> --out <file> [options]
 ```
 
-`elm offline process` に渡す、オフラインのトークンの更新のリクエストファイル（`.elmreq`）を書く。実行中のサーバーがオンラインでライセンスのトークンの更新をしているあいだは、終了コード 1 で止まる。[サーバーライセンスのコマンドのオプション](#サーバーライセンスのコマンド)もとる。
+`elm offline process` に渡す、オフラインのトークンの更新のリクエストファイル（`.elmreq`）を書く。実行中のサーバーがオンラインでライセンスのトークンの更新をしているあいだは、[`elm server activate-request`](#elm-server-activate-request) に書いたとおり、終了コード 1 で止まる。[サーバーライセンスのコマンドのオプション](#サーバーライセンスのコマンド)もとる。
 
 | オプション | 値 | 既定 | 必須 | 意味 |
 | --- | --- | --- | --- | --- |
@@ -841,12 +879,7 @@ error: ELM_MALFORMED: The answer of <URL> is larger than 262144 bytes.
 error: The device code expired before the sign-in was approved.
 ```
 
-こうした失敗のとき、`elm admin logout` は次のように動く。
-
-1. `The refresh token was not revoked: ` のあとにそのメッセージを続けた 1 行を、`error:` を付けずに標準エラー出力に書く。
-2. それでもログインを消す。
-3. 標準出力に `Signed out.` を書く。
-4. 終了コード 0 で終わる。
+`elm admin logout` でのこうした失敗については、[elm admin logout](#elm-admin-logout) を参照。
 
 ### elm admin login
 
@@ -870,13 +903,23 @@ elm admin logout
 
 このコマンドにはオプションがない。
 
+失効のリクエストが、[elm admin](#elm-admin) に挙げたどれかの形で失敗したとき、`elm admin logout` は次のように動く。
+
+1. `The refresh token was not revoked: ` のあとにそのメッセージを続けた 1 行を、`error:` を付けずに標準エラー出力に書く。
+2. それでもログインを消す。
+3. 標準出力に `Signed out.` を書く。
+4. 終了コード 0 で終わる。
+
 ### elm admin request
 
 ```text
 elm admin request <METHOD> <path> [--body <file>] [--url <url>]
 ```
 
-管理 API を 1 回呼び出し、成功したレスポンスの本文を標準出力に書く。本文が改行で終わらなければ、最後に改行を書く（空の本文では何も書かない）。それ以外のレスポンスの本文は標準エラー出力に書き、終了コード 1 で終わる。
+管理 API を 1 回呼び出す。
+
+- 成功したレスポンスの本文は標準出力に書く。本文が改行で終わらなければ、最後に改行を書く。空の本文では何も書かない。
+- それ以外のレスポンスの本文は標準エラー出力に書き、終了コード 1 で終わる。
 
 | オプションまたは引数 | 値 | 既定 | 必須 | 意味 |
 | --- | --- | --- | --- | --- |
@@ -971,8 +1014,13 @@ elm log verify <files>... [options]
 | `--stream` | `usage`、`borrows` | `usage` | いいえ | 検証するログ。利用ログか借用の記録か |
 | `--trust` | ファイルのパス | `ELM_TRUST_ROOT_KEYS` | いいえ | 信頼するルート公開鍵のファイル。複数を指定するときは繰り返す |
 | `--revoked` | 鍵 ID | — | いいえ | 失効した鍵 ID。複数を指定するときは繰り返す |
-| `--license` | サーバーライセンスの ID | — | いいえ | 各ファイルに署名しているはずのサーバーライセンス。ほかのサーバーライセンスが 1 行でも署名したファイルと、`elm-service` のファイルはエラーになる |
+| `--license` | サーバーライセンスの ID | — | いいえ | 各ファイルに署名しているはずのサーバーライセンス（表の下を参照） |
 | `--json` | — | オフ | いいえ | 結果を JSON で書く |
+
+`--license` を指定すると、次のファイルはエラーになる。
+
+- ほかのサーバーライセンスが 1 行でも署名したファイル。
+- `elm-service` のファイル。
 
 出力には、ファイルごとに、署名した鍵のサーバーライセンスのすべてか、`elm-service` が出る。形は[利用ログの検証](logs.md#利用ログの検証)にある。
 

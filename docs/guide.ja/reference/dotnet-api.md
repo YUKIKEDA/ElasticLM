@@ -69,11 +69,11 @@ sidebar_position: 9
 | `LeaseExpectation` | レコード | リースが対象としていなければならないもの。`ProductId` と `InstallationKeyThumbprint`。 |
 | `LeaseVerificationResult` | 抽象レコード | リースの確認の結果。`Valid` の場合は `VerifiedLease`（`Lease`）を、`Invalid` の場合は `LicenseError`（`Error`）を持つ。 |
 | `LeaseVerifier` | クラス | オンプレミスのサーバーか `elm-service` から受け取ったリーストークンを確かめる。[後述](#leaseverifier)。 |
-| `LicensedFeature` | レコード | 検証したライセンスの機能。`Id`、`VersionRange`（すべてのバージョンなら `null`）、`Seats`（サーバーライセンスだけ）、`ExpiresAt`（機能自体の有効期限、または `null`）。メソッド `CoversVersion` は表の下で説明する。 |
+| `LicensedFeature` | レコード | 検証したライセンスの機能。メンバーは表の下に挙げる。 |
 | `LicenseError` | レコード | 確認に失敗した理由。`Code`、`Message`、`WireName`。 |
 | `LicenseKind` | 列挙型 | ライセンスの種類。`Standard`、`Trial`、`Server` のいずれか。 |
-| `LicenseRequirement` | レコード構造体 | アプリがライセンスに求めること。`ProductId`、`Kind`、`FeatureId`（`null` なら機能を確かめない）、`FeatureVersion`（`major.minor[.patch]`。`null` ならバージョンを確かめない）、`Installation`（デバイスに紐付かないライセンスだけを使うアプリでは `null`）。オプションで無効にしない限り、`Standard` はトライアルも受け入れる。 |
-| `LicenseVerificationResult` | 抽象レコード | `LicenseVerifier.Verify` の結果。`Valid` の場合は、`VerifiedLicense`（`License`）と、有効期限を過ぎて猶予期間内にあるかどうか（`InGracePeriod`）を持つ。`Invalid` の場合は、最初に失敗した確認の `LicenseError`（`Error`）を持つ。 |
+| `LicenseRequirement` | レコード構造体 | アプリがライセンスに求めること。メンバーは表の下に挙げる。 |
+| `LicenseVerificationResult` | 抽象レコード | `LicenseVerifier.Verify` の結果。`Valid` と `Invalid` の 2 つの場合があり、表の下で説明する。 |
 | `LicenseVerifier` | クラス | ライセンスファイルをオフラインで検証する。[後述](#licenseverifier)。 |
 | `LicenseVerifierOptions` | クラス | `LicenseVerifier` と `LeaseVerifier` のオプション。[後述](#licenseverifier)。 |
 | `MachineFingerprint` | 静的クラス | `Compute` は、製品ごとのこのマシンのフィンガープリントを返す。それぞれ小文字の 16 進数 32 文字だ。OS がマシン ID を返さないとき（たとえば `/etc/machine-id` のないコンテナ）は空のリストを返す。OS の ID はプロセスごとに 1 回だけ読む。 |
@@ -81,8 +81,39 @@ sidebar_position: 9
 | `StatelessClockGuard` | クラス | 状態を持たない時刻巻き戻し対策で、`StatelessClockGuard.Instance` として使う。どの時刻も受け入れるので、時計を戻しても検出しない。それでも、未来に発行されたトークンは検証側が拒否する。 |
 | `TokenTypes` | 静的クラス | `typ` ヘッダーの値を定数で持つ。`KeyCertificate`（`elm-cert+jws`）、`License`（`elm-license+jws`）、`Lease`（`elm-lease+jws`）、`Proof`（`elm-proof+jws`）、`ActivationRequest`（`elm-actreq+jws`）、`DeactivationProof`（`elm-deact+jws`）、`Log`（`elm-log+jws`）。 |
 | `TrustStore` | クラス | アプリが信頼するベンダーのルート鍵と、失効させた鍵 ID。[後述](#truststore)。 |
-| `VerifiedLease` | クラス | すべての確認に通ったリーストークン。各 ID、機能、シート数、紐付いたインストール鍵、借用かどうか、シーケンス番号、応えたリクエストのプルーフの `jti`（`AnsweredProofId`）、発行時刻、有効期限、トークンそのものを持つ。作れるのは `LeaseVerifier` だけだ。 |
+| `VerifiedLease` | クラス | すべての確認に通ったリーストークン。作れるのは `LeaseVerifier` だけだ。持つものは表の下に挙げる。 |
 | `VerifiedLicense` | クラス | すべての確認に通ったライセンス。クレームを型付きで持つ。クレームは表の下に挙げる。作れるのは `LicenseVerifier` だけなので、これを持つコードは確認に通ったと分かる。 |
+
+`LicensedFeature` のメンバー:
+
+- `Id`。
+- `VersionRange`: すべてのバージョンなら `null`。
+- `Seats`: サーバーライセンスだけ。
+- `ExpiresAt`: 機能自体の有効期限、または `null`。
+- `CoversVersion`: 下で説明する。
+
+`LicenseRequirement` のメンバー:
+
+- `ProductId`。
+- `Kind`。オプションで無効にしない限り、`Standard` はトライアルも受け入れる。
+- `FeatureId`: `null` なら機能を確かめない。
+- `FeatureVersion`: `major.minor[.patch]`。`null` ならバージョンを確かめない。
+- `Installation`: デバイスに紐付かないライセンスだけを使うアプリでは `null`。
+
+`LicenseVerificationResult` の場合:
+
+- `Valid` は、`VerifiedLicense`（`License`）と、有効期限を過ぎて猶予期間内にあるかどうか（`InGracePeriod`）を持つ。
+- `Invalid` は、最初に失敗した確認の `LicenseError`（`Error`）を持つ。
+
+`VerifiedLease` が持つもの:
+
+- 各 ID、機能、シート数。
+- 紐付いたインストール鍵。
+- 借用かどうか。
+- シーケンス番号。
+- 応えたリクエストのプルーフの `jti`（`AnsweredProofId`）。
+- 発行時刻と有効期限。
+- トークンそのもの。
 
 `LicensedFeature.CoversVersion(string version)`:
 
@@ -128,7 +159,9 @@ sidebar_position: 9
 
 | コンストラクター | 引数 |
 | --- | --- |
-| `LicenseVerifier` | `TrustStore trust`、`TimeProvider time`、`IClockGuard clockGuard`、`LicenseVerifierOptions? options = null`。オプションはコピーする。`null` なら既定値を使う。時刻のずれが負か 1 時間を超えるときは `ArgumentOutOfRangeException` を投げる。 |
+| `LicenseVerifier` | `TrustStore trust`、`TimeProvider time`、`IClockGuard clockGuard`、`LicenseVerifierOptions? options = null` |
+
+オプションはコピーする。`null` なら既定値を使う。コンストラクターは、時刻のずれが負か 1 時間を超えるときは `ArgumentOutOfRangeException` を投げる。
 
 | メソッド | 引数 | 戻り値 | 動作 |
 | --- | --- | --- | --- |
@@ -151,7 +184,7 @@ var requirement = new LicenseRequirement(ProductId, LicenseKind.Standard, Featur
 LicenseVerificationResult result = verifier.Verify(File.ReadAllBytes(args[1]), requirement);
 ```
 
-このサンプルは `StatelessClockGuard` を渡している。これは状態を持たないので、時計を戻しても検出しない。状態を持つ時刻巻き戻し対策（`FileClockGuard` か `InstallationClockGuard`）が何を検出し、何を検出しないかは、[時刻巻き戻しの検出と、その限界](../explanation/license-files-and-verification.md#時刻巻き戻しの検出とその限界)で説明している。
+このサンプルは `StatelessClockGuard` を渡している。これは状態を持たないので、時計を戻しても検出しない。状態を持つ時刻巻き戻し対策（`FileClockGuard` か、`ElasticLM.Client` の `InstallationClockGuard`）が何を検出し、何を検出しないかは、[時刻巻き戻しの検出と、その限界](../explanation/license-files-and-verification.md#時刻巻き戻しの検出とその限界)で説明している。
 
 ### `LeaseVerifier`
 
@@ -159,7 +192,9 @@ LicenseVerificationResult result = verifier.Verify(File.ReadAllBytes(args[1]), r
 
 | コンストラクター | 引数 |
 | --- | --- |
-| `LeaseVerifier` | `TrustStore trust`、`TimeProvider time`、`IClockGuard clockGuard`、`LicenseVerifierOptions? options = null`。時刻のずれが負か 1 時間を超えるときは `ArgumentOutOfRangeException` を投げる。 |
+| `LeaseVerifier` | `TrustStore trust`、`TimeProvider time`、`IClockGuard clockGuard`、`LicenseVerifierOptions? options = null` |
+
+コンストラクターは、時刻のずれが負か 1 時間を超えるときは `ArgumentOutOfRangeException` を投げる。
 
 | メソッド | 引数 | 戻り値 | 動作 |
 | --- | --- | --- | --- |
@@ -195,7 +230,9 @@ LicenseVerificationResult result = verifier.Verify(File.ReadAllBytes(args[1]), r
 
 | コンストラクター | 引数 |
 | --- | --- |
-| `InstallationIdentity` | `string keyThumbprint`、`IReadOnlyList<string> fingerprints`。フィンガープリントのリストは空でもよい。サムプリントが空なら `ArgumentException` を、どちらかの引数が `null` なら `ArgumentNullException` を投げる。 |
+| `InstallationIdentity` | `string keyThumbprint`、`IReadOnlyList<string> fingerprints` |
+
+フィンガープリントのリストは空でもよい。コンストラクターは、サムプリントが空なら `ArgumentException` を、どちらかの引数が `null` なら `ArgumentNullException` を投げる。
 
 | プロパティ | 型 | 説明 |
 | --- | --- | --- |
@@ -219,7 +256,9 @@ LicenseVerificationResult result = verifier.Verify(File.ReadAllBytes(args[1]), r
 
 | コンストラクター | 引数 |
 | --- | --- |
-| `FileClockGuard` | `string path`、`ECDsa? installationKey = null`。`path` のフォルダーは存在していなければならない。`path` が空なら `ArgumentException` を投げる。鍵については表の下で説明する。 |
+| `FileClockGuard` | `string path`、`ECDsa? installationKey = null` |
+
+`path` のフォルダーは存在していなければならない。コンストラクターは、`path` が空なら `ArgumentException` を投げる。
 
 鍵:
 
@@ -294,26 +333,37 @@ LicenseVerificationResult result = verifier.Verify(File.ReadAllBytes(args[1]), r
 `ActivationState` の値:
 
 - `None`: 何も保存していない。
-- `Active`。
+- `Active`: アクティベーションを保存していて、このクライアントが始まってから、または最後にライセンスファイルを保存してから、トークンの更新に失敗していない。
 - `RefreshFailing`: トークンの更新に失敗している。保存したファイルを期限まで使う。
 - `Refused`: サービスがライセンスを拒否した。失効、一時停止、または期限切れ。
 - `CloneDetected`: サービスがこのインストールの別のコピーを見つけた。自動のトークンの更新は止まる。
 
-`Refused` と `CloneDetected` でも、保存したファイルは期限まで使う。`Check` はファイルの有効期限と猶予期間が終わるまで `Valid` を返し続けるので、どうするかはアプリが決める。
+`Refused` と `CloneDetected` でも、保存したファイルは期限まで使う。`Check` はファイルの有効期限と猶予期間が終わるまで `Valid` を返し続けるので、どうするかはアプリが決める。どちらも最後の状態ではなく、次のことでまた変わる。
 
-次の図は、`ActivationClient.StateChanged` が発生する状態の変化を示す。
+状態を決めるもの。別の状態に変わるたびに `ActivationClient.StateChanged` が発生する。
+
+- `TryCreate` は、アクティベーションを保存していれば `Active`、していなければ `None` から始める。このときイベントは発生しない。
+- `ActivateAsync`、`StartTrialAsync`、`ImportResponseAsync` でライセンスファイルを保存すると、前の状態にかかわらず `Active` になる。保存したトライアルをアクティベーションで置き換えるときも、こうなる。
+- トークンの更新は、前の状態にかかわらず、その結果で状態を決める。自動のトークンの更新でも `RefreshAsync` でも同じで、下の図に示す。
+  - ライセンスファイルを保存した: `Active`。
+  - `ELM_LICENSE_REVOKED`、`ELM_LICENSE_SUSPENDED`、`ELM_EXPIRED`: `Refused`。
+  - `ELM_CLONE_DETECTED`: `CloneDetected`。自動のトークンの更新は止まる。
+  - `ELM_ACTIVATION_NOT_FOUND`: 管理者がアクティベーションを消した。保存したファイルを消し、自動のトークンの更新は止まり、状態は `None` になる。
+  - `ELM_PROOF_INVALID`: `RefreshFailing`。自動のトークンの更新は止まる。
+  - それ以外の失敗: `RefreshFailing`。
+- アクティベーションを保存しているときに、アクティベーション解除やアクティベーションにサービスが `ELM_CLONE_DETECTED` を返したときも、`CloneDetected` になる。
+- `DeactivateAsync` が成功したときと、`CreateDeactivationProofAsync` は、`None` にする。
+
+トークンの更新が決める状態:
 
 ```mermaid
-stateDiagram-v2
-    [*] --> None
-    None --> Active: アクティベーションかトライアル
-    Active --> RefreshFailing: トークンの更新に失敗する
-    RefreshFailing --> Active: トークンの更新に成功する
-    Active --> Refused: サービスがライセンスを拒否する
-    RefreshFailing --> Refused: サービスがライセンスを拒否する
-    Active --> CloneDetected: サービスが別のコピーを見つける
-    RefreshFailing --> CloneDetected: サービスが別のコピーを見つける
-    Active --> None: アクティベーション解除、または管理者がアクティベーションを消した
+flowchart TD
+    R["トークンの更新が終わる"] --> Q{"その結果"}
+    Q -->|"ライセンスファイルを保存した"| A["Active"]
+    Q -->|"ELM_LICENSE_REVOKED、ELM_LICENSE_SUSPENDED、ELM_EXPIRED"| F["Refused"]
+    Q -->|"ELM_CLONE_DETECTED"| C["CloneDetected"]
+    Q -->|"ELM_ACTIVATION_NOT_FOUND"| N["None"]
+    Q -->|"ELM_PROOF_INVALID かそれ以外の失敗"| RF["RefreshFailing"]
 ```
 
 `Lease.LastError` は、最後に失敗したリースの更新かリースの再登録のエラー、またはサーバーが確認しなかった返却のエラーだ。サーバーが引き取らなかった借用は、前のエラーを保つ。
@@ -344,7 +394,9 @@ stateDiagram-v2
 
 | コンストラクター | 引数 |
 | --- | --- |
-| `InstallationKeyStore` | `string productId`、`KeyScope scope = KeyScope.User`、`string? directory = null`（`null` ならスコープの[既定のフォルダー](../explanation/devices-and-proofs.md#鍵の保存場所)）。製品 ID が 1 から 64 文字の小文字、数字、`-` でない、またはスコープが定義されていない値なら `ArgumentException` を、製品 ID が `null` なら `ArgumentNullException` を投げる。 |
+| `InstallationKeyStore` | `string productId`、`KeyScope scope = KeyScope.User`、`string? directory = null`（`null` ならスコープの[既定のフォルダー](../explanation/devices-and-proofs.md#鍵の保存場所)） |
+
+コンストラクターは、製品 ID が 1 から 64 文字の小文字、数字、`-` でない、またはスコープが定義されていない値なら `ArgumentException` を、製品 ID が `null` なら `ArgumentNullException` を投げる。
 
 | メソッド | 引数 | 戻り値 | 動作 |
 | --- | --- | --- | --- |
@@ -383,15 +435,15 @@ stateDiagram-v2
 | --- | --- | --- | --- |
 | `TryCreate` | `ActivationClientOptions options`、`out ActivationClient? client`、`out LicenseError? error` | `bool` | インストール鍵があれば読み、マシンフィンガープリントを計算し、保存したアクティベーションを読んで、そのトークンの更新を予定する。サービスには接続しない。続きは表の下に書く。 |
 | `ActivateAsync` | `string licenseKey`、`CancellationToken cancellationToken = default` | `Task<ActivationResult>` | ライセンスキーでこのインストールをアクティベーションする。続きは表の下に書く。 |
-| `StartTrialAsync` | `CancellationToken cancellationToken = default` | `Task<ActivationResult>` | 製品のトライアルを始める。トライアルを含めて何かのアクティベーションを保存しているとき、またはアクティベーション解除のプルーフを保存しているときは、リクエストを送らずに `ELM_INVALID_STATE` を返す。ライセンスファイルが別のリクエストに応えたものであるレスポンスは、`ELM_REQUEST_MISMATCH` で失敗する。 |
+| `StartTrialAsync` | `CancellationToken cancellationToken = default` | `Task<ActivationResult>` | 製品のトライアルを始める。続きは表の下に書く。 |
 | `RefreshAsync` | `CancellationToken cancellationToken = default` | `Task<ActivationResult>` | 保存したアクティベーションのトークンを、まだ時期が来ていなくても今すぐ更新する。クライアントは、トークンの更新を始める期間に入ったときにも自分で更新する。続きは表の下に書く。 |
-| `DeactivateAsync` | `CancellationToken cancellationToken = default` | `Task<LicenseError?>` | このインストールのアクティベーションを解除する。サービスがその枠を解放し、保存したライセンスファイルを消す。インストール鍵は残る。サービスがもう持っていないアクティベーションは、解除したものとして扱う。失敗したときは何も消さない。 |
+| `DeactivateAsync` | `CancellationToken cancellationToken = default` | `Task<LicenseError?>` | このインストールのアクティベーションを解除する。サービスがその枠を解放し、保存したライセンスファイルを消す。続きは表の下に書く。 |
 | `CreateActivationRequestAsync` | `string licenseKey`、`bool renew = false`、`CancellationToken cancellationToken = default` | `Task<OfflineRequestResult>` | オフラインのアクティベーションのリクエスト（`.elmreq`）を作る。続きは表の下に書く。 |
 | `CreateRefreshRequestAsync` | `bool renew = false`、`CancellationToken cancellationToken = default` | `Task<OfflineRequestResult>` | 保存したアクティベーションの、オフラインでのトークンの更新のリクエストを作る。期限が切れるか、そのレスポンスをインポートするまでは、同じリクエストを返す。アクティベーションがなければ `ELM_INVALID_STATE` を返す。 |
-| `ImportResponseAsync` | `string response`、`CancellationToken cancellationToken = default` | `Task<ActivationResult>` | 待っているリクエストへのサービスのレスポンス（`.elmresp`、最大 256 KiB）をインポートし、オンラインのレスポンスと同じように確かめて保存する。別のリクエストへのレスポンスか、`activationId` がトークンの値と違うレスポンスなら `ELM_REQUEST_MISMATCH`、レスポンスでないテキストなら `ELM_MALFORMED` で失敗する。保存したレスポンスをもう一度インポートしても、何も変わらない。 |
-| `CreateDeactivationProofAsync` | `CancellationToken cancellationToken = default` | `Task<OfflineRequestResult>` | オフラインのアクティベーション解除のプルーフ（`.elmdeact`）を作り、保存したアクティベーションを消す。インストール鍵は残る。プルーフは保存し、`ForgetDeactivationProofAsync` を呼ぶまで同じものを返す。それまでは、アクティベーションもトライアルも拒否する。アクティベーションがなければ `ELM_INVALID_STATE` を返す。 |
+| `ImportResponseAsync` | `string response`、`CancellationToken cancellationToken = default` | `Task<ActivationResult>` | 待っているリクエストへのサービスのレスポンス（`.elmresp`、最大 256 KiB）をインポートし、オンラインのレスポンスと同じように確かめて保存する。続きは表の下に書く。 |
+| `CreateDeactivationProofAsync` | `CancellationToken cancellationToken = default` | `Task<OfflineRequestResult>` | オフラインのアクティベーション解除のプルーフ（`.elmdeact`）を作り、保存したアクティベーションを消す。続きは表の下に書く。 |
 | `ForgetDeactivationProofAsync` | `CancellationToken cancellationToken = default` | `Task<LicenseError?>` | ユーザーがサービスにプルーフを渡したあとで、保存したアクティベーション解除のプルーフを忘れ、インストールがもう一度アクティベーションできるようにする。プルーフがなければ何もしない。 |
-| `Check` | `string? featureId`、`string? version`、`LicenseKind kind = LicenseKind.Standard` | `LicenseVerificationResult` | 保存したライセンスファイルを、このインストールの鍵と現在のマシンフィンガープリントに照らしてオフラインで確かめる。呼び出すたびにファイルを読み、サービスには接続しない。何も保存していなければ `ELM_LICENSE_NOT_FOUND`、保存したファイルが壊れていれば `ELM_MALFORMED` で失敗する。`State` は見ない。`Refused` と `CloneDetected` でも、保存したファイルが検証に通るあいだは `Valid` を返す。 |
+| `Check` | `string? featureId`、`string? version`、`LicenseKind kind = LicenseKind.Standard` | `LicenseVerificationResult` | 保存したライセンスファイルを、このインストールの鍵と現在のマシンフィンガープリントに照らしてオフラインで確かめる。続きは表の下に書く。 |
 | `DisposeAsync` | なし | `ValueTask` | トークンの更新のタイマーを止め、始まっているトークンの更新をキャンセルして、それを最大 5 秒待つ。アクティベーションは残る。`StateChanged` のハンドラーから呼んでもよい。 |
 
 メソッドの補足:
@@ -407,13 +459,32 @@ stateDiagram-v2
   - それ以外のアクティベーションか、アクティベーション解除のプルーフを保存しているときは、リクエストを送らずに `ELM_INVALID_STATE` を返す。先にアクティベーションを解除する。
   - キャンセルしたリクエストは `ELM_NETWORK_ERROR` で終わる。
   - ライセンスファイルが別のリクエストに応えたものであるレスポンスは、`ELM_REQUEST_MISMATCH` で失敗し、保存したものを何も変えない。
+- `StartTrialAsync`:
+  - トライアルを含めて何かのアクティベーションを保存しているとき、またはアクティベーション解除のプルーフを保存しているときは、リクエストを送らずに `ELM_INVALID_STATE` を返す。
+  - ライセンスファイルが別のリクエストに応えたものであるレスポンスは、`ELM_REQUEST_MISMATCH` で失敗する。
 - `RefreshAsync`:
   - `ServiceUrl` がない、アクティベーションを保存していない、このデバイスの別のプロセスが 10 秒経ってもアクティベーションのロックを持っている、または 16 個のリクエストにレスポンスがなかった（待っているオフラインのリクエストは 1 つと数える）ときは、リクエストを送らずに `ELM_INVALID_STATE` を返す。
   - ライセンスファイルが別のアクティベーションのもの、保持している値より大きいシーケンス番号を持たないもの、または別のリクエストに応えたものであるレスポンスは、`ELM_REQUEST_MISMATCH` で失敗する。保存したアクティベーションは残り、状態は `RefreshFailing` になる。
+- `DeactivateAsync`:
+  - インストール鍵は残る。
+  - サービスがもう持っていないアクティベーションは、解除したものとして扱う。
+  - 失敗したときは何も消さない。
 - `CreateActivationRequestAsync`:
   - 7 日後に期限が切れるか、そのレスポンスをインポートするまでは、同じリクエストを署名し直して返す。
   - `renew` を指定すると、それより前でも新しいリクエストを作る。デバイスの時計が遅れていて、サービスが `ELM_REQUEST_EXPIRED` を返したときに使う。
   - トライアル以外のアクティベーションか、アクティベーション解除のプルーフを保存しているときは `ELM_INVALID_STATE` を返す。
+- `ImportResponseAsync`:
+  - 別のリクエストへのレスポンスか、`activationId` がトークンの値と違うレスポンスなら `ELM_REQUEST_MISMATCH` で失敗する。
+  - レスポンスでないテキストなら `ELM_MALFORMED` で失敗する。
+  - 保存したレスポンスをもう一度インポートしても、何も変わらない。
+- `CreateDeactivationProofAsync`:
+  - インストール鍵は残る。
+  - プルーフは保存し、`ForgetDeactivationProofAsync` を呼ぶまで同じものを返す。それまでは、アクティベーションもトライアルも拒否する。
+  - アクティベーションがなければ `ELM_INVALID_STATE` を返す。
+- `Check`:
+  - 呼び出すたびにファイルを読み、サービスには接続しない。
+  - 何も保存していなければ `ELM_LICENSE_NOT_FOUND`、保存したファイルが壊れていれば `ELM_MALFORMED` で失敗する。
+  - `State` は見ない。`Refused` と `CloneDetected` でも、保存したファイルが検証に通るあいだは `Valid` を返す。
 
 | プロパティまたはイベント | 型 | 説明 |
 | --- | --- | --- |
@@ -426,15 +497,25 @@ stateDiagram-v2
 | プロパティ | 型 | 既定 | 必須 | 意味 |
 | --- | --- | --- | --- | --- |
 | `ProductId` | `string` | なし | はい | 製品の `code`。1 から 64 文字の小文字、数字、`-`。インストール鍵のフォルダーの名前にもなる。 |
-| `ServiceUrl` | `Uri?` | `null` | いいえ | `elm-service` の URL。https か、テストと手元で試すためにループバックアドレスへの http（本番では https）。`null` は、サービスに一度もつながらず、オフラインのファイルだけを使うデバイス向けだ。このときオンラインの操作は `ELM_INVALID_STATE` を返し、自動ではトークンを更新しない。 |
+| `ServiceUrl` | `Uri?` | `null` | いいえ | `elm-service` の URL。https か、ループバックアドレスへの http。表の下を参照。 |
 | `Trust` | `TrustStore` | なし | はい | ベンダーのルート鍵。ライセンスファイルはこれに照らして確かめる。 |
 | `KeyScope` | `KeyScope` | `KeyScope.User` | いいえ | インストール鍵とアクティベーションを保存する場所。 |
 | `DataDirectory` | `string?` | `null` | いいえ | インストール鍵とアクティベーションを置くフォルダー。`null` ならスコープの既定のフォルダー（[鍵の保存場所](../explanation/devices-and-proofs.md#鍵の保存場所)）。 |
 | `SendClientInfo` | `bool` | `false` | いいえ | ホスト名と OS のユーザー名を送るかどうか。サービスがこれを保存するのは、ポリシーの `clientInfoStrategy` が `hostAndUser` のときだけだ。 |
-| `AppVersion` | `string?` | `null` | いいえ | 監査ログのために送るアプリのバージョン。UTF-8 で最大 64 バイトで、制御文字（U+0000 から U+001F、U+007F、U+0080 から U+009F）を含まない。ライブラリは長さだけを確かめる。制御文字を含むバージョンのリクエストは、サービスが `ELM_MALFORMED` で断る。 |
+| `AppVersion` | `string?` | `null` | いいえ | 監査ログのために送るアプリのバージョン。UTF-8 で最大 64 バイトで、制御文字を含まない。表の下を参照。 |
 | `ClockGuard` | `IClockGuard?` | `null` | いいえ | 時刻巻き戻し対策。`null` なら、インストール鍵のフォルダーにあるファイル `clock` を使い、インストール鍵で署名する `FileClockGuard` になる。 |
 | `VerifierOptions` | `LicenseVerifierOptions?` | `null` | いいえ | 検証側のオプション。`null` なら既定値。 |
 | `TimeProvider` | `TimeProvider` | `TimeProvider.System` | いいえ | 時計。リクエストにかけられる 30 秒と、Windows で `activation.json` を置き換えるときの待ち時間も、この時計で数える。表の下を参照。 |
+
+`ServiceUrl`:
+
+- ループバックアドレスへの http は、テストと手元で試すためのものだ。本番では https を使う。
+- `null` は、サービスに一度もつながらず、オフラインのファイルだけを使うデバイス向けだ。このときオンラインの操作は `ELM_INVALID_STATE` を返し、自動ではトークンを更新しない。
+
+`AppVersion`:
+
+- 含んではいけない制御文字は、U+0000 から U+001F、U+007F、U+0080 から U+009F だ。
+- ライブラリは長さだけを確かめる。制御文字を含むバージョンのリクエストは、サービスが `ELM_MALFORMED` で断る。
 
 `TimeProvider` が時刻のほかに数えるもの:
 
@@ -528,17 +609,24 @@ stateDiagram-v2
 | プロパティ | 型 | 既定 | 必須 | 意味 |
 | --- | --- | --- | --- | --- |
 | `ProductId` | `string` | なし | はい | アプリの製品 ID。1 から 64 文字の小文字、数字、`-`。 |
-| `ServerUrl` | `Uri` | なし | はい | オンプレミスのライセンスサーバーの URL。https でなければならない（たとえば `https://licenses.example:7070/`）。`LicenseKey` があるときは、`elm-service` の URL（https か、テストと手元で試すためにループバックアドレスへの http。本番では https）。 |
+| `ServerUrl` | `Uri` | なし | はい | オンプレミスのライセンスサーバーの URL。https でなければならない（たとえば `https://licenses.example:7070/`）。`LicenseKey` があるときは、`elm-service` の URL。表の下を参照。 |
 | `LicenseKey` | `string?` | `null` | いいえ | `elm-service` からリースを受けるためのライセンスキー。オンプレミスのサーバーなら `null`。キーがあるとき、クライアントはサーバーのピンを保存しない。キーはメモリにだけ持ち、リースを取得するときにだけ送る。 |
 | `Trust` | `TrustStore` | なし | はい | ベンダーのトラストストア。サーバーライセンスを、`LicenseKey` があるときはサービスのリースの鍵証明書を、これで検証する。 |
 | `ExpectedServerLicenseId` | `string?` | `null` | いいえ | サーバーが持っていなければならないサーバーライセンスの ID。`null` なら最初に見たものを受け入れ、以降はそれを求める。ID を指定すると、別のマシンに移したサーバーも、同じ ID なら受け入れる。`LicenseKey` と一緒には指定できない。 |
 | `KeyScope` | `KeyScope` | `KeyScope.User` | いいえ | インストール鍵とサーバーのピンを保存する場所。 |
 | `DataDirectory` | `string?` | `null` | いいえ | インストール鍵とピンを置くフォルダー。`null` ならスコープの既定のフォルダー（[鍵の保存場所](../explanation/devices-and-proofs.md#鍵の保存場所)）。 |
 | `SendClientInfo` | `bool` | `false` | いいえ | 新しいリースごとに、ホスト名と OS のユーザー名を送るかどうか。オンプレミスでは、サーバーの[アクセスルール](server-configuration.md#アクセスルール)の `host:` と `user:` のエントリーがこれを使う。クライアントが自分で名乗る値なので、サーバーは確かめられない。 |
-| `AppVersion` | `string?` | `null` | いいえ | 新しいリースごとに送るアプリのバージョン。UTF-8 で最大 64 バイトで、制御文字（U+0000 から U+001F、U+007F、U+0080 から U+009F）を含まない。ライブラリは長さだけを確かめる。制御文字を含むバージョンのリースのリクエストは、どちらのサーバーも `ELM_MALFORMED` で断る。 |
+| `AppVersion` | `string?` | `null` | いいえ | 新しいリースごとに送るアプリのバージョン。UTF-8 で最大 64 バイトで、制御文字を含まない。表の下を参照。 |
 | `ClockGuard` | `IClockGuard?` | `null` | いいえ | サーバーライセンスとリースのための時刻巻き戻し対策。`null` なら、インストール鍵のフォルダーにあるファイル `clock` を使い、インストール鍵で署名する `FileClockGuard` になる。 |
 | `VerifierOptions` | `LicenseVerifierOptions?` | `null` | いいえ | 検証側のオプション（時刻のずれ）。`null` なら既定値。 |
 | `TimeProvider` | `TimeProvider` | `TimeProvider.System` | いいえ | 時計。リクエストにかけられる 30 秒と、Windows でサーバーのピンのファイルを置き換えるときの待ち時間も、この時計で数える。表の下を参照。 |
+
+`LicenseKey` があるときの `ServerUrl`: https か、テストと手元で試すためにループバックアドレスへの http。本番では https を使う。
+
+`AppVersion`:
+
+- 含んではいけない制御文字は、U+0000 から U+001F、U+007F、U+0080 から U+009F だ。
+- ライブラリは長さだけを確かめる。制御文字を含むバージョンのリースのリクエストは、どちらのサーバーも `ELM_MALFORMED` で断る。
 
 `TimeProvider` が時刻のほかに数えるもの:
 

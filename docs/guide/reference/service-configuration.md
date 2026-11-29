@@ -89,12 +89,17 @@ Exit code 1 means, for example:
 - No root public keys are given.
 - The signing key's passphrase is not given.
 - The signing key or its certificates cannot be read.
-- A file is larger than its limit: `trust.rootKeys`, `signing.key`, `signing.certificates`, `tls.certificate`, and `tls.key`, with the limits in the tables below.
+- A file is larger than its limit:
+  - a `trust.rootKeys` file: 16 KiB;
+  - `signing.key`: 64 KiB;
+  - a `signing.certificates` file: 16,386 bytes;
+  - `tls.certificate`: 64 KiB;
+  - `tls.key`: 64 KiB.
 - The signing key and its certificates do not match.
 - The TLS certificate cannot be read.
 - The TLS certificate has an Extended Key Usage (the list of purposes the certificate may be used for) that does not include server authentication (`1.3.6.1.5.5.7.3.1`; OpenSSL shows it as `TLS Web Server Authentication`, Windows as `Server Authentication`).
 - A certificate after the first in the TLS certificate file is not a CA certificate.
-- On Windows, the service did not send an intermediate CA certificate of the TLS certificate file, or could not check that it sends them ([Intermediate CA certificates](#tls)).
+- On Windows, the service did not send an intermediate CA certificate of the TLS certificate file, or could not check that it sends them (see [`tls`](#tls)).
 - The database fails.
 - The usage log cannot be written.
 - The service cannot listen on `listen`. The cause is one of these:
@@ -115,8 +120,22 @@ Exit codes of `setup`:
 | Exit code | Meaning |
 | --- | --- |
 | 0 | The API key was made. |
-| 1 | The database fails: it cannot be used, its schema is newer than this version of `elm-service` or was changed differently by another version, the administrator in `bootstrapOwner` exists but is disabled or holds another role, or the key cannot be recorded. |
-| 2 | The arguments are not valid, a setting error as for the service, `bootstrapOwner` is not set, or the `database` settings cannot be used, such as a connection string that sets `Password`: the SQLite built into `elm-service` does not encrypt. |
+| 1 | The database fails. The cases are listed below the table. |
+| 2 | The arguments or the settings are not valid. The cases are listed below the table. |
+
+Exit code 1 of `setup` means one of these:
+
+- The database cannot be used.
+- Its schema is newer than this version of `elm-service`, or was changed differently by another version.
+- The administrator in `bootstrapOwner` exists but is disabled or holds another role.
+- The key cannot be recorded.
+
+Exit code 2 of `setup` means one of these:
+
+- The arguments are not valid.
+- A setting error as for the service.
+- `bootstrapOwner` is not set.
+- The `database` settings cannot be used, such as a connection string that sets `Password`: the SQLite built into `elm-service` does not encrypt.
 
 Exit codes of `backup`:
 
@@ -151,7 +170,7 @@ Before it exits with 1 or 2, `elm-service` prints the reason to standard error.
 - The file is at most 64 KiB. A key that the file does not know (for example a misspelt one) is an error. Key names are case-sensitive.
 - A value in the file may be left out, but not left empty: an empty string, or an empty or `null` entry in a list, is an error, not the default.
 - Secrets are never written in the configuration file. See [Secrets](#secrets).
-- `elm-service setup` does not need `signing.*`, `trust.*`, or the nonce secret. It uses the `database` settings and `bootstrapOwner`. `elm-service backup` uses the `database` settings only.
+- `elm-service setup` does not need `signing.*`, `trust.*`, or the [nonce secret](#nonce). It uses the `database` settings and `bootstrapOwner`. `elm-service backup` uses the `database` settings only.
 - A setting error stops `elm-service` before it starts, and it prints the reason. The exit codes are in [Command line and exit codes](#command-line-and-exit-codes).
 
 ### Environment variable names
@@ -205,7 +224,7 @@ The service works as `elm-server` does in these points. See [Intermediate CA cer
 - It has the same OCSP stapling on Linux.
 - It uses the same certificate store of intermediate CAs on Windows.
 - On Windows, it makes the same check at each start that the intermediates are sent, and answers no request until the check ends.
-- When one is not sent or the check gets no answer, it stops with exit code 1 and the same messages, without `error:` before them.
+- On Windows, when one is not sent or the check gets no answer, it stops with exit code 1 and the same messages, without `error:` before them ([When the check stops the start](server-configuration.md#when-the-check-stops-the-start)).
 - What to check when every start stops this way is the same as for `elm-server`.
 
 ## `database`
@@ -224,13 +243,16 @@ Host=db.example.com;Port=5432;Database=elm;Username=elm;Password=example-passwor
 
 ### PostgreSQL over a network
 
-`elm-service` reaches PostgreSQL over TLS when the server offers it. When a host of the connection string is not on this machine, `SSL Mode` must be one of these:
+`elm-service` reaches PostgreSQL over TLS when the server offers it. When a host of the connection string is not on this machine, `SSL Mode` decides whether `setup` and the service start:
 
-- `VerifyFull`: TLS, and the server's certificate must come from a trusted CA and name the host. Use this one.
-- `VerifyCA`: TLS, and the server's certificate must come from a trusted CA. The name is not checked, so another server with a certificate from the same CA is taken too.
-- `Disable`: no TLS. Use it only on a network path that you protect in another way.
-
-`setup` and the service refuse the other modes for such a host and stop with exit code 2: `Prefer` (Npgsql's default when `SSL Mode` is not set), `Allow`, and `Require`. `Prefer` and `Allow` can connect without TLS, and none of the three checks the server's certificate. Npgsql's `Require` does not check it even when `Root Certificate` is set.
+| `SSL Mode` | For a host on another machine | What the mode does |
+| --- | --- | --- |
+| `VerifyFull` | Taken. Use this one. | TLS, and the server's certificate must come from a trusted CA and name the host. |
+| `VerifyCA` | Taken. | TLS, and the server's certificate must come from a trusted CA. The name is not checked, so another server with a certificate from the same CA is taken too. |
+| `Disable` | Taken. Use it only on a network path that you protect in another way. | No TLS. |
+| `Prefer` | Refused: exit code 2. It is Npgsql's default when `SSL Mode` is not set. | It can connect without TLS, and does not check the server's certificate. |
+| `Allow` | Refused: exit code 2. | It can connect without TLS, and does not check the server's certificate. |
+| `Require` | Refused: exit code 2. | It does not check the server's certificate, even when `Root Certificate` is set. |
 
 ```mermaid
 flowchart TD
@@ -240,8 +262,23 @@ flowchart TD
     Mode -- "No: Prefer (also when not set), Allow, or Require" --> Refused["setup and the service stop with exit code 2"]
 ```
 
-- On this machine means a loopback IP address (`127.0.0.0/8` or `::1`), the name `localhost`, or a Unix socket (a path from the root, or a name that starts with `@`). Any other name counts as another machine, even when it resolves to a loopback address. With several hosts (`Host=db1,db2`), every host must be on this machine for the other modes to be taken.
-- The trusted CA is the PEM file that `Root Certificate` names. Without it, Npgsql reads the file that the `PGSSLROOTCERT` environment variable names, then `root.crt` in `%APPDATA%\postgresql\` on Windows or in `~/.postgresql/` on Linux and macOS, and without any of them, the certificate must chain to a root that the operating system trusts.
+On this machine means one of these:
+
+- a loopback IP address (`127.0.0.0/8` or `::1`);
+- the name `localhost`;
+- a Unix socket (a path from the root, or a name that starts with `@`).
+
+Any other name counts as another machine, even when it resolves to a loopback address. With several hosts (`Host=db1,db2`), every host must be on this machine for the other modes to be taken.
+
+The trusted CA is the first of these that Npgsql finds:
+
+1. The PEM file that `Root Certificate` names.
+2. The file that the `PGSSLROOTCERT` environment variable names.
+3. `root.crt` in `%APPDATA%\postgresql\` on Windows, or in `~/.postgresql/` on Linux and macOS.
+4. Without any of them, the certificate must chain to a root that the operating system trusts.
+
+Other points:
+
 - `Root Certificate`, `SSL Certificate`, and `SSL Key` must name files that exist, or `setup` and the service stop with exit code 2. A relative path is read from the folder that `elm-service` starts in.
 - When the TLS connection fails, as when the server's certificate does not come from the CA, the line `The database cannot be used: Exception while performing SSL handshake: …` gives Npgsql's reason after the colon.
 
@@ -255,7 +292,7 @@ flowchart TD
 
 Notes on `signing.certificates`:
 
-- 16,386 bytes hold one certificate and its line break. A certificate of 16 KiB saved with a UTF-8 byte order mark is larger, and is refused.
+- 16,386 bytes are a certificate of at most 16 KiB (16,384 bytes) and the line break after it, CR LF included. A certificate of 16 KiB saved with a UTF-8 byte order mark is larger, and is refused.
 - The certificates must be valid now and allow signing licenses and leases.
 - They must allow signing logs too when `usageLog.directory` is set.
 
@@ -271,12 +308,21 @@ Notes on `signing.certificates`:
 | Setting | Environment variable | Type | Default | Range and notes |
 | --- | --- | --- | --- | --- |
 | `bootstrapOwner.iss` | `ELM_BOOTSTRAPOWNER_ISS` | string | none | The OIDC issuer of the first `owner` administrator. 1 to 255 characters. Set both `iss` and `sub`, or neither. With `oidc.issuer` set, it must equal `oidc.issuer`. |
-| `bootstrapOwner.sub` | `ELM_BOOTSTRAPOWNER_SUB` | string | none | The first `owner` administrator's value, at that issuer, of the claim that `oidc.subjectClaim` names (`sub` by default). 1 to 255 characters. The key stays `sub` whichever claim is named. |
+| `bootstrapOwner.sub` | `ELM_BOOTSTRAPOWNER_SUB` | string | none | The value that the issuer gives the first `owner` administrator in the claim that `oidc.subjectClaim` names (`sub` by default). 1 to 255 characters. The key stays `sub` whichever claim is named. |
 
 `elm-service setup` needs `bootstrapOwner`, and makes its API keys for this administrator.
 
-- With OIDC (`oidc.issuer` set): `iss` is the identity provider's issuer and `sub` is the value that it gives the person who is the first `owner` in the claim that `oidc.subjectClaim` names: the subject (`sub`) by default, or the object ID with `oid`. When that person signs in, they get the `owner` role whatever `oidc.roleMap` says.
-- Without OIDC: nobody signs in, and the first `owner` works with the API keys that `setup` makes. `iss` and `sub` only name that administrator, and any text of 1 to 255 characters works, such as `local` and `owner`. If you may turn on OIDC later, use the identity provider's issuer and the person's value of the claim that `oidc.subjectClaim` will name (`sub` by default) from the start: `bootstrapOwner.iss` must then equal `oidc.issuer`, and the person with that value gets the `owner` role at sign-in.
+With OIDC (`oidc.issuer` set):
+
+- `iss` is the identity provider's issuer.
+- `sub` is the value that the identity provider gives the person who is the first `owner`, in the claim that `oidc.subjectClaim` names. That is the subject (`sub`) by default, or the object ID with `oid`.
+- When that person signs in, they get the `owner` role whatever `oidc.roleMap` says.
+
+Without OIDC:
+
+- Nobody signs in. The first `owner` works with the API keys that `setup` makes.
+- `iss` and `sub` only name that administrator. Any text of 1 to 255 characters works, such as `local` and `owner`.
+- If you may turn on OIDC later, use from the start the identity provider's issuer and the person's value of the claim that `oidc.subjectClaim` will name (`sub` by default). `bootstrapOwner.iss` must then equal `oidc.issuer`, and the person with that value gets the `owner` role at sign-in.
 
 ## `nonce`
 
@@ -333,18 +379,26 @@ Notes on `oidc.subjectClaim`:
 - Its value is the administrator's `subject`, and is compared with `bootstrapOwner.sub`.
 - A token is refused when the claim is missing, appears more than once, or is not one string of 1 to 255 characters without control characters.
 - Put the claim in both the ID token and the access token, with the same value.
-- Changing it after administrators have signed in makes new administrators: see the paragraph below these notes.
+- Changing it after administrators have signed in makes new administrators: see [Changing the identity claim](#changing-the-identity-claim).
 
 Notes on `oidc.webScopes`:
 
 - With Microsoft Entra ID and `oidc.subjectClaim` set to `oid`, use `openid profile`. Entra ID puts `oid` in a token only when the request asks for `profile`.
 
-The service does not move administrators from one claim to another. If you change `oidc.subjectClaim` after administrators have signed in:
+### Changing the identity claim
+
+The service finds an administrator by the issuer and the value of the claim that `oidc.subjectClaim` names. It does not move administrators from one claim to another. If you change `oidc.subjectClaim` after administrators have signed in:
 
 - Each person becomes a new administrator at their next sign-in.
 - The API keys of an old administrator stop working after `apiKeys.inactiveAdminDays`, because nobody signs in as that administrator any more.
 - [Change the identity claim](../how-to/sign-in-with-oidc.md#change-the-identity-claim) in the OIDC how-to guide says how to change it on a running service.
-- At most identity providers, `sub` and `oid` have values of different forms. At one where the two are the same, each person stays on their own administrator; nobody lands on another person's administrator.
+
+Could the change put one person on another person's administrator? No:
+
+- At most identity providers, `sub` and `oid` have values of different forms, so the change makes new administrators as above.
+- At one where the two are the same, each person stays on their own administrator. Nobody lands on another person's administrator.
+
+### The admin UI's sign-in
 
 For the admin UI's sign-in, register the web client at the identity provider with these URLs, where `<origin>` is the scheme, host, and port of the first `publicUrls` entry (such as `https://activation.example.com`), or of the loopback `listen` URL without `publicUrls`:
 
@@ -383,8 +437,8 @@ A secret is given in an environment variable that holds the value, or in a file 
 | Secret | Environment variable (the value) | Setting (a file) | Form | Required |
 | --- | --- | --- | --- | --- |
 | Database connection string | `ELM_DATABASE_CONNECTION` | `database.connectionFile` | The connection string of `database.provider` | Always |
-| Signing key's passphrase | `ELM_SIGNING_PASSPHRASE` | `signing.passphraseFile` | The passphrase of the encrypted `signing.key` | For the service; not for `setup` |
-| Nonce secret | `ELM_NONCE_SECRET` | `nonce.secretFile` | At least 32 random bytes in base64; the same on every node | For the service; not for `setup` |
+| Signing key's passphrase | `ELM_SIGNING_PASSPHRASE` | `signing.passphraseFile` | The passphrase of the encrypted `signing.key` | For the service; not for `setup` or `backup` |
+| Nonce secret | `ELM_NONCE_SECRET` | `nonce.secretFile` | At least 32 random bytes in base64; the same on every node | For the service; not for `setup` or `backup` |
 | Web client's secret | `ELM_OIDC_WEBCLIENTSECRET` | `oidc.webClientSecretFile` | 1 to 1024 printable ASCII characters without spaces | With `oidc.webClientId` |
 | Key encryption key | `ELM_DATAPROTECTION_KEK` | `dataProtection.kekFile` | 32 bytes in base64; the same on every node | With `oidc.webClientId` |
 
