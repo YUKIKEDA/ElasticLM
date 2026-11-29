@@ -76,7 +76,7 @@ elm admin request POST /v1/admin/policies --body month-trial-policy.json --url h
 {"id":"01960000-0000-7000-8000-000000000203","productId":"01960000-0000-7000-8000-000000000101","name":"Trial, 30 days","licenseKind":"trial","binding":"nodeLocked","maxActivations":1,"deactivationLimit":null,"expirationBasis":"fromIssue","duration":null,"tokenLifetime":2592000,"refreshWindow":1728000,"gracePeriod":0,"fingerprintMatching":"any","cloneStrategy":"deny","floating":"none","leaseDuration":600,"overage":null,"borrowLimit":null,"borrowReturnLimit":2,"serverBorrowReturnLimit":10000,"clientInfoStrategy":"none","trialDuration":2592000,"trialDailyLimit":1000,"createdAt":"2026-01-15T09:30:00Z","updatedAt":"2026-01-15T09:30:00Z"}
 ```
 
-- A trial policy is node-locked, and it compares the machine's fingerprints (`fingerprintMatching` `any`, the default, or `all`). The service refuses any other value of `fingerprintMatching` in a trial policy with `ELM_INVALID_ARGUMENT`.
+- A trial policy is node-locked, and it compares the machine's fingerprints (`fingerprintMatching` `any`, the default, or `all`). The service refuses `fingerprintMatching` `ignore` in a trial policy with `ELM_INVALID_ARGUMENT`.
 - It needs no list of features, since a trial gets every feature that the product has when the trial starts.
 
 ## Offer the trial
@@ -176,7 +176,7 @@ Two cases do not change while the limit is reached:
 - A machine that already had a trial of the product still gets `ELM_TRIAL_USED`.
 - An app that asks again for a trial whose answer it lost still gets that trial.
 
-The figure shows how the client and the service answer a request for a trial, in the order they check:
+The figure shows how the client and the service answer a request for a trial: when several cases apply, the one higher in the figure is the answer.
 
 ```mermaid
 flowchart TD
@@ -187,7 +187,7 @@ flowchart TD
     FP -- yes --> P{"Does the product name a trial policy in trialPolicyId?"}
     P -- no --> NO["404 and ELM_TRIAL_NOT_OFFERED"]
     P -- yes --> R{"Does the app ask again for a trial whose answer it lost?"}
-    R -- yes --> SAME["The app gets that same trial, unless its license is refused or its activation was stopped as a clone"]
+    R -- yes --> SAME["The app gets that same trial, unless its license is revoked, suspended, or expired, or its activation was stopped as a clone"]
     R -- no --> U{"Did a machine with any of these fingerprints have a trial of the product?"}
     U -- yes --> TU["409 and ELM_TRIAL_USED"]
     U -- no --> L{"Has the product given trialDailyLimit trials in the last 24 hours?"}

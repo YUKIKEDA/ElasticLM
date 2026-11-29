@@ -156,7 +156,7 @@ reloaded: license floating-server, token FAKEjti000000000000003
 
 Compare the token ID with the one that `elm license issue` printed: they are the same.
 
-Now that the server has read the new file, delete `server.elmlic.old`, unless you need it as a record: the server must never be given the old file again.
+Once `elm server reload` has printed `reloaded:` with the new token ID, delete `server.elmlic.old`, unless you need it as a record: the server must never be given the old file again.
 
 - In PowerShell, type:
 
@@ -204,7 +204,7 @@ error: ELM_WRONG_INSTALLATION: The server license does not verify: The license i
 
 The thumbprint at the end of the message is the one that `elm server status` prints as `key`. Send it to the vendor, who issues the file again with this value for `--bind-key`.
 
-Put the old file back at the path of `license`, here from `server.elmlic.old`, until you have a file that passes. The server reads the file again at its next start, and with a file that does not verify, it does not start.
+Put the old file back at the path of `license`, here from `server.elmlic.old`, until you have a file that passes: otherwise the server reads the new file again at its next start, and with a file that does not verify, it does not start.
 
 [Error codes](../reference/error-codes.md) lists every code.
 
@@ -246,7 +246,8 @@ If you as the vendor must be able to reduce what a server grants, do one of thes
 - Issue its files with a short expiry, so that each renewal is the next chance to change them.
 - Activate the server through `elm-service` and let it renew online (`service.url`).
   - Such a server renews with a sequence number. If an older file of the same license is loaded by hand, the server goes back to its newest license within an hour.
-  - A server activated offline keeps a file loaded by hand until the administrator imports its next renewal.
+
+A server activated offline keeps a file loaded by hand until the administrator imports its next renewal.
 
 [Security model](../explanation/security-model.md#on-the-customers-license-server) lists this with the other limits on the customer's server.
 

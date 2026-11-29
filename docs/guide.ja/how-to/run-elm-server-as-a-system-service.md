@@ -6,7 +6,7 @@ sidebar_position: 23
 
 このガイドは、`elm-server` を常時動かす顧客の管理者向けだ。OS のサービスとして動かし、マシンの起動と一緒に起動し、失敗したときは起動し直すようにする。対象は、systemd の Linux、launchd の macOS、Windows だ。
 
-次のことを、先に知っておくこと。
+次のことは、すでに知っているものとする。
 
 - [ライセンスサーバーを動かして .NET のアプリでフローティングライセンスのリースを受ける](../tutorials/use-a-floating-license.md)のように、サーバーを準備する方法。
 - [elm-service でサーバーライセンスをアクティベーションする](activate-a-server-license-with-elm-service.md)のように、サーバーがライセンスを受け取る方法。
@@ -231,7 +231,7 @@ WantedBy=multi-user.target
 - `SystemCallArchitectures=native`: プロセスが使えるのは、そのマシンのアーキテクチャのシステムコールだけになる。
 - `SystemCallFilter=@system-service` と `SystemCallErrorNumber=EPERM`: systemd がサービス向けにまとめたシステムコールの一覧（`systemd-analyze syscall-filter @system-service` で表示できる）にないシステムコールは、エラー `EPERM` で失敗する。
 
-次の行は、それぞれ 1 つのことを止める。
+次の行は、それぞれ、さらに 1 つのことをできなくする。
 
 | 設定 | プロセスができなくなること |
 | --- | --- |
@@ -386,13 +386,13 @@ Overall exposure level for elm-server.service: 1.7 OK
    cd -
    ```
 
-   - 1 つ目の `sudo` のコマンドは、インストール鍵を作ったあと、次の行を出して、終了コード 1 で止まる。
+   - 2 行目は、インストール鍵を作ったあと、次の行を出して、終了コード 1 で止まる。
 
      ```text
      error: The server license '/Library/Application Support/elm-server/server.elmlic' does not exist.
      ```
 
-   - 2 つ目は、終了コード 0 で終わる。ライセンス ID、シーケンス番号 1、書き込んだパスと、サーバーが動いていないことを表示する。
+   - 3 行目は、終了コード 0 で終わる。ライセンス ID、シーケンス番号 1、書き込んだパスと、サーバーが動いていないことを表示する。
 
 6. ダウンロードしたファイルのあるフォルダーで、plist `elm-server.plist` を作る。
 
@@ -494,7 +494,7 @@ Overall exposure level for elm-server.service: 1.7 OK
 
 4. サービスを 1 回起動して、データフォルダーとインストール鍵をサービスに作らせる。
 
-   データフォルダーを自分で作ったり、先にターミナルで `elm-server` を実行したりしない。自分のアカウントが作ったフォルダーは、アクセスルールにそのアカウントを名指すので、サービスはそのフォルダーを受け付けない（[elm-server の設定](../reference/server-configuration.md#windows-サービス)）。
+   データフォルダーを自分で作ったり、先にターミナルで `elm-server` を実行したりしない。自分のアカウントが作ったフォルダーは、アクセスルールにそのアカウントが入るので、サービスはそのフォルダーを受け付けない（[elm-server の設定](../reference/server-configuration.md#windows-サービス)）。
 
    ```powershell
    Start-Service elm-server
@@ -534,7 +534,7 @@ Overall exposure level for elm-server.service: 1.7 OK
 - 失敗がないまま 1 日（86,400 秒）が過ぎると、失敗の数を 0 から数え直す。
 - 失敗とは、サーバーが停止を報告しないまま終わることだ。停止を報告してからエラーのコードで終わったサーバーは、起動し直さない。
 
-このガイドでは、この設定をライセンスのあとの今になってから行う。
+このガイドでは、ライセンスを得たこの時点で初めて設定する。
 
 動いていることは、次のように確かめる。
 
@@ -556,7 +556,7 @@ Overall exposure level for elm-server.service: 1.7 OK
 サーバーは待ち受けをやめ、利用ログと借用の記録に `server.stopped` を書いて署名し、終了コード 0 で終わる。
 
 - 処理中のリクエストがなければ、止まるまでの時間は記録を閉じる時間だけで、1 秒よりずっと短い。
-- まだ答えているリクエストがあれば、サーバーはそれが終わるのを最長 30 秒待つ。そのあと、まだ開いている接続を切って、さらに最長 1 秒待ってから記録を閉じる。合わせて、最長でおよそ 31 秒と、記録を閉じる時間になる。
+- まだ処理しているリクエストがあれば、サーバーはそれが終わるのを最長 30 秒待つ。そのあと、まだ開いている接続を切って、さらに最長 1 秒待ってから記録を閉じる。合わせて、最長でおよそ 31 秒と、記録を閉じる時間になる。
 
 それより長くかかるサーバーは、サービスマネージャーが終わらせる。
 
@@ -579,11 +579,11 @@ Linux と macOS での停止を図に示す。
 ```mermaid
 flowchart TD
     S["サービスマネージャーがサーバーを止める"] --> L["サーバーは待ち受けをやめる"]
-    L --> Q{"まだ答えているリクエストがあるか"}
+    L --> Q{"まだ処理しているリクエストがあるか"}
     Q -- "いいえ" --> C["利用ログと借用の記録に server.stopped を書いて署名し、終了コード 0 で終わる"]
     Q -- "はい" --> W["それが終わるのを最長 30 秒待ち、まだ開いている接続を切って、さらに最長 1 秒待つ"]
     W --> C
-    S -. "Linux、macOS: 停止全体が TimeoutStopSec か ExitTimeOut（60 秒）より長くかかる" .-> E["サービスマネージャーがサーバーを終わらせる。server.stopped を書いていないことがある"]
+    S -. "停止全体が TimeoutStopSec か ExitTimeOut（60 秒）より長くかかる" .-> E["サービスマネージャーがサーバーを終わらせる。server.stopped を書いていないことがある"]
     E --> N["次の起動は、クラッシュのあとと同じく、前の実行のリースを待つ"]
 ```
 

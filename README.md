@@ -15,7 +15,7 @@ A software licensing platform for .NET and C/C++ applications. Vendors issue sig
   - refreshes short-lived tokens;
   - handles offline activation by file exchange;
   - handles trials.
-- **Floating licenses.** The on-premises server `elm-server`, or `elm-service`, leases seats for a short time and renews them automatically. Seats can be borrowed for use away from the network. The usage logs of both servers are signed.
+- **Floating licenses.** The on-premises server `elm-server`, or `elm-service`, leases seats for a short time and renews them automatically. Seats can be borrowed for use away from the network. The usage logs of both servers are signed. `elm-service` writes one only when `usageLog.directory` is set.
 - **Operation.** `elm-service`:
   - has an administration API and an admin UI;
   - signs in administrators with OIDC;

@@ -230,7 +230,13 @@ To put a backup in the place of the database:
 4. Copy the backup to `service.db`. Keep `backup.db` as it is.
    - In PowerShell: `Copy-Item backup.db service.db`
    - In Bash or zsh: `cp backup.db service.db`
-5. Start the service, with a version of `elm-service` that knows the copy's schema version: the version that made the backup, or a newer one. In this guide, start it in the second terminal, where `ELM_SIGNING_PASSPHRASE` is still set, with the command you used in [Check the backup by starting the service on it](#check-the-backup-by-starting-the-service-on-it): `elm-service --config service.json`. It puts the file back into the write-ahead log mode that it uses.
+5. Start the service, with a version of `elm-service` that knows the copy's schema version: the version that made the backup, or a newer one. In this guide, start it in the second terminal, where `ELM_SIGNING_PASSPHRASE` is still set, with the command of [Check the backup by starting the service on it](#check-the-backup-by-starting-the-service-on-it):
+
+   ```shell
+   elm-service --config service.json
+   ```
+
+   It puts the file back into the write-ahead log mode that it uses.
 
    If its log shows `Schema versions applied: 1, 2, …`, it found no `service.db` and made an empty one. Stop it, and repeat step 4.
 6. Check the restored database as you checked the backup:

@@ -63,8 +63,8 @@ Decide these settings for what you sell:
 
 Times are in seconds.
 
-- [Policy settings](../explanation/activation.md#policy-settings) lists all of them.
-- [`POST /v1/admin/policies`](../reference/administration-api.md#post-v1adminpolicies) gives their ranges.
+- [Policy settings](../explanation/activation.md#policy-settings) lists all the settings.
+- [`POST /v1/admin/policies`](../reference/administration-api.md#post-v1adminpolicies) gives the ranges of the settings.
 
 All of these settings can change later, as in [Change a policy](#change-a-policy).
 

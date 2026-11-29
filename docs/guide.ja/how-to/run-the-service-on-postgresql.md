@@ -13,7 +13,7 @@ sidebar_position: 20
 - `pg_dump` でデータベースをバックアップし、`pg_restore` で復元する。
 - 複数のノードが何を共有し、どの順で新しいバージョンに移るかを示す。
 
-試すために、このガイドでは Docker のある Linux ホストのコンテナで PostgreSQL を起動する。
+試すために、このガイドでは Docker のある Linux ホストのコンテナで PostgreSQL を起動する。ほかの環境では、次のようにする。
 
 - Windows や macOS では、Linux の仮想マシンか、Docker を入れた WSL の Linux ディストリビューションで進める。
 - 自分の PostgreSQL サーバーがあるなら、コンテナは使わず、同じ SQL をそのサーバーで実行する。

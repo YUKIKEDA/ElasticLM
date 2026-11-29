@@ -13,7 +13,7 @@ The guide:
 - Backs the database up with `pg_dump` and restores it with `pg_restore`.
 - Says what several nodes share and in which order they move to a new version.
 
-To try it, the guide starts PostgreSQL in a container on a Linux host with Docker:
+To try it, the guide starts PostgreSQL in a container on a Linux host with Docker. In other setups:
 
 - On Windows or macOS, follow it in a Linux virtual machine, or in a Linux distribution of WSL with Docker in it.
 - With a PostgreSQL server of your own, skip the container and run the same SQL there.

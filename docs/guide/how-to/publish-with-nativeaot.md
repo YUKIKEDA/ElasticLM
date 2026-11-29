@@ -93,6 +93,7 @@ To build for another processor of the same system:
 
 - **A warning turned into an error.** The message names the code that NativeAOT cannot compile, or the package it comes from.
   - **What to do:** a warning from an ElasticLM package is a bug. Report it in the repository's [issues](https://github.com/YUKIKEDA/ElasticLM/issues).
+  - For a warning from your own code or another package, [Native AOT deployment](https://learn.microsoft.com/dotnet/core/deploying/native-aot/) in the .NET documentation gives the limits of NativeAOT.
 - **`vswhere.exe` is not found, on Windows.** The publish prints this error, followed by `error MSB3073` for `link.exe`:
 
   ```text
@@ -100,7 +101,7 @@ To build for another processor of the same system:
   ```
 
   - **Cause:** the Visual Studio Installer folder is not on `PATH`, or the C++ workload is missing.
-  - **What to do:** put the Visual Studio Installer folder on `PATH`, or install the workload "Desktop development with C++", as in [Before you start](#before-you-start). Then publish again.
+  - **What to do:** put the Visual Studio Installer folder on `PATH`, and install the workload "Desktop development with C++" if it is missing, as in [Before you start](#before-you-start). Then publish again.
 
 ## Run the published app
 

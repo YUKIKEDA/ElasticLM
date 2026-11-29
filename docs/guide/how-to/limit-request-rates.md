@@ -41,7 +41,7 @@ The figure shows which limits a request counts against:
 flowchart TD
     R[A request] --> D{Is it to a device endpoint?}
     D -- yes --> CI["clientPerIp: per source, before the proof is checked"]
-    CI --> V{"Does it carry a proof, or an offline file, whose signature verified?"}
+    CI --> V{"Does it carry a proof or an offline file that has passed its checks?"}
     V -- yes --> CK["clientPerKey: per installation key of the proof or the file"]
     V -- "no, such as GET /v1/nonce" --> N[No other limit]
     D -- no --> PI["perIp: per source, before the caller is authenticated"]
@@ -49,9 +49,11 @@ flowchart TD
     A -- yes --> PK["perKey: per API key or administrator"]
 ```
 
-- `clientPerKey` counts a device request only after its proof has verified, by the proof's installation key. An offline file counts by the installation key that signed it.
+- `clientPerKey` counts a device request by its proof's installation key, and only after the proof has passed its checks. An offline file counts by the installation key that signed it, once the file has passed its checks.
 - `GET /v1/nonce` carries no proof, so it counts only against `clientPerIp`.
 - An offline file that an administrator sends through the administration API does not count against `clientPerKey`.
+
+The values follow these rules:
 
 - Each `rateLimit` value is a whole number from 1 to 10000.
 - Keep `perKey` at or below `perIp`. An API key's requests from one source count against both, so for such a key a larger `perKey` never takes effect.

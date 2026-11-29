@@ -126,7 +126,7 @@ flowchart LR
 
 このチュートリアルでは、2 つの鍵に同じパスフレーズを使う。
 
-環境変数 `ELM_KEY_PASSPHRASE` が設定されていれば、`elm` はパスフレーズをそこから取り、尋ねない。そのため、下の出力にあるパスフレーズを尋ねる行は表示されない。このターミナルで設定するには、次のように打つ。
+環境変数 `ELM_KEY_PASSPHRASE` が設定されていれば、`elm` はパスフレーズをそこから取り、尋ねない。そのときは、下の出力にあるパスフレーズを尋ねる行は表示されない。このターミナルで設定するには、次のように打つ。
 
 - PowerShell では `$env:ELM_KEY_PASSPHRASE = '<passphrase>'` と打つ。
 - Bash か zsh では `export ELM_KEY_PASSPHRASE='<passphrase>'` と打つ。

@@ -367,7 +367,7 @@ Never type a code that you did not ask for yourself: someone who sends you a cod
 
 ## Sign in to the admin UI
 
-This guide has not been tried in a browser. A browser that does not send cookies marked `Secure` back over `http` cannot sign in here, as [Plain http and Secure cookies](#plain-http-and-secure-cookies) explains.
+This guide has not been tried in a browser. [Plain http and Secure cookies](#plain-http-and-secure-cookies) says which browsers can sign in here.
 
 Open `http://127.0.0.1:8080/` in a browser, and sign in as `alice`.
 

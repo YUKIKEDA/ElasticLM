@@ -64,7 +64,7 @@ ElasticLM を使うと、.NET や C/C++ アプリのベンダーは、ライセ�
 2. [SaaS 型のアクティベーションサービスを動かして .NET のアプリをオンラインでアクティベーションする](tutorials/activate-an-app-online.md): トライアルを始め、ライセンスキーでアクティベーションする .NET のアプリを作るチュートリアル。
 3. [ライセンスサーバーを動かして .NET のアプリでフローティングライセンスのリースを受ける](tutorials/use-a-floating-license.md): ライセンスサーバーからシートのリースを受け、シートを借用する .NET のアプリを作るチュートリアル。
 4. [ライセンスを発行して C のアプリで確かめる](tutorials/verify-a-license-in-c.md): `libelasticlm` をリンクし、ライセンスをオフラインで検証する C のプログラムを作るチュートリアル。.NET でないアプリ向け。
-5. 失敗したときについてのハウツーガイド:
+5. うまくいかないときのハウツーガイド:
    - [エラーを処理する](how-to/handle-errors.md): アクティベーション、確認、トークンの更新が失敗したときに、アプリが何をするか。
    - [ネットワークがなくても動かす](how-to/run-without-a-network.md): ネットワークが使えないあいだに、アプリが何をするか。
 6. [NativeAOT で発行する](how-to/publish-with-nativeaot.md): アプリを 1 つのネイティブ実行ファイルとして出荷することについてのハウツーガイド。
@@ -74,7 +74,7 @@ ElasticLM を使うと、.NET や C/C++ アプリのベンダーは、ライセ�
 8. [署名鍵を失効させる](how-to/revoke-a-signing-key.md): ベンダーが署名鍵を失効させたときに、アプリのトラストストアに何を載せるかについてのハウツーガイド。
 9. [ライセンスファイルと検証](explanation/license-files-and-verification.md)
 10. [デバイスとプルーフ](explanation/devices-and-proofs.md): デバイスを識別するインストール鍵。
-11. 製品で使うほう:
+11. 次のうち、製品で使うほう:
     - [アクティベーション](explanation/activation.md)
     - [フローティングライセンス](explanation/floating-licenses.md)
 12. [セキュリティモデル](explanation/security-model.md): アプリが確かめなければならないことと、アプリでは防げないこと。
@@ -89,7 +89,7 @@ ElasticLM を使うと、.NET や C/C++ アプリのベンダーは、ライセ�
 1. [ライセンスサーバーを動かして .NET のアプリでフローティングライセンスのリースを受ける](tutorials/use-a-floating-license.md): サーバーライセンスを使って `elm-server` を準備し、サーバーが何を貸し出すかを確かめるチュートリアル。
 2. [サーバーライセンスを更新する](how-to/renew-a-server-license.md): ベンダーの新しいサーバーライセンスを、動いているサーバーに読み込ませることについてのハウツーガイド。
 3. [elm-service でサーバーライセンスをアクティベーションする](how-to/activate-a-server-license-with-elm-service.md): ベンダーのライセンスキーでサーバーをアクティベーションし、そのライセンスをオンラインかファイルで更新することについてのハウツーガイド。
-4. [elm-server を OS のサービスとして動かす](how-to/run-elm-server-as-a-system-service.md): サーバーを次のように動かすためのハウツーガイド。
+4. [elm-server を OS のサービスとして動かす](how-to/run-elm-server-as-a-system-service.md): サーバーを次のように動かすためのハウツーガイド:
    - systemd、launchd、Windows のサービスコントロールマネージャーの下で動かす
    - 専用のフォルダーで動かす
    - Linux と macOS では、専用のアカウントで動かす

@@ -386,13 +386,13 @@ After you change the unit, install it again as in step 7, and run `sudo systemct
    cd -
    ```
 
-   - The first command creates the installation key, and then stops with exit code 1 and this line:
+   - The second line creates the installation key, and then stops with exit code 1 and this line:
 
      ```text
      error: The server license '/Library/Application Support/elm-server/server.elmlic' does not exist.
      ```
 
-   - The second ends with exit code 0. It prints the license ID, the sequence number 1, and the path it wrote, and then that the server is not running.
+   - The third line ends with exit code 0. It prints the license ID, the sequence number 1, and the path it wrote, and then that the server is not running.
 
 6. In the folder with the downloaded files, create the plist, `elm-server.plist`:
 
@@ -583,7 +583,7 @@ flowchart TD
     Q -- "no" --> C["It writes server.stopped to the usage log and the borrow record, signs them, and ends with exit code 0"]
     Q -- "yes" --> W["It waits until they end, at most 30 seconds, then cuts those still open and waits up to 1 second more"]
     W --> C
-    S -. "Linux, macOS: the whole stop takes longer than TimeoutStopSec or ExitTimeOut (60 seconds)" .-> E["The service manager ends the server, which may not have written server.stopped"]
+    S -. "The whole stop takes longer than TimeoutStopSec or ExitTimeOut (60 seconds)" .-> E["The service manager ends the server, which may not have written server.stopped"]
     E --> N["Its next start waits for the leases of the run before, as after a crash"]
 ```
 

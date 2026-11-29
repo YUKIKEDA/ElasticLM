@@ -479,7 +479,7 @@ info: elm-service[1]
 
 ### If the service does not start
 
-If the service does not start, it prints the reason. For example, in each case below the service prints one of these lines last and ends with exit code 1:
+If the service does not start, it prints the reason. For example, in each case below, the line shown is the last one the service prints, and the service ends with exit code 1:
 
 - ```text
   The signing key cannot be read: it is not an encrypted PKCS#8 P-256 key, or the passphrase is wrong.
@@ -506,13 +506,15 @@ If the service does not start, it prints the reason. For example, in each case b
   No certificate that the trust store vouches for lets the signing key FAKE-SIGNING-KEY-ID-000000000000000000000S2 sign for License, Lease at 2026-01-15T09:30:00Z.
   ```
 
-  - **What happened:** No certificate in `signing.certificates` certifies this key for these uses now. The line names the uses that the service needs and no certificate covers. This one names both `License` and `Lease`; it names only `Lease` when only `--use lease` was left out. One of these holds:
+  - **What happened:** No certificate in `signing.certificates` certifies this key for these uses now. One of these holds:
     - It is the certificate of another key.
     - It was certified without a use that the service needs.
     - It is not valid yet, or it has ended.
     - Its root key is not in `trust.rootKeys`.
 
     The same line comes when the key's ID is in `trust.revokedKeyIds`.
+
+    The line names the uses that the service needs and no certificate covers: this one names both `License` and `Lease`, and it names only `Lease` when only `--use lease` was left out.
   - **What to do:** Certify the key again as above, and check that `signing.key` and `signing.certificates` name the new key's files.
 
 A mistake in the settings file itself, such as a missing comma, ends with exit code 2 and a line that starts with:

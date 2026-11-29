@@ -14,7 +14,7 @@ In this tutorial you:
 - Create a product with a trial and a license in it, through its administration API.
 - Write a small .NET console app that starts a trial on your machine and then activates with the license's key.
 
-You start with nothing else: the tutorial stands alone, and you do not need to have done another tutorial first.
+The tutorial stands alone: you do not need to have done another tutorial first.
 
 The figure shows the programs you run and the requests between them:
 
@@ -629,7 +629,7 @@ The service gives one trial of a product to each machine. It records the machine
 The app takes the license key on its command line only to keep this tutorial short. A real app takes it from a field on a screen, or from a prompt that does not show what the customer types. A command line is a poor place for the key:
 
 - A command line stays in the shell's history.
-- Other users of the machine can read it in the list of processes. On Linux and macOS, the `elm` reference names where: see [The license key of a server license](../reference/elm-cli.md#the-license-key-of-a-server-license), the section on how `elm` reads a server license's key.
+- Other users of the machine can read it in the list of processes. [The license key of a server license](../reference/elm-cli.md#the-license-key-of-a-server-license) in the `elm` reference says where they can read it on Linux and macOS.
 
 Now activate with the license key, in the same data folder. Replace `<license-key>` with the key from the license's answer:
 
@@ -660,7 +660,7 @@ Most of the runs use a second data folder, `other-data`, which the client create
 
 The figure shows where each refusal of this section comes from:
 
-- The client refuses `ELM_INVALID_STATE` itself, before it sends anything.
+- The client itself refuses with `ELM_INVALID_STATE`, before it sends anything.
 - The client gives `ELM_NETWORK_ERROR` when it cannot reach the service.
 - The service gives the other codes.
 

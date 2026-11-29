@@ -14,7 +14,7 @@ In this tutorial you:
 - Give it a server license with two seats of a feature.
 - Write a small .NET console app that leases a seat, returns it, and borrows a seat for an hour.
 
-You start with nothing else: the tutorial stands alone, and you do not need to have done another tutorial first.
+The tutorial stands alone: you do not need to have done another tutorial first.
 
 The figure shows the programs you run and the requests between them:
 
@@ -309,7 +309,7 @@ The server may print one of these errors instead. It then also ends with exit co
     2. Open a terminal there.
     3. Add its `tools` folder to your `PATH` again.
     4. Type the same `elm-server` command.
-- **A folder that others can change, on Windows.** The line names the folder above the tutorial folder that others can change, and ends with:
+- **A folder that others can change, on Windows.** The line names the tutorial folder, or a folder above it, that others can change, and ends with:
 
   ```text
   (S-1-5-11) delete or replace what is in it. Correct the owner or the access of that folder, or use a folder elsewhere; removing this folder does not help.
@@ -317,7 +317,7 @@ The server may print one of these errors instead. It then also ends with exit co
 
   - **Cause:** the tutorial folder is in one of these places:
     - On a drive that lets Authenticated Users (S-1-5-11) change its folders.
-    - Under a folder directly under the root of a drive (such as `C:\elm`), which gives them that right too.
+    - In or under a folder directly under the root of a drive (such as `C:\elm`), which gives them that right too.
   - **What to do:**
     1. Move the tutorial folder into your user folder.
     2. Open a terminal there.

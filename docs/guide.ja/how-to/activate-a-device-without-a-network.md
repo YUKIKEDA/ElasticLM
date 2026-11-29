@@ -33,7 +33,7 @@ sequenceDiagram
     D->>D: コマンド request が CreateActivationRequestAsync を呼び、request.elmreq を書く
     D->>C: 人が request.elmreq を運ぶ
     C->>S: elm offline process --in request.elmreq
-    S-->>C: レスポンスを response.elmresp に書く
+    S-->>C: レスポンス（response.elmresp に書かれる）
     C->>D: 人が response.elmresp を運ぶ
     D->>D: コマンド import が ImportResponseAsync を呼び、それがライセンスファイルを保存する
     Note over D,S: ライセンスファイルの期限が切れる前に、同じやり方でトークンを更新する。コマンド refresh は refresh.elmreq を書く

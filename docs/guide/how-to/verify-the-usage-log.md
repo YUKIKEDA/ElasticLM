@@ -156,7 +156,7 @@ A missing file is reported as:
 The file follows '<name>', not '<previous file>': a file is missing.
 ```
 
-- `<name>`: the first line of each file names the file that comes before it. `<name>` is that name, or `nothing` when the first line names no file.
+- `<name>`: the first line of the file that the message is about names the file that comes before it. `<name>` is that name, or `nothing` when the first line names no file.
 - `<previous file>` is the file given before it.
 
 When the names match but the file before was replaced by another file under its name, the line is:
@@ -195,7 +195,7 @@ A file is finished once the running server has started the next file. That file'
 - Copy the finished files regularly to a place that the server's machine cannot change, such as a share where files cannot be overwritten.
 - Or hand them to whoever audits them.
 
-A copy that is verified there, and compared with the server's files later, shows a file that was deleted or changed afterwards, also among the oldest ones.
+Wherever the copies go, verify them there and compare them with the server's files later. Such a copy shows a file that was deleted or changed afterwards, also among the oldest ones.
 
 ### What this does not protect against
 

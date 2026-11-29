@@ -114,7 +114,7 @@ docker volume create elm-data
 ```
 
 2. Copy the files in with a helper container. The secrets must be readable by the user ID 1654 and by no one else. A helper container copies them into `elm-config` and gives them to that user. The commands below:
-   1. Create it, without starting it and without a network, with the command `chown -R 1654:1654 /config`.
+   1. Create it without a network and without starting it, with `chown -R 1654:1654 /config` as the command it runs when it starts.
    2. Copy the files in.
    3. Start it to change their owner.
    4. Remove the helper container.

@@ -88,7 +88,7 @@ In that exchange, the device makes a request file, and `elm offline process` han
 
 To revoke a license you already have, find its `id` with [`GET /v1/admin/licenses`](../reference/administration-api.md#get-v1adminlicenses), and skip to [Revoke the license](#revoke-the-license).
 
-Steps 1 and 2 each write a file, then run the command below it.
+In steps 1 and 2, write the file, then run the command below it.
 
 1. Create a policy. It has only a name, so it takes the defaults:
 

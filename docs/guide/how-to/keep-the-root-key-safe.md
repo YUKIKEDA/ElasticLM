@@ -104,7 +104,8 @@ flowchart TD
     K -- yes --> OK["The copy is the root key and the passphrase is right"]
     K -- no --> NO["The file holds another key, such as a signing key"]
     OK --> D["Delete check.cert"]
-    NO --> D
+    NO --> DN["Delete check.cert"]
+    DN --> X["This file is not the root key"]
     D --> B{"Have both copies passed?"}
     B -- "no: check the other copy" --> C
     B -- yes --> R["Delete root.key.pem from every machine that has a network"]
@@ -144,7 +145,7 @@ uses: license
 
 3. Compare `root key ID:` with the key ID you recorded. When they are the same, the copy is the root key and the passphrase is right.
 
-   `elm` cannot tell a root key from another private key. If you pass the file of a signing key, it certifies with that key, and `root key ID:` shows that key's ID instead.
+   `elm` cannot tell a root key from another private key. If you pass the file of a signing key, it certifies with that key, and `root key ID:` shows that key's ID instead. When the IDs differ, the file is not the root key.
 4. Delete `check.cert`, whatever the comparison showed. Nothing uses it: the signing key already has its own certificate.
 5. Repeat steps 2–4 with the other copy.
 6. Once both copies pass this check, delete `root.key.pem` from every machine that has a network, such as the one you created it on. From then on, the key lives only on the offline machine or the removable media.

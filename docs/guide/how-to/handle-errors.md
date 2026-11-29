@@ -66,7 +66,7 @@ The same code can call for different things in different operations. `ELM_LICENS
 
 Decide by both.
 
-For `ELM_RATE_LIMITED`, the `RetryAfter` tells the cases apart. Every rate limit of `elm-service` sends 1 second, except one: when a product has given all its trials of the last 24 hours, the service sends the time until it can give a trial again, up to a day.
+For `ELM_RATE_LIMITED`, the `RetryAfter` tells the cases apart. Every rate limit of `elm-service` sends a `RetryAfter` of 1 second, except one: when a product has given all its trials of the last 24 hours, the service sends the time until it can give a trial again (at least 1 second, up to a day).
 
 | Operation | Code | What the app does |
 | --- | --- | --- |
@@ -119,14 +119,14 @@ When the answer named no known error code:
 
 ### When a request proof is refused
 
-The message of `ELM_PROOF_INVALID` does not say which check failed. The operational log of the server or the service says it, in a line that starts with `A request proof was refused`. The line has this form, with the request's route and the check that failed:
+The message of `ELM_PROOF_INVALID` does not say which check failed. The operational log of the server or the service says it, in a message that starts with `A request proof was refused`. The message has this form, with the request's route and the check that failed:
 
 ```text
 A request proof was refused (<route>): <reason>
 ```
 
-- For `elm-server`, ask the server's administrator for that line in its [operational log](../reference/logs.md#operational-log).
-- For `elm-service`, the vendor finds that line in the service's operational log.
+- For `elm-server`, ask the server's administrator for that message in its [operational log](../reference/logs.md#operational-log).
+- For `elm-service`, the vendor finds that message in the service's operational log.
 
 ## Create the app
 

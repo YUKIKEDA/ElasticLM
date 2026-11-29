@@ -4,7 +4,7 @@ sidebar_position: 4
 
 # ライセンスを発行して C のアプリで確かめる
 
-このチュートリアルは、ElasticLM を初めて使う人のうち、ターミナルを使えて、C のプログラムをビルドできる人に向けている。ライセンスを手元のマシンで、ネットワークを使わずに C のプログラムで確かめる。同じことを .NET で行うのが[ライセンスを発行して .NET のアプリで確かめる](verify-a-license-offline.md)だ。
+このチュートリアルは、ElasticLM を初めて使う人のうち、ターミナルを使えて、C のプログラムをビルドできる人向けだ。ライセンスを手元のマシンで、ネットワークを使わずに C のプログラムで確かめる。同じことを .NET で行うのが[ライセンスを発行して .NET のアプリで確かめる](verify-a-license-offline.md)だ。
 
 このチュートリアルでは、次のことをする。
 
@@ -29,7 +29,7 @@ flowchart LR
 
 C のコンパイラーが要る。
 
-- Windows では、「C++ によるデスクトップ開発」のワークロードを入れた Visual Studio か Build Tools for Visual Studio。
+- Windows では、ワークロード「Desktop development with C++」（日本語の Visual Studio では「C++ によるデスクトップ開発」）を入れた Visual Studio か Build Tools for Visual Studio。
 - Linux では `cc`（gcc か clang）。
 - macOS では Xcode Command Line Tools（`xcode-select --install`）。
 
@@ -146,7 +146,7 @@ C のコンパイラーが要る。
 
 このチュートリアルでは、2 つの鍵に同じパスフレーズを使う。
 
-環境変数 `ELM_KEY_PASSPHRASE` が設定されていれば、`elm` はパスフレーズをそこから取り、尋ねない。そのため、下の出力にあるパスフレーズを尋ねる行は表示されない。このターミナルで設定するには、次のように打つ。
+環境変数 `ELM_KEY_PASSPHRASE` が設定されていれば、`elm` はパスフレーズをそこから取り、尋ねない。そのときは、下の出力にあるパスフレーズを尋ねる行は表示されない。このターミナルで設定するには、次のように打つ。
 
 - PowerShell では `$env:ELM_KEY_PASSPHRASE = '<passphrase>'` と打つ。
 - Bash か zsh では `export ELM_KEY_PASSPHRASE='<passphrase>'` と打つ。

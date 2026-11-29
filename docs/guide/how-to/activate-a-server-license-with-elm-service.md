@@ -6,11 +6,12 @@ sidebar_position: 22
 
 This guide is for a vendor who sells floating licenses through `elm-service`, and for the customer's administrator who runs `elm-server`.
 
-Instead of issuing the server license by hand:
+Instead of issuing the server license by hand, the vendor creates it in the service, and the administrator activates the server with its license key.
 
-- The vendor creates it in the service.
-- The administrator activates the server with its license key.
-- The server then renews the license from the service: on its own when it can reach the service, or with request and answer files when it cannot.
+The server then renews the license from the service:
+
+- On its own, when it can reach the service.
+- With request and answer files, when it cannot.
 
 The guide starts where `elm-service` is running at `http://127.0.0.1:8080` with the settings of [Run the hosted activation service and activate a .NET app online](../tutorials/activate-an-app-online.md). The server is set up here, as in [Run a license server and lease a floating license in a .NET app](../tutorials/use-a-floating-license.md).
 

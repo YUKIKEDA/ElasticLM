@@ -6,7 +6,7 @@ sidebar_position: 8
 
 このガイドは、署名鍵が漏れたか、漏れたおそれがあるベンダーと、ベンダーと一緒に対応しなければならない開発者と管理者に向けている。
 
-鍵を盗んだ人は、すべてのアプリが受け入れるライセンスに、過去の発行時刻でも署名できる。そのため、鍵の鍵証明書でも、ライセンスの失効でも止められない。止められるのは、鍵 ID の失効だけだ。
+鍵を盗んだ人は、すべてのアプリが受け入れるライセンスに署名できる。発行時刻を過去にすることもできる。そのため、鍵証明書でも、ライセンスの失効でも止められない。止められるのは、鍵 ID の失効だけだ。
 
 - 鍵 ID を失効させると、その鍵が署名したライセンスとクラウドのリースが、正規のものも含めてすべて `ELM_KEY_REVOKED` で失敗する。
 - これは、失効した鍵 ID の一覧が届く先で起きる。
@@ -251,14 +251,14 @@ invalid: ELM_KEY_REVOKED: The license was signed by a revoked key.
 アプリの開発者は、アプリのトラストストアの失効した鍵 ID に古い鍵 ID を足し、新しいバージョンをリリースする。
 
 - .NET では、[`TrustStore.Create`](../reference/dotnet-api.md#truststore) の `revokedKeyIds`。
-- C では、[`elm_verifier_options`](../reference/c-api.md#elm_verifier_options) 、`elm_activation_options`、`elm_client_options` の `revoked_key_ids`。
+- C では、[`elm_verifier_options`](../reference/c-api.md#elm_verifier_options)、`elm_activation_options`、`elm_client_options` の `revoked_key_ids`。
 
 一覧がデバイスに届くのは、そのバージョンが届いたときだけだ。ネットワークから取得する失効リストはない。
 
 そのあと、古い鍵のライセンスファイルをまだ保存しているデバイスは、`Check` から `ELM_KEY_REVOKED` を受け取る。その先はデバイスによって違う。
 
 - **オンラインでアクティベーションするアプリ**は、そこでトークンを更新できる。.NET では `RefreshAsync`、C では `elm_activation_refresh` を使う。サービスは新しい鍵が署名したライセンスファイルを返し、アプリはもう一度確かめる。
-- **ネットワークにつながらないデバイス**は、更新のファイルを運んでもらう必要がある。そうしたデバイスには、トークンを更新し終えてから新しいバージョンを届ける。
+- **ネットワークにつながらないデバイス**は、更新のファイルを運んでもらう必要がある。そうしたデバイスに新しいバージョンを届けるのは、トークンを更新し終えてからにする。
 
 オンラインの場合を図に示す。
 

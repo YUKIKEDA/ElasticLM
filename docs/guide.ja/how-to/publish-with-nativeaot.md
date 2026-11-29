@@ -4,7 +4,7 @@ sidebar_position: 15
 
 # NativeAOT で発行する
 
-このガイドは、ElasticLM を使う .NET のアプリを出荷し、NativeAOT で 1 つのネイティブ実行ファイルとして発行したい開発者に向けている。NativeAOT の実行ファイルには、次の利点がある。
+このガイドは、ElasticLM を使う .NET のアプリを出荷し、NativeAOT で 1 つのネイティブ実行ファイルとして発行したい開発者向けだ。NativeAOT の実行ファイルには、次の利点がある。
 
 - 起動が速い。
 - ユーザーのマシンに .NET ランタイムが要らない。
@@ -25,7 +25,7 @@ ElasticLM のパッケージは、このための作りになっている。リ�
 
 NativeAOT は、プラットフォームのネイティブのツールでアプリをコンパイルする。そのツールは .NET SDK には含まれていない。
 
-- **Windows**: Visual Studio 2022 以降かその Build Tools と、ワークロード「Desktop development with C++」。
+- **Windows**: Visual Studio 2022 以降かその Build Tools と、ワークロード「Desktop development with C++」（日本語の Visual Studio では「C++ によるデスクトップ開発」）。
   - 発行には、Visual Studio Installer のフォルダーが `PATH` にあることも要る。発行のときに動く Visual Studio のスクリプトが、そこにある `vswhere.exe` を名前だけで呼ぶからだ。
   - 足すには、発行するターミナルの PowerShell で次のように打つ。
 
@@ -93,6 +93,7 @@ dotnet publish app -c Release -p:TreatWarningsAsErrors=true -p:WarningsNotAsErro
 
 - **エラーに変わった警告。** メッセージに、NativeAOT でコンパイルできないコードか、その出どころのパッケージが書いてある。
   - **対処:** ElasticLM のパッケージからの警告はバグだ。リポジトリの [issues](https://github.com/YUKIKEDA/ElasticLM/issues) に報告する。
+  - 自分のコードやほかのパッケージからの警告については、.NET のドキュメントの [Native AOT deployment](https://learn.microsoft.com/dotnet/core/deploying/native-aot/) に NativeAOT の制限が書いてある。
 - **`vswhere.exe` が見つからない（Windows）。** 発行は次のエラーを表示し、そのあとに `link.exe` についての `error MSB3073` が続く。
 
   ```text
@@ -100,7 +101,7 @@ dotnet publish app -c Release -p:TreatWarningsAsErrors=true -p:WarningsNotAsErro
   ```
 
   - **原因:** Visual Studio Installer のフォルダーが `PATH` にないか、C++ のワークロードが入っていない。
-  - **対処:** [始める前に](#始める前に)のとおりに、Visual Studio Installer のフォルダーを `PATH` に足すか、ワークロード「Desktop development with C++」を入れる。そのあと、もう一度発行する。
+  - **対処:** [始める前に](#始める前に)のとおりに、Visual Studio Installer のフォルダーを `PATH` に足し、ワークロード「Desktop development with C++」が入っていなければ入れる。そのあと、もう一度発行する。
 
 ## 発行したアプリを動かす
 
@@ -125,7 +126,7 @@ valid: license first-license, product acme-cad, feature pro
 
 ### アプリを出荷する
 
-この実行ファイルには .NET ランタイムが要らない。デバッグシンボルを除いて、同じシステムとプロセッサーのマシンにコピーすれば、そこで動く。
+この実行ファイルには .NET ランタイムが要らない。デバッグシンボルは除いて、同じシステムとプロセッサーのマシンにコピーし、そこで動かす。
 
 Linux では、そのマシンに次のものも要る。
 
