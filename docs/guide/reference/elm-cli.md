@@ -4,7 +4,17 @@ sidebar_position: 1
 
 # elm command reference
 
-This page lists every command and option of `elm`, the command line tool for vendors and administrators: it creates and certifies keys, issues and verifies license files, administers an on-premises license server on its own machine, calls the administration API of `elm-service`, passes offline request files to the service, creates the secret files of `elm-service` (the nonce secret and the key encryption key of the admin UI's sign-in), and verifies signed logs. It is for looking up a command you already know you need. For what keys, certificates, license files, and servers are, read the [Overview](../explanation/overview.md) and the [Trust chain](../explanation/trust-chain.md) first.
+This page lists every command and option of `elm`, the command line tool for vendors and administrators. It is for looking up a command you already know you need. For what keys, certificates, license files, and servers are, read the [Overview](../explanation/overview.md) and the [Trust chain](../explanation/trust-chain.md) first.
+
+`elm` does these things:
+
+- It creates and certifies keys.
+- It issues and verifies license files.
+- It administers an on-premises license server on its own machine.
+- It calls the administration API of `elm-service`.
+- It passes offline request files to the service.
+- It creates the secret files of `elm-service`: the nonce secret and the key encryption key of the admin UI's sign-in.
+- It verifies signed logs.
 
 ## Common behavior
 
@@ -18,31 +28,136 @@ The groups are `key`, `license`, `server`, `admin`, `offline`, `secret`, and `lo
 
 Every command takes `--help` (also `-h` or `-?`), which prints its usage. `elm --version` prints the version of `elm`.
 
-A date or time (`--expires`, `--not-before`, `exp=` in `--feature`) is ISO 8601: a date without a time is midnight UTC, and a time without an offset is UTC.
+#### Dates and times
 
-A product ID (`--product`) is 1 to 64 lowercase letters, digits, and `-`, such as `example-editor`: the product's `code` in `elm-service` and the setting `product` of `elm-server`. `ElasticLM.Client`, `elm-server`, and `elm-service` accept no other form, and the `elm server` commands use it to find the server's folder. `elm license issue` does not check the form, but a license whose product ID has another form cannot be used with those three.
+A date or time (`--expires`, `--not-before`, `exp=` in `--feature`) is ISO 8601:
 
-Errors are written to standard error as one line that starts with `error:`; warnings start with `warning:`. An unknown command or option, a missing required option, or a file or folder path option or argument that is empty or only white space is followed by `Run 'elm --help' for usage.` and exit code 2. `elm server activate` and `elm server activate-request` are the exception for an unknown word: see [The license key of a server license](#the-license-key-of-a-server-license).
+- A date without a time is midnight UTC.
+- A time without an offset is UTC.
 
-When `elm` writes text that came from outside it, it replaces each control character with `\uXXXX`, such as `\u001B` for ESC. This text is the text of the answers of a server, `elm-service`, and an identity provider, and the text of files and file names: the headers of a license file that `elm license inspect` shows, and the log files and their names that `elm log verify` reports. It also covers such text inside a message, for example the detail of an error answer or a file name in an issue. The characters replaced are U+0000 to U+001F, U+007F, and U+0080 to U+009F. Such characters could otherwise change what the terminal shows, such as its colors, a line already written, or the window's title. Other invisible characters, such as U+202E (right-to-left override) and U+2028 (line separator), are written as they are. In the body that `elm admin request` writes, line feeds (LF) and tabs are kept, and a carriage return (CR) is replaced. Text that already held the six characters `\u001B` looks the same in the output as a replaced ESC. `--json` output is not changed: it already writes these characters as JSON escapes.
+#### Product IDs
+
+A product ID (`--product`) is 1 to 64 lowercase letters, digits, and `-`, such as `example-editor`.
+
+- It is the product's `code` in `elm-service` and the setting `product` of `elm-server`.
+- `ElasticLM.Client`, `elm-server`, and `elm-service` accept no other form.
+- The `elm server` commands use it to find the server's folder.
+- `elm license issue` does not check the form, but a license whose product ID has another form cannot be used with those three.
+
+#### Errors and warnings
+
+Errors are written to standard error as one line that starts with `error:`. Warnings start with `warning:`.
+
+In these cases the error line is followed by `Run 'elm --help' for usage.`, and the exit code is 2:
+
+- An unknown command or option.
+- A missing required option.
+- A file or folder path, given as an option or an argument, that is empty or only white space.
+
+`elm server activate` and `elm server activate-request` are the exception for an unknown word: see [The license key of a server license](#the-license-key-of-a-server-license).
+
+#### Text from outside
+
+When `elm` writes text that came from outside it, it replaces each control character with `\uXXXX`, such as `\u001B` for ESC. Such characters could otherwise change what the terminal shows, such as its colors, a line already written, or the window's title.
+
+The text from outside is:
+
+- The text of the answers of a server, `elm-service`, and an identity provider.
+- The text of files and file names: the headers of a license file that `elm license inspect` shows, and the log files and their names that `elm log verify` reports.
+- Such text inside a message, for example the detail of an error answer or a file name in an issue.
+
+The characters replaced are U+0000 to U+001F, U+007F, and U+0080 to U+009F. Beyond that:
+
+- Other invisible characters, such as U+202E (right-to-left override) and U+2028 (line separator), are written as they are.
+- In the body that `elm admin request` writes, line feeds (LF) and tabs are kept, and a carriage return (CR) is replaced.
+- Text that already held the six characters `\u001B` looks the same in the output as a replaced ESC.
+- `--json` output is not changed: it already writes these characters as JSON escapes.
 
 ### `--json`
 
-Writes the result to standard output as JSON instead of text. The commands that take it: `elm key root create`, `elm key signing create`, `elm key certify`, `elm license issue`, `elm license inspect`, `elm license verify`, `elm server status`, `elm server leases`, `elm server reload`, `elm server seal`, `elm server release`, `elm offline process`, `elm secret create`, and `elm log verify`. The `elm server` commands write the administration API's answer as it came.
+Writes the result to standard output as JSON instead of text. The `elm server` commands write the administration API's answer as it came. The commands that take it:
+
+- `elm key root create`
+- `elm key signing create`
+- `elm key certify`
+- `elm license issue`
+- `elm license inspect`
+- `elm license verify`
+- `elm server status`
+- `elm server leases`
+- `elm server reload`
+- `elm server seal`
+- `elm server release`
+- `elm offline process`
+- `elm secret create`
+- `elm log verify`
 
 ### `--force`
 
-Overwrites an output file that exists. Without it, a command that would overwrite a file stops with exit code 2 and writes nothing. The commands that take it: `elm key root create`, `elm key signing create`, `elm key certify`, `elm license issue`, `elm server activate-request`, `elm server refresh-request`, `elm server deactivate-proof`, `elm offline process`, and `elm secret create`.
+Overwrites an output file that exists. Without it, a command that would overwrite a file stops with exit code 2 and writes nothing. The commands that take it:
+
+- `elm key root create`
+- `elm key signing create`
+- `elm key certify`
+- `elm license issue`
+- `elm server activate-request`
+- `elm server refresh-request`
+- `elm server deactivate-proof`
+- `elm offline process`
+- `elm secret create`
 
 ### Input files
 
-`elm` reads these files whole, up to a limit for each: 64 KiB for a license file, a key file, a key certificate file, a `--trust` file, the `--in` file of `elm offline process`, and the `--body` of `elm admin request`, and 256 KiB for the answer file of `elm server import`. A larger file stops the command with `error: The file '<path>' is larger than <limit> bytes.` and exit code 2, and a file that does not exist with `error: The file '<path>' does not exist.` and exit code 2. The log files of `elm log verify` are not read this way: they are read line by line, and a line may be at most 1 MiB.
+`elm` reads these files whole, up to a limit for each:
 
-`elm license verify` verifies the bytes of the license file as they are. A license file saved again with a UTF-8 byte order mark, or as UTF-16, is reported as `invalid: ELM_MALFORMED: The license file is not a valid ElasticLM license file.` with exit code 1, while `elm license inspect` still shows a file saved with a UTF-8 byte order mark. `elm admin request` sends the bytes of `--body` as they are, a byte order mark included. Every other of these files is read as UTF-8 text. A UTF-8 byte order mark at its start is left out. A file with bytes that are not UTF-8, such as a file saved as UTF-16 or UTF-32, stops the command with `error: The file '<path>' is not UTF-8 text.` and exit code 2: save it as UTF-8 and run the command again.
+| File | Limit |
+| --- | --- |
+| A license file, a key file, a key certificate file, a `--trust` file | 64 KiB |
+| The `--in` file of `elm offline process` | 64 KiB |
+| The `--body` of `elm admin request` | 64 KiB |
+| The answer file of `elm server import` | 256 KiB |
+
+A larger file stops the command with exit code 2 and this line:
+
+```text
+error: The file '<path>' is larger than <limit> bytes.
+```
+
+A file that does not exist stops the command with exit code 2 and this line:
+
+```text
+error: The file '<path>' does not exist.
+```
+
+The log files of `elm log verify` are not read this way. They are read line by line, and a line may be at most 1 MiB.
+
+#### How the bytes are read
+
+- `elm license verify` verifies the bytes of the license file as they are. A license file saved again with a UTF-8 byte order mark, or as UTF-16, is reported with exit code 1 as:
+
+  ```text
+  invalid: ELM_MALFORMED: The license file is not a valid ElasticLM license file.
+  ```
+
+- `elm license inspect` still shows a file saved with a UTF-8 byte order mark.
+- `elm admin request` sends the bytes of `--body` as they are, a byte order mark included.
+- Every other of these files is read as UTF-8 text. A UTF-8 byte order mark at its start is left out.
+
+A file with bytes that are not UTF-8, such as a file saved as UTF-16 or UTF-32, stops the command with exit code 2 and this line:
+
+```text
+error: The file '<path>' is not UTF-8 text.
+```
+
+Save it as UTF-8 and run the command again.
 
 ### Passphrases
 
-Every private key that `elm` writes is a PKCS#8 PEM file encrypted with a passphrase. On Linux and macOS a private key file is written with mode `0600`; on Windows it takes the access rules of its folder. With `--force`, the new file replaces the old one instead of being written into it, so it does not keep the old file's mode or access rules, and a program that had the old file open does not see the new content.
+Every private key that `elm` writes is a PKCS#8 PEM file encrypted with a passphrase.
+
+- On Linux and macOS, a private key file is written with mode `0600`.
+- On Windows, it takes the access rules of its folder.
+- With `--force`, the new file replaces the old one instead of being written into it. So it does not keep the old file's mode or access rules, and a program that had the old file open does not see the new content.
 
 The commands that read or write a private key (`elm key root create`, `elm key signing create`, `elm key certify`, `elm license issue`) take the passphrase from an environment variable:
 
@@ -73,7 +188,11 @@ The commands that verify a signature (`elm license issue`, `elm license verify`,
 
 `elm-server` reads `ELM_SERVICE_URL` too, as its setting [`service.url`](server-configuration.md#service), and the variable overrides the setting in its configuration file. When `elm` and `elm-server` run in the same environment, such as the same service account or container, setting the variable for `elm admin request` also changes the service `elm-server` refreshes its server license from.
 
-The default login file is `%LOCALAPPDATA%\ElasticLM\elm\login` on Windows, `$XDG_DATA_HOME/elasticlm/elm/login` on Linux (`~/.local/share/elasticlm/elm/login` when `XDG_DATA_HOME` is not set), and `~/Library/Application Support/ElasticLM/elm/login` on macOS.
+The default login file:
+
+- On Windows: `%LOCALAPPDATA%\ElasticLM\elm\login`.
+- On Linux: `$XDG_DATA_HOME/elasticlm/elm/login`, or `~/.local/share/elasticlm/elm/login` when `XDG_DATA_HOME` is not set.
+- On macOS: `~/Library/Application Support/ElasticLM/elm/login`.
 
 ### Exit codes
 
@@ -84,7 +203,27 @@ The default login file is `%LOCALAPPDATA%\ElasticLM\elm\login` on Windows, `$XDG
 | `2` | Invalid input | An argument, option, or value is wrong or missing; a file is missing, unreadable, too large, not UTF-8 text, or exists without `--force`; no passphrase, license key, trust keys, or credentials were found. |
 | `3` | Network error | A server, `elm-service`, or the identity provider cannot be reached, the request timed out, or (for `elm server`, `elm offline process`, and `elm admin`) the answer cannot be read or is larger than `elm` reads. |
 
-When `elm` prints an [error code](error-codes.md), the exit code follows from it: `ELM_NETWORK_ERROR` gives `3`, and every other code, from a check `elm` runs or from the answer of a server or `elm-service`, gives `1`. `ELM_MALFORMED` also gives `3` when its message is one of these four, which say that an answer is larger than `elm` reads: `The service's answer is larger than the limit.` (the server license commands), `The service's answer is larger than 262144 bytes.` (`elm offline process`), `The server's administration API answered with a body larger than 67108864 bytes.` (`elm server`), and `The answer of <URL> is larger than 262144 bytes.` (`elm admin login`, and the refresh of a saved login that `elm admin request` and `elm offline process` make). `elm` read nothing of that answer, so it cannot tell a refusal from a success. Every other `ELM_MALFORMED` gives `1`, also one whose message says that a file is larger than a limit. Exit code `2` comes from `elm`'s own checks of its input, before anything is verified or sent, and its message names the input instead of a code. The one exception is `elm license issue`: it verifies the license before writing it, and a code from that check gives `2`, because the input made the license.
+When `elm` prints an [error code](error-codes.md), the exit code follows from it:
+
+| Error code | Exit code |
+| --- | --- |
+| `ELM_NETWORK_ERROR` | `3` |
+| `ELM_MALFORMED` with one of the four messages below | `3` |
+| Every other code, from a check `elm` runs or from the answer of a server or `elm-service` | `1` |
+| A code from the check that `elm license issue` runs on the license before writing it | `2` |
+
+These four messages of `ELM_MALFORMED` say that an answer is larger than `elm` reads:
+
+| Message | Where |
+| --- | --- |
+| `The service's answer is larger than the limit.` | The server license commands |
+| `The service's answer is larger than 262144 bytes.` | `elm offline process` |
+| `The server's administration API answered with a body larger than 67108864 bytes.` | `elm server` |
+| `The answer of <URL> is larger than 262144 bytes.` | `elm admin login`, and the refresh of a saved login that `elm admin request` and `elm offline process` make |
+
+`elm` read nothing of that answer, so it cannot tell a refusal from a success. Every other `ELM_MALFORMED` gives `1`, also one whose message says that a file is larger than a limit.
+
+Exit code `2` comes from `elm`'s own checks of its input, before anything is verified or sent. Its message names the input instead of a code. The one exception is `elm license issue`: it verifies the license before writing it, and a code from that check gives `2`, because the input made the license.
 
 ## elm key
 
@@ -166,11 +305,11 @@ Issues a license file signed by a certified signing key; the file is verified wi
 | --- | --- | --- | --- | --- |
 | `--signing-key` | File path | — | Yes | The encrypted signing key file. |
 | `--certificate` | File path | — | Yes | A certificate file of the signing key. Repeat for several, at most four. |
-| `--product` | Product ID | — | Yes | The product ID (see [Form](#form)). |
+| `--product` | Product ID | — | Yes | The product ID (see [Product IDs](#product-ids)). |
 | `--license-id` | License ID | — | Yes | The license ID. |
 | `--kind` | `standard`, `trial`, `server` | `standard` | No | The kind of license. |
 | `--feature` | `ID[;ver=RANGE][;seats=N][;exp=DATE]` | — | No | A feature, with an optional version range, seat count, and expiry (see [Feature values](#feature-values)). Repeat for several. |
-| `--expires` | ISO 8601 date or time, or `never` | — | Yes | The token's expiry. `never` writes the warning `The license has no expiry. It cannot be revoked once delivered.` With `--kind server` it writes a second one: `A server license issued by hand is never refreshed, so a cloned server cannot be detected. Without an expiry, a clone works for as long as the original.` |
+| `--expires` | ISO 8601 date or time, or `never` | — | Yes | The token's expiry. `never` writes one or two warnings (see the notes below the table). |
 | `--grace-days` | Number, fractions allowed | `7`; `0` for `trial` | No | The grace period in days. |
 | `--refresh-days` | Number, fractions allowed | — | No | Days before expiry when clients start refreshing online. |
 | `--bind-key` | Thumbprint | — | No | The installation key [thumbprint](../explanation/devices-and-proofs.md#the-installation-key) to bind the license to (see [where the binding values come from](#where-the-binding-values-come-from)). |
@@ -179,7 +318,7 @@ Issues a license file signed by a certified signing key; the file is verified wi
 | `--lease-minutes` | Number, fractions allowed | `10` | No | Server licenses only: the lease duration in minutes. |
 | `--borrow-days` | Number, fractions allowed | `0` | No | Server licenses only: the borrow limit in days; `0` disallows borrowing. |
 | `--overage` | Integer, 0 to 1000 | `0` | No | Server licenses only: the overage percentage. |
-| `--clone` | `deny`, `flag` | `deny` | No | Server licenses only. What `elm-server` does when a copied app installation renews the same lease as the original: `deny` stops the lease for both copies, and `flag` records the clone in the usage log and renews as usual ([Retries and clones](../explanation/floating-licenses.md#retries-and-clones)). |
+| `--clone` | `deny`, `flag` | `deny` | No | Server licenses only. What `elm-server` does when a copied app installation renews the same lease as the original (see the notes below the table). |
 | `--borrow-returns` | Integer, 0 to 1000 | `2` | No | Server licenses only: early returns of borrows one installation may make in 30 days. |
 | `--server-borrow-returns` | Integer, 1 to 10000 | `10000` | No | Server licenses only: early returns of borrows the server takes in 30 days, from all installations together. |
 | `--meta` | `key=value` | — | No | Vendor metadata. Repeat for several. |
@@ -190,9 +329,33 @@ Issues a license file signed by a certified signing key; the file is verified wi
 | `--force` | — | Off | No | Overwrite the file if it exists. |
 | `--json` | — | Off | No | Write the result as JSON. |
 
-`--grace-days`, `--refresh-days`, `--lease-minutes`, and `--borrow-days` accept fractions such as `0.5`; the license holds each as whole seconds, rounded down, and `--lease-minutes` must come to at least one second. `--overage`, `--borrow-returns`, and `--server-borrow-returns` take whole numbers only.
+`--expires never` writes this warning:
 
-`--lease-minutes`, `--borrow-days`, `--overage`, `--clone`, `--borrow-returns`, and `--server-borrow-returns` with a `--kind` other than `server` stop the command with exit code 2. A `server` license also needs `--bind-key` and `seats=` on every feature; a `standard` or `trial` license takes no `seats=`, and a `trial` license takes only `--grace-days 0`. A license that breaks one of these rules is not written, and the command stops with exit code 2.
+```text
+The license has no expiry. It cannot be revoked once delivered.
+```
+
+With `--kind server`, it writes a second one:
+
+```text
+A server license issued by hand is never refreshed, so a cloned server cannot be detected. Without an expiry, a clone works for as long as the original.
+```
+
+`--clone` takes one of these values ([Retries and clones](../explanation/floating-licenses.md#retries-and-clones)):
+
+- `deny` stops the lease for both copies.
+- `flag` records the clone in the usage log and renews as usual.
+
+`--grace-days`, `--refresh-days`, `--lease-minutes`, and `--borrow-days` accept fractions such as `0.5`. The license holds each as whole seconds, rounded down, and `--lease-minutes` must come to at least one second. `--overage`, `--borrow-returns`, and `--server-borrow-returns` take whole numbers only.
+
+The kinds of license have these rules:
+
+- `--lease-minutes`, `--borrow-days`, `--overage`, `--clone`, `--borrow-returns`, and `--server-borrow-returns` with a `--kind` other than `server` stop the command with exit code 2.
+- A `server` license also needs `--bind-key`, and `seats=` on every feature.
+- A `standard` or `trial` license takes no `seats=`.
+- A `trial` license takes only `--grace-days 0`.
+
+A license that breaks one of these rules is not written, and the command stops with exit code 2.
 
 #### Feature values
 
@@ -201,9 +364,15 @@ The value is the feature ID, then any of the parts below, each after a `;`. Quot
 | Part | Form | Meaning |
 | --- | --- | --- |
 | `ID` | Text, 1 to 64 bytes in UTF-8, without `;` | The feature ID that the app asks for. |
-| `ver=RANGE` | One to four comparators separated by spaces, all of which must hold. A comparator is `>=`, `<=`, `>`, `<`, or `=` followed by a version `major.minor` or `major.minor.patch` of digits only; a missing patch is 0. | The feature versions the license covers, such as `>=1.0 <2.0`. Without it, every version. |
+| `ver=RANGE` | One to four comparators separated by spaces (see below) | The feature versions the license covers, such as `>=1.0 <2.0`. Without it, every version. |
 | `seats=N` | Whole number, at least 1 | The concurrent seats of the feature. Required for a `server` license, and not allowed otherwise. |
 | `exp=DATE` | ISO 8601 date or time, as for `--expires` | The feature's own expiry. Without it, the feature lasts as long as the license. |
+
+The form of `ver=RANGE`:
+
+- One to four comparators, separated by spaces. All of them must hold.
+- A comparator is `>=`, `<=`, `>`, `<`, or `=`, followed by a version.
+- A version is `major.minor` or `major.minor.patch`, of digits only. A missing patch is 0.
 
 For example, `--feature "pro;ver=>=1.0 <2.0;seats=5;exp=2027-06-30"` in a `server` license grants `pro` for versions from 1.0 up to but not including 2.0, with 5 seats, until 2027-06-30 00:00 UTC.
 
@@ -253,26 +422,88 @@ Verifies a license file against a trust store and a requirement; it returns exit
 
 ## elm server
 
-The `elm server` commands administer an on-premises license server on its own machine. Each command acts on the one server whose data folder it names. Without `--data`, the data folder is the machine-wide one of `--product`: `%ProgramData%\ElasticLM\<product>` on Windows, `/var/lib/elasticlm/<product>` on Linux, and `/Library/Application Support/ElasticLM/<product>` on macOS. Each request times out when its whole answer, the body included, has not come within 30 seconds of sending it.
+The `elm server` commands administer an on-premises license server on its own machine. Each command acts on the one server whose data folder it names. Without `--data`, the data folder is the machine-wide one of `--product`:
 
-Run the `elm server` commands as the user that `elm-server` runs as: they read the administrator token from the server's data folder, which only the server's user and root can open on Linux and macOS (for example `sudo -u <server user> <full path of elm> server status --product <id>`; see below for the full path). Root can also run these administration commands; the [server license commands](#server-license-commands) need the server's user itself, as the next paragraph says. On Windows, the folder's access list also admits the Administrators group and SYSTEM, and the administrator token is protected for the machine, not for one user, so those accounts can read it too.
+- On Windows: `%ProgramData%\ElasticLM\<product>`.
+- On Linux: `/var/lib/elasticlm/<product>`.
+- On macOS: `/Library/Application Support/ElasticLM/<product>`.
 
-Run the [server license commands](#server-license-commands) as the server's user itself, on every OS. They also read the server's installation key, and they first check the data folder as the server does ([Which folders the server accepts](server-configuration.md#which-folders-the-server-accepts)): the folder must be owned by the user that runs the command, or by root on Linux and macOS, or by the Administrators group or SYSTEM on Windows, and the folder and every folder above it must pass the rest of that check.
+Each request times out when its whole answer, the body included, has not come within 30 seconds of sending it.
 
-- Run as root on Linux and macOS, on a folder that the server's user owns, they stop with exit code 1 and a line that starts with `error: ELM_INSTALLATION_KEY_UNREADABLE: The folder '<folder>' is not safe for secrets: it is owned by another user.`
-- Run as another administrator on Windows, they stop with exit code 1 and a line that starts with `error: ELM_INSTALLATION_KEY_UNREADABLE: The folder '<folder>' is not safe for secrets`, because the folder's access list admits the server's user, which is not the account running the command.
+Run the `elm server` commands as the user that `elm-server` runs as. They read the administrator token from the server's data folder.
+
+- On Linux and macOS, only the server's user and root can open that folder. For example: `sudo -u <server user> <full path of elm> server status --product <id>` (see below for the full path). Root can also run these administration commands. The [server license commands](#server-license-commands) need the server's user itself, as the next paragraph says.
+- On Windows, the folder's access list also admits the Administrators group and SYSTEM. The administrator token is protected for the machine, not for one user, so those accounts can read it too.
+
+Run the [server license commands](#server-license-commands) as the server's user itself, on every OS. They also read the server's installation key. First they check the data folder as the server does ([Which folders the server accepts](server-configuration.md#which-folders-the-server-accepts)):
+
+- The folder must be owned by the user that runs the command, or by root on Linux and macOS, or by the Administrators group or SYSTEM on Windows.
+- The folder and every folder above it must pass the rest of that check.
+
+Run as another user, they stop with exit code 1:
+
+- Run as root on Linux and macOS, on a folder that the server's user owns, they write a line that starts with:
+
+  ```text
+  error: ELM_INSTALLATION_KEY_UNREADABLE: The folder '<folder>' is not safe for secrets: it is owned by another user.
+  ```
+
+- Run as another administrator on Windows, they write a line that starts with the text below. The folder's access list admits the server's user, which is not the account running the command.
+
+  ```text
+  error: ELM_INSTALLATION_KEY_UNREADABLE: The folder '<folder>' is not safe for secrets
+  ```
 
 When the line names the data folder itself, it ends by telling you to remove or restrict the folder. Do not do that here: run the command as the server's user.
 
-On Linux and macOS, use `sudo -u <server user>`. `sudo` does not pass your environment variables to the command by default (its `env_reset` option), so give the trust store with `--trust <file>` rather than `ELM_TRUST_ROOT_KEYS`, and type the license key when `elm server activate` or `elm server activate-request` asks for it, since `ELM_LICENSE_KEY` does not reach the command either. Do not give it as `sudo -u <server user> ELM_LICENSE_KEY=<key> …` or with `env`: that puts the key on the command line. Where the sudoers policy lets you keep the variable, `sudo --preserve-env=ELM_LICENSE_KEY -u <server user> …` passes it instead (sudo(8), sudoers(5)). It may also look for `elm` only in its own `secure_path` rather than your `PATH` (sudoers(5)), so give the full path of `elm`, as in `sudo -u <server user> <full path of elm> server activate …`. Use files and a working folder that the server's user can read, and write where the command writes. The server's user must also be able to create files in the folder of `--license`: the commands write the license file through a temporary file beside it, so keep the file in the data folder or in another folder that user can write.
+On Linux and macOS, use `sudo -u <server user>`. `sudo` does not pass your environment variables to the command by default (its `env_reset` option):
 
-On Windows, a server that runs as LocalSystem adds SYSTEM, the account it runs as, to the access list of the data folder it creates, so the list names only the Administrators group and SYSTEM. The check lets the Administrators group through, so an administrator can run the commands on that folder. Nobody can sign in as a virtual service account or as LocalService to run the commands, so a server that runs as one of them cannot use them: run the server as LocalSystem, or as a normal user account and run the commands as that account.
+- Give the trust store with `--trust <file>` rather than `ELM_TRUST_ROOT_KEYS`.
+- `ELM_LICENSE_KEY` does not reach the command either. Type the license key when `elm server activate` or `elm server activate-request` asks for it.
+- Do not give it as `sudo -u <server user> ELM_LICENSE_KEY=<key> …` or with `env`: that puts the key on the command line.
+- Where the sudoers policy lets you keep the variable, `sudo --preserve-env=ELM_LICENSE_KEY -u <server user> …` passes it instead (sudo(8), sudoers(5)).
 
-The `elm server` commands reach the server's [local administration API](administration-api.md#elm-server-local-administration-api) through the socket file `admin.sock` in the same data folder (a Unix domain socket: a file that programs on the same machine connect through, instead of a port), and through nothing else: they open no TCP connection, take no address, and cannot administer a server on another machine. Use the `elm` of the same release as the `elm-server`. On Windows they need Windows 10 version 1803 or Windows Server 2019, or later. On a system without Unix domain sockets, every `elm server` command stops with `error: This system has no Unix domain sockets, which the server's administration API needs. On Windows, Windows 10 version 1803 or Windows Server 2019, or later, is required.` and exit code 2.
+`sudo` may also look for `elm` only in its own `secure_path` rather than your `PATH` (sudoers(5)). Give the full path of `elm`, as in `sudo -u <server user> <full path of elm> server activate …`.
 
-The path of `admin.sock` has a limit: 107 bytes in UTF-8 on Windows and Linux, and 103 on macOS. The data folder's own absolute path is therefore at most 96 bytes on Windows and Linux, and 92 on macOS; a character outside ASCII takes 2 to 4 bytes, and a relative `--data` is made absolute from the working folder first ([Data folder](server-configuration.md#data-folder)). For a data folder with a longer path, every `elm server` command stops before it reads the administrator token, with `error: The path of the administration socket '<path>' is <length> bytes in UTF-8, and this system allows <limit>. Use a data folder with a shorter path.` and exit code 2. The server itself does not start on such a folder, and exits with 1.
+Use files and a working folder that the server's user can read, and write where the command writes. The server's user must also be able to create files in the folder of `--license`. The commands write the license file through a temporary file beside it, so keep the file in the data folder or in another folder that user can write.
 
-When a command prints `ELM_UNAUTHORIZED`, the administrator token that `elm` read is not the one the running server holds: the server started again between the read and the request, or `admin.token` was replaced by hand or restored from a backup. Run the command again: `elm` reads the token anew. If the code comes again, restart the server, which writes a new token.
+On Windows:
+
+- A server that runs as LocalSystem adds SYSTEM, the account it runs as, to the access list of the data folder it creates. The list then names only the Administrators group and SYSTEM. The check lets the Administrators group through, so an administrator can run the commands on that folder.
+- Nobody can sign in as a virtual service account or as LocalService to run the commands, so a server that runs as one of them cannot use them. Run the server as LocalSystem, or as a normal user account and run the commands as that account.
+
+The `elm server` commands reach the server's [local administration API](administration-api.md#elm-server-local-administration-api) through the socket file `admin.sock` in the same data folder (a Unix domain socket: a file that programs on the same machine connect through, instead of a port). They use nothing else: they open no TCP connection, take no address, and cannot administer a server on another machine.
+
+- Use the `elm` of the same release as the `elm-server`.
+- On Windows they need Windows 10 version 1803 or Windows Server 2019, or later.
+
+On a system without Unix domain sockets, every `elm server` command stops with exit code 2 and this line:
+
+```text
+error: This system has no Unix domain sockets, which the server's administration API needs. On Windows, Windows 10 version 1803 or Windows Server 2019, or later, is required.
+```
+
+The path of `admin.sock` has a limit in UTF-8, and so has the data folder's own absolute path:
+
+| OS | Path of `admin.sock` | Absolute path of the data folder |
+| --- | --- | --- |
+| Windows and Linux | At most 107 bytes | At most 96 bytes |
+| macOS | At most 103 bytes | At most 92 bytes |
+
+A character outside ASCII takes 2 to 4 bytes. A relative `--data` is made absolute from the working folder first ([Data folder](server-configuration.md#data-folder)).
+
+For a data folder with a longer path, every `elm server` command stops before it reads the administrator token, with exit code 2 and this line:
+
+```text
+error: The path of the administration socket '<path>' is <length> bytes in UTF-8, and this system allows <limit>. Use a data folder with a shorter path.
+```
+
+The server itself does not start on such a folder, and exits with 1.
+
+When a command prints `ELM_UNAUTHORIZED`, the administrator token that `elm` read is not the one the running server holds. Either the server started again between the read and the request, or `admin.token` was replaced by hand or restored from a backup. Then:
+
+1. Run the command again: `elm` reads the token anew.
+2. If the code comes again, restart the server, which writes a new token.
 
 ### Server administration options
 
@@ -290,12 +521,22 @@ In each of the cases below, these five commands stop with one line on standard e
 | --- | --- | --- | --- |
 | No administrator token can be read in the folder: the folder named is not the server's; the server has never started with a server license, since it makes the token only once its license verifies; or the command runs as a user that may not read the token | `error: The administrator token cannot be read in '<folder>'. Run elm server as the server's user, on its machine.` | 2 | Name the server's folder with `--data` when its `dataDirectory` is not the default one, start the server, or run the command as the server's user. |
 | The folder has no `admin.sock`: the server is not running | `error: The server cannot be reached: the administration socket '<path>' does not exist.` | 3 | Start the server, or name its folder with `--data` when its `dataDirectory` is not the default one. |
-| The connection fails, or the whole answer, its body included, does not come within 30 seconds of the request. A socket file that a killed server left refuses the connection | `error: The server cannot be reached: <reason>` | 3 | When the reason says that the connection was refused: start the server, or name its folder with `--data` when its `dataDirectory` is not the default one. A socket file that a killed server left need not be deleted: the next start of the server removes it. When the reason is `No whole answer came within 30 seconds.`: the server runs but does not answer. Run the command again, and restart the server if it stays so. |
-| The answer, a success or an error, has a body larger than 64 MiB | `error: ELM_MALFORMED: The server's administration API answered with a body larger than 67108864 bytes.` | 3 | Only the answer to `elm server leases` grows with the server's use: each lease takes 162 bytes with a feature code of 3 letters and at most 554 bytes, so 64 MiB hold at least 121,135 leases. A server that holds more cannot list them. From any other command, what listens on `admin.sock` in that folder is not an `elm-server` of this release: check that `--data` or `--product` names the server's folder. |
+| The connection fails, or the whole answer, its body included, does not come within 30 seconds of the request. A socket file that a killed server left refuses the connection | `error: The server cannot be reached: <reason>` | 3 | It depends on the reason: see the notes below the table. |
+| The answer, a success or an error, has a body larger than 64 MiB | `error: ELM_MALFORMED: The server's administration API answered with a body larger than 67108864 bytes.` | 3 | It depends on the command: see the notes below the table. |
 | The answer, a success or an error, has a body that is not JSON; or the success answer of `status`, `leases`, or `reload` is JSON but not that command's answer | `error: The server answered <status> with a body that is not JSON.` or `error: The server answered <status> with a body that is not the answer asked for.` | 3 | What listens on `admin.sock` in that folder is not an `elm-server` of this release. Check that `--data` or `--product` names the server's folder, and that `elm` and `elm-server` are of the same release; then restart the server. |
 | The server refuses the administrator token (`401`) | `error: ELM_UNAUTHORIZED: The administrator token is missing or wrong.` | 1 | Run the command again; see above. |
 | Any other error answer with an error code | `error: <code>: <reason>` | 1 | See the code's row in [Error codes](error-codes.md). |
 | An error answer whose body is JSON or empty and has no error code | `error: The server's administration API answered <status>.` | 1 | What listens on `admin.sock` in that folder is not an `elm-server` of this release. Check that `--data` or `--product` names the server's folder, and use the `elm` of the server's release. |
+
+When the line is `error: The server cannot be reached: <reason>`:
+
+- When the reason says that the connection was refused: start the server, or name its folder with `--data` when its `dataDirectory` is not the default one. A socket file that a killed server left need not be deleted: the next start of the server removes it.
+- When the reason is `No whole answer came within 30 seconds.`: the server runs but does not answer. Run the command again, and restart the server if it stays so.
+
+When the body is larger than 64 MiB:
+
+- Only the answer to `elm server leases` grows with the server's use. Each lease takes 162 bytes with a feature code of 3 letters, and at most 554 bytes, so 64 MiB hold at least 121,135 leases. A server that holds more cannot list them.
+- From any other command, what listens on `admin.sock` in that folder is not an `elm-server` of this release. Check that `--data` or `--product` names the server's folder.
 
 ### elm server status
 
@@ -357,13 +598,35 @@ When a command writes a new license file and the server is running, it asks the 
 | The answer to the reload request | The line | What to do |
 | --- | --- | --- |
 | The server read the new file and refused it (`409`; the codes are those of [`POST /admin/v1/license/reload`](administration-api.md#post-adminv1licensereload)) | `error: the server kept its license: <code>: <reason>` | Correct what the code names, as its row in [Error codes](error-codes.md) says, then run `elm server reload`. |
-| Another error with a code: the request itself was refused, the server has not read the file, and it still uses its license | `error: <code>: <reason> The license file is written; the server did not confirm a reload.` | For `ELM_UNAUTHORIZED`, run `elm server reload`, for which `elm` reads the administrator token anew. If the code comes again, `admin.token` is not the running server's (it was replaced by hand or restored from a backup): restart the server, which writes a new token and reads the license file. For another code, see its row in [Error codes](error-codes.md). |
+| Another error with a code: the request itself was refused, the server has not read the file, and it still uses its license | `error: <code>: <reason> The license file is written; the server did not confirm a reload.` | For `ELM_UNAUTHORIZED`, see the steps below the table. For another code, see its row in [Error codes](error-codes.md). |
 | An answer that is not a reload's answer and has no error code, as another program on that socket gives | `error: The server's administration API answered <status>. The license file is written; the server did not confirm a reload.` | Check that `--data` or `--product` names the server's folder. If it does, restart the server: it reads the written license file when it starts. |
 | The server reloaded, but its license is not the written one | `error: The server reads another license file than --license; pass its setting license.` | Run the command again with `--license` set to the server's `license` path. |
 
+For `ELM_UNAUTHORIZED` in the second row:
+
+1. Run `elm server reload`, for which `elm` reads the administrator token anew.
+2. If the code comes again, `admin.token` is not the running server's (it was replaced by hand or restored from a backup). Restart the server, which writes a new token and reads the license file.
+
 When `--license` is the `license` setting of the server whose folder was named, that server reads the written file when it next starts, or at `elm server reload`.
 
-`deactivate`, `deactivate-proof`, `activate-request`, and `refresh-request` first ask the same API for the server's status. That question, and the reload request after a written file, end in one of these ways when the answer is not a status, or not a reload's answer:
+`deactivate`, `deactivate-proof`, `activate-request`, and `refresh-request` first ask the same API for the server's status. The figure shows where the status question and the reload request come in a command's run:
+
+```mermaid
+flowchart TD
+    Start{"Is the command deactivate, deactivate-proof, activate-request, or refresh-request?"}
+    Start -->|"Yes"| Status["Ask the server's status"]
+    Start -->|"No"| Work["The command's work"]
+    Status -->|"A status, or the server is taken as not running"| Work
+    Status -->|"Any other answer or failure"| Stop["Stop and write nothing: exit code 1 or 3"]
+    Work --> Written{"Did it write a new license file?"}
+    Written -->|"No"| Done["Done"]
+    Written -->|"Yes"| Reload["Ask the server to reload it"]
+    Reload -->|"No administrator token, no admin.sock, or connection refused"| NotRunning["Print that the server is not running and reads the license when it starts: exit code 0"]
+    Reload -->|"The server reloaded the written file"| Done
+    Reload -->|"Any other answer, or another failure"| Failed["The file stays written. One error line: exit code 1 or 3"]
+```
+
+That question, and the reload request after a written file, end in one of these ways when the answer is not a status, or not a reload's answer:
 
 | Case | What the command does | The line | Exit code |
 | --- | --- | --- | --- |
@@ -377,19 +640,75 @@ When `--license` is the `license` setting of the server whose folder was named, 
 
 A command that stops at the status question writes nothing. After a written file, each line with exit code 3 is followed, on the same line, by `The license file is written; the server did not confirm a reload.`; the reload request's answers with exit code 1 are in the table above.
 
-In the rows with exit code 3 and in the last row, something may be listening on the socket file, so a server may be running. For `deactivate` and `deactivate-proof`, stop the server and run the command again. For the other commands, run the command again, and restart the server if the line comes again. For `ELM_UNAUTHORIZED`, see the top of [elm server](#elm-server).
+In the rows with exit code 3 and in the last row, something may be listening on the socket file, so a server may be running. Then:
+
+- For `deactivate` and `deactivate-proof`: stop the server and run the command again.
+- For the other commands: run the command again, and restart the server if the line comes again.
+
+For `ELM_UNAUTHORIZED`, see the top of [elm server](#elm-server).
 
 ### The license key of a server license
 
-`elm server activate` and `elm server activate-request` need the license key of a server license. They never take it on the command line, which stays in the shell's history and which other users of the machine can read in the list of processes: on Linux, `/proc` shows every process's command line to every user by default (proc(5)), and on macOS, `ps -A` lists other users' processes with their arguments (ps(1)).
+`elm server activate` and `elm server activate-request` need the license key of a server license. They never take it on the command line. A command line stays in the shell's history, and other users of the machine can read it in the list of processes:
 
-- The key comes from the environment variable `ELM_LICENSE_KEY`. Its value is used as it is: white space around it is not removed. A value that is not the key is refused with `ELM_LICENSE_NOT_FOUND`: by `elm-service` at once for `elm server activate`, and when the vendor processes the request file for `elm server activate-request`.
-- When the variable is not set or is empty and input is interactive, `elm` writes `License key: ` to standard error and reads the key from the terminal without echoing it. An empty key stops the command with `error: The license key must not be empty.` and exit code 2.
-- When the variable is not set or is empty and input is redirected, the command stops with `error: Set the license key in the environment variable ELM_LICENSE_KEY; input is not interactive.` and exit code 2.
+- On Linux, `/proc` shows every process's command line to every user by default (proc(5)).
+- On macOS, `ps -A` lists other users' processes with their arguments (ps(1)).
+
+The commands get the key this way:
+
+- The key comes from the environment variable `ELM_LICENSE_KEY`. Its value is used as it is: white space around it is not removed. A value that is not the key is refused with `ELM_LICENSE_NOT_FOUND`:
+  - for `elm server activate`, by `elm-service` at once;
+  - for `elm server activate-request`, when the vendor processes the request file.
+- When the variable is not set or is empty and input is interactive, `elm` writes `License key: ` to standard error and reads the key from the terminal without echoing it. An empty key stops the command with exit code 2 and this line:
+
+  ```text
+  error: The license key must not be empty.
+  ```
+
+- When the variable is not set or is empty and input is redirected, the command stops with exit code 2 and this line:
+
+  ```text
+  error: Set the license key in the environment variable ELM_LICENSE_KEY; input is not interactive.
+  ```
+
 - The key is read only after the command's own checks have passed: the data folder, `--service` (`elm server activate`), `--out` and the server's status (`elm server activate-request`), and the server's installation key. A command that one of them stops does not ask for it.
-- A word that the command does not know, such as a license key given as an argument or with `--key`, stops the command with `error: An argument is not recognized; elm server <command> takes the license key from ELM_LICENSE_KEY, or asks for it.`, where `<command>` is `activate` or `activate-request`, and exit code 2, before anything is read or sent. The line does not repeat the word, so a key typed there does not reach the error output.
+- A word that the command does not know, such as a license key given as an argument or with `--key`, stops the command with exit code 2, before anything is read or sent. The line is the one below, where `<command>` is `activate` or `activate-request`. It does not repeat the word, so a key typed there does not reach the error output.
 
-When you type the key yourself, leave the variable unset and type or paste the key when `elm` asks for it: the key then stays in the memory of `elm` only. The environment of a running `elm` can be read by the programs that the operating system lets read its memory, such as those of the same user and root on Linux, and a variable set in a shell goes to every program started from that shell later. The variable is for scripts and CI. In CI, set it from the CI service's secrets, never from a value written in the script. To set it by hand without showing the key or keeping it in the history, type `$env:ELM_LICENSE_KEY = Read-Host -MaskInput` in PowerShell 7.1 or later, which shows an asterisk for each character, or `read -rs ELM_LICENSE_KEY; export ELM_LICENSE_KEY` in Bash or zsh, which shows nothing, and paste the key. Remove it when you are done: `Remove-Item Env:ELM_LICENSE_KEY` in PowerShell, `unset ELM_LICENSE_KEY` in Bash or zsh. Do not write `ELM_LICENSE_KEY=<key> elm …` or `env ELM_LICENSE_KEY=<key> elm …`: that puts the key on a command line again.
+  ```text
+  error: An argument is not recognized; elm server <command> takes the license key from ELM_LICENSE_KEY, or asks for it.
+  ```
+
+The figure shows the order of these checks:
+
+```mermaid
+flowchart TD
+    Word{"Is there a word that the command does not know?"}
+    Word -->|"Yes"| Unknown["Stop with exit code 2: An argument is not recognized"]
+    Word -->|"No"| Checks["The command's own checks: the data folder, --service or --out and the server's status, the installation key"]
+    Checks -->|"A check stops the command"| NoAsk["Stop without asking for the key"]
+    Checks -->|"All pass"| Env{"Is ELM_LICENSE_KEY set and not empty?"}
+    Env -->|"Yes"| UseEnv["Use its value as it is"]
+    Env -->|"No"| Tty{"Is input interactive?"}
+    Tty -->|"No, it is redirected"| Redirected["Stop with exit code 2: Set the license key in ELM_LICENSE_KEY"]
+    Tty -->|"Yes"| Prompt["Write License key: to standard error and read the key without echoing it"]
+    Prompt -->|"Empty"| Empty["Stop with exit code 2: The license key must not be empty"]
+    Prompt -->|"A key"| UseTyped["Use the typed key"]
+```
+
+When you type the key yourself, leave the variable unset and type or paste the key when `elm` asks for it. The key then stays in the memory of `elm` only.
+
+The environment of a running `elm` can be read by the programs that the operating system lets read its memory, such as those of the same user and root on Linux. A variable set in a shell goes to every program started from that shell later.
+
+The variable is for scripts and CI. In CI, set it from the CI service's secrets, never from a value written in the script.
+
+To set it by hand without showing the key or keeping it in the history, type the line below for your shell and paste the key. Remove it when you are done.
+
+| Shell | Set the variable | What it shows | Remove it |
+| --- | --- | --- | --- |
+| PowerShell 7.1 or later | `$env:ELM_LICENSE_KEY = Read-Host -MaskInput` | An asterisk for each character | `Remove-Item Env:ELM_LICENSE_KEY` |
+| Bash or zsh | `read -rs ELM_LICENSE_KEY; export ELM_LICENSE_KEY` | Nothing | `unset ELM_LICENSE_KEY` |
+
+Do not write `ELM_LICENSE_KEY=<key> elm …` or `env ELM_LICENSE_KEY=<key> elm …`: that puts the key on a command line again.
 
 ### elm server activate
 
@@ -436,7 +755,14 @@ Deactivates the server's license online and removes its license file; it stops w
 elm server activate-request --product <id> --out <file> [options]
 ```
 
-Writes an offline activation request file (`.elmreq`) for `elm offline process`; it stops with exit code 1 while the running server refreshes its license online. It takes the license key from `ELM_LICENSE_KEY`, or asks for it ([The license key of a server license](#the-license-key-of-a-server-license)). The request file holds the license key. On Linux and macOS `elm` writes it with mode `0600`, readable by its owner only; on Windows it takes the access rules of its folder, as a private key file does ([Passphrases](#passphrases)), so keep it in a folder that others cannot read. With `--force`, the new file replaces the old one instead of being written into it. Do not copy it where others can read it. It also takes the [options of the server license commands](#server-license-commands).
+Writes an offline activation request file (`.elmreq`) for `elm offline process`. It stops with exit code 1 while the running server refreshes its license online. It takes the license key from `ELM_LICENSE_KEY`, or asks for it ([The license key of a server license](#the-license-key-of-a-server-license)). It also takes the [options of the server license commands](#server-license-commands).
+
+The request file holds the license key:
+
+- On Linux and macOS, `elm` writes it with mode `0600`, readable by its owner only.
+- On Windows, it takes the access rules of its folder, as a private key file does ([Passphrases](#passphrases)). Keep it in a folder that others cannot read.
+- With `--force`, the new file replaces the old one instead of being written into it.
+- Do not copy it where others can read it.
 
 | Option | Value | Default | Required | Meaning |
 | --- | --- | --- | --- | --- |
@@ -495,7 +821,32 @@ Forgets the kept deactivation proof once the service has it, so that the server 
 
 ## elm admin
 
-The `elm admin` commands sign in to `elm-service` and call its administration API. A service URL is `https`, or `http` on a loopback address. A saved login is used only for requests to the same origin (scheme, host, and port) as the URL it was made for, and its access token is refreshed when it expires within 60 seconds. Each answer of the identity provider, and of `GET /v1/admin/oidc`, must come whole, its body included, within 30 seconds of the request, and be at most 256 KiB. One that does not gives `error: <URL> cannot be reached: No whole answer came within 30 seconds.` or `error: ELM_MALFORMED: The answer of <URL> is larger than 262144 bytes.`, with exit code 3, in `elm admin login` and in the refresh of a saved login that `elm admin request` and `elm offline process` make. While `elm admin login` waits for the sign-in to be approved, such a failure of a token request counts as a network failure: it doubles the wait between requests, up to 60 seconds, and asks again, until the device code expires (`error: The device code expired before the sign-in was approved.`, exit code 1). `elm admin logout` writes one line to standard error, `The refresh token was not revoked: ` followed by that message without `error:`, then removes the login all the same, writes `Signed out.` to standard output, and exits with 0. Tokens and keys are never written to standard output or standard error.
+The `elm admin` commands sign in to `elm-service` and call its administration API.
+
+- A service URL is `https`, or `http` on a loopback address.
+- A saved login is used only for requests to the same origin (scheme, host, and port) as the URL it was made for.
+- Its access token is refreshed when it expires within 60 seconds.
+- Tokens and keys are never written to standard output or standard error.
+
+Each answer of the identity provider, and of `GET /v1/admin/oidc`, must come whole, its body included, within 30 seconds of the request, and be at most 256 KiB. In `elm admin login`, and in the refresh of a saved login that `elm admin request` and `elm offline process` make, one that does not gives exit code 3 and one of these lines:
+
+```text
+error: <URL> cannot be reached: No whole answer came within 30 seconds.
+error: ELM_MALFORMED: The answer of <URL> is larger than 262144 bytes.
+```
+
+While `elm admin login` waits for the sign-in to be approved, such a failure of a token request counts as a network failure. It doubles the wait between requests, up to 60 seconds, and asks again, until the device code expires. Then it stops with exit code 1 and this line:
+
+```text
+error: The device code expired before the sign-in was approved.
+```
+
+On such a failure, `elm admin logout`:
+
+1. writes one line to standard error: `The refresh token was not revoked: ` followed by that message without `error:`;
+2. removes the login all the same;
+3. writes `Signed out.` to standard output;
+4. exits with 0.
 
 ### elm admin login
 
@@ -534,7 +885,16 @@ Calls the administration API once and writes the body of a successful answer to 
 | `--body` | File path | — | No | A JSON file to send as `application/json`, up to 64 KiB. |
 | `--url` | `https` URL, or `http` on a loopback address | `ELM_SERVICE_URL`, then the saved login's URL | No | The `elm-service` URL. |
 
-The request uses `ELM_API_KEY` when it is set, and the saved login otherwise; with neither, it stops with exit code 2. Redirects are not followed, and the request times out when its answer's headers have not come within 100 seconds. The body has no time limit as a whole, so a large file can be read to its end; when no byte of it comes for 100 seconds, the command stops with exit code 3 and `error: The service cannot be reached: No byte of the answer came within 100 seconds.`, after the part already written.
+- The request uses `ELM_API_KEY` when it is set, and the saved login otherwise. With neither, it stops with exit code 2.
+- Redirects are not followed.
+- The request times out when its answer's headers have not come within 100 seconds.
+- The body has no time limit as a whole, so a large file can be read to its end.
+
+When no byte of the body comes for 100 seconds, the command stops with exit code 3, after the part already written, and this line:
+
+```text
+error: The service cannot be reached: No byte of the answer came within 100 seconds.
+```
 
 ## elm offline
 
@@ -554,7 +914,17 @@ Sends an offline activation request, refresh request, or deactivation proof to `
 | `--force` | — | Off | No | Overwrite the answer file if it exists. |
 | `--json` | — | Off | No | Write the result as JSON. |
 
-With `ELM_API_KEY`, or a saved `elm admin login` for the same origin as `--url`, the file is sent to the service's administration entry; otherwise it is sent to the public entry. Redirects are not followed. The command gives up with exit code 3 when the whole answer, its body included, has not come within 30 seconds of the request (`error: The service cannot be reached: No whole answer came within 30 seconds.`), and when the answer's body is larger than 256 KiB, whatever its status (`error: ELM_MALFORMED: The service's answer is larger than 262144 bytes.`). It then writes no answer file.
+Where the file is sent:
+
+- With `ELM_API_KEY`, or a saved `elm admin login` for the same origin as `--url`: to the service's administration entry.
+- Otherwise: to the public entry.
+
+Redirects are not followed. The command gives up with exit code 3 in the cases below, and then writes no answer file.
+
+| Case | The line |
+| --- | --- |
+| The whole answer, its body included, has not come within 30 seconds of the request | `error: The service cannot be reached: No whole answer came within 30 seconds.` |
+| The answer's body is larger than 256 KiB, whatever its status | `error: ELM_MALFORMED: The service's answer is larger than 262144 bytes.` |
 
 ## elm secret
 
@@ -564,7 +934,18 @@ With `ELM_API_KEY`, or a saved `elm admin login` for the same origin as `--url`,
 elm secret create --out <file> [options]
 ```
 
-Writes a secret file of `elm-service`: 32 random bytes in base64, on one line. A file serves as either the nonce secret, which the service's setting [`nonce.secretFile`](service-configuration.md#nonce) names, or the key encryption key of the admin UI's sign-in, which [`dataProtection.kekFile`](service-configuration.md#dataprotection) names. The length is fixed at 32 bytes for both: it is the service's minimum for the nonce secret and the length of the key encryption key. Create a separate file for each use. It prints `secret file: <file>`, and with `--json` an object whose `file` is the path. The secret itself is never written to standard output or standard error. On Linux and macOS the file is written with mode `0600`; on Windows it takes the access rules of its folder. With `--force`, the new file replaces the old one, as for a private key.
+Writes a secret file of `elm-service`: 32 random bytes in base64, on one line. A file serves as one of these:
+
+- The nonce secret, which the service's setting [`nonce.secretFile`](service-configuration.md#nonce) names.
+- The key encryption key of the admin UI's sign-in, which [`dataProtection.kekFile`](service-configuration.md#dataprotection) names.
+
+Create a separate file for each use. The length is fixed at 32 bytes for both: it is the service's minimum for the nonce secret and the length of the key encryption key.
+
+It prints `secret file: <file>`, and with `--json` an object whose `file` is the path. The secret itself is never written to standard output or standard error.
+
+- On Linux and macOS, the file is written with mode `0600`.
+- On Windows, it takes the access rules of its folder.
+- With `--force`, the new file replaces the old one, as for a private key.
 
 | Option | Value | Default | Required | Meaning |
 | --- | --- | --- | --- | --- |

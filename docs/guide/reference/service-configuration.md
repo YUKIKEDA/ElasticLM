@@ -15,22 +15,100 @@ elm-service backup --out <path> [--config <settings.json>]
 
 | Argument | Meaning |
 | --- | --- |
-| `setup` | Prepares the database and makes the first API key instead of starting the service. It must be the first argument. It creates or updates the database tables, then makes a new API key for the administrator in `bootstrapOwner`, with the `owner` permissions, valid for 90 days, and records it in the audit log. The key alone goes to standard output, so `elm-service setup > key.txt` keeps it; the key ID, its first characters, the owner, and the expiry go to standard error. Each run makes another key. |
-| `backup` | Copies the SQLite database into one file instead of starting the service. It must be the first argument, and needs `--out`. The copy is a consistent copy of the database at one moment, also while the service runs and writes; it does not stop the service's writes. `backup` neither migrates the database nor changes its data, does not create a missing database file, and records nothing in the audit log. It reads `Data Source` as a file path only: a URI file name (`file:`) and `|DataDirectory|` are not resolved. It reads the settings as `setup` does, without the signing key, its certificates, `trust.rootKeys`, or the signing key's passphrase, and needs no `bootstrapOwner`. On success it prints one line to standard output, `backup: <path>, schema version <n>`, with the path as given and the newest schema version recorded in the copy. A PostgreSQL database is refused with `Use pg_dump to back up a PostgreSQL database.` |
-| `--out <path>` | With `backup` only: the file to write the copy to. A relative path is read from the working folder. The file must not exist, and its folder must: `backup` does not overwrite a file and does not create folders. The copy is first written under a temporary name in the same folder, `<name>.<random hex>.tmp`, and then renamed to the path. On Linux and macOS the file can be read and written by its owner only (mode 0600); on Windows it takes the access rules of its folder. |
+| `setup` | Prepares the database and makes the first API key instead of starting the service. It must be the first argument. See the notes below. |
+| `backup` | Copies the SQLite database into one file instead of starting the service. It must be the first argument, and needs `--out`. See the notes below. |
+| `--out <path>` | With `backup` only: the file to write the copy to. See the notes below. |
 | `--config <path>` | The JSON configuration file, for the service, `setup`, and `backup` alike. Without it, the settings come from environment variables only. See [How settings are given](#how-settings-are-given). |
 
-Any other argument, `setup` or `backup` in another place, `--config` or `--out` without a path, `--out` without `backup` or given twice, `--config` given twice with `backup`, or `backup` without `--out` prints the usage (`Usage: elm-service [setup | backup --out <file>] [--config <file>]`) and exits with 2. An `--out` that is empty or white space only prints `The backup file path is empty.` and exits with 2. There is no `--help`.
+Notes on `setup`:
+
+- It creates or updates the database tables.
+- It then makes a new API key for the administrator in `bootstrapOwner`, with the `owner` permissions, valid for 90 days, and records it in the audit log.
+- The key alone goes to standard output, so `elm-service setup > key.txt` keeps it.
+- The key ID, its first characters, the owner, and the expiry go to standard error.
+- Each run makes another key.
+
+Notes on `backup`:
+
+- The copy is a consistent copy of the database at one moment, also while the service runs and writes. It does not stop the service's writes.
+- `backup` neither migrates the database nor changes its data, does not create a missing database file, and records nothing in the audit log.
+- It reads `Data Source` as a file path only: a URI file name (`file:`) and `|DataDirectory|` are not resolved.
+- It reads the settings as `setup` does, without the signing key, its certificates, `trust.rootKeys`, or the signing key's passphrase. It needs no `bootstrapOwner`.
+- On success it prints one line to standard output, with the path as given and the newest schema version recorded in the copy:
+
+  ```text
+  backup: <path>, schema version <n>
+  ```
+
+- A PostgreSQL database is refused with:
+
+  ```text
+  Use pg_dump to back up a PostgreSQL database.
+  ```
+
+Notes on `--out`:
+
+- A relative path is read from the working folder.
+- The file must not exist, and its folder must: `backup` does not overwrite a file and does not create folders.
+- The copy is first written under a temporary name in the same folder, `<name>.<random hex>.tmp`, and then renamed to the path.
+- On Linux and macOS the file can be read and written by its owner only (mode 0600). On Windows it takes the access rules of its folder.
+
+These print the usage and exit with 2:
+
+- any other argument;
+- `setup` or `backup` in another place;
+- `--config` or `--out` without a path;
+- `--out` without `backup`, or given twice;
+- `--config` given twice with `backup`;
+- `backup` without `--out`.
+
+The usage is:
+
+```text
+Usage: elm-service [setup | backup --out <file>] [--config <file>]
+```
+
+An `--out` that is empty or white space only prints this and exits with 2:
+
+```text
+The backup file path is empty.
+```
+
+There is no `--help`.
 
 Exit codes of the service:
 
 | Exit code | Meaning |
 | --- | --- |
 | 0 | The service stopped normally. |
-| 1 | The service cannot start, for example: no root public keys are given, the signing key's passphrase is not given, the signing key or its certificates cannot be read, a file is larger than its limit (`trust.rootKeys`, `signing.key`, `signing.certificates`, `tls.certificate`, and `tls.key`, with the limits in the tables below), the signing key and its certificates do not match, the TLS certificate cannot be read or has an Extended Key Usage (the list of purposes the certificate may be used for) that does not include server authentication (`1.3.6.1.5.5.7.3.1`; OpenSSL shows it as `TLS Web Server Authentication`, Windows as `Server Authentication`), a certificate after the first in the TLS certificate file is not a CA certificate, on Windows the service did not send an intermediate CA certificate of the TLS certificate file or could not check that it sends them, the database fails, the usage log cannot be written, or the service cannot listen on `listen`. |
+| 1 | The service cannot start. Examples are listed below the table. |
 | 2 | The arguments are not valid, or a setting error: the configuration file or a value is not valid, or a required value is missing. |
 
-When the service cannot listen on `listen` (another program uses the port, the service has no permission to listen there, or this machine does not have the address), the last line is `elm-service cannot listen on <listen>: <reason>`. It gives the URL as the service reads it, ending in `/`.
+Exit code 1 means, for example:
+
+- No root public keys are given.
+- The signing key's passphrase is not given.
+- The signing key or its certificates cannot be read.
+- A file is larger than its limit: `trust.rootKeys`, `signing.key`, `signing.certificates`, `tls.certificate`, and `tls.key`, with the limits in the tables below.
+- The signing key and its certificates do not match.
+- The TLS certificate cannot be read.
+- The TLS certificate has an Extended Key Usage (the list of purposes the certificate may be used for) that does not include server authentication (`1.3.6.1.5.5.7.3.1`; OpenSSL shows it as `TLS Web Server Authentication`, Windows as `Server Authentication`).
+- A certificate after the first in the TLS certificate file is not a CA certificate.
+- On Windows, the service did not send an intermediate CA certificate of the TLS certificate file, or could not check that it sends them ([Intermediate CA certificates](#tls)).
+- The database fails.
+- The usage log cannot be written.
+- The service cannot listen on `listen`. The cause is one of these:
+  - Another program uses the port.
+  - The service has no permission to listen there.
+  - This machine does not have the address.
+
+  The last line is:
+
+  ```text
+  elm-service cannot listen on <listen>: <reason>
+  ```
+
+  It gives the URL as the service reads it, ending in `/`.
 
 Exit codes of `setup`:
 
@@ -45,8 +123,17 @@ Exit codes of `backup`:
 | Exit code | Meaning |
 | --- | --- |
 | 0 | The copy was written to the `--out` path. |
-| 1 | The database or the backup file fails: the database file does not exist, the connection string names no database file (such as `Data Source=:memory:`), the file is not an `elm-service` database (it has no `schema_migrations` table, or no migration was applied to it), the database cannot be used, the `--out` file exists, or the copy cannot be written. The temporary file is removed. |
+| 1 | The database or the backup file fails. The cases are listed below the table. The temporary file is removed. |
 | 2 | The arguments are not valid, a setting error as for the service, the connection string is not valid, or the database is PostgreSQL. |
+
+Exit code 1 of `backup` means one of these:
+
+- The database file does not exist.
+- The connection string names no database file (such as `Data Source=:memory:`).
+- The file is not an `elm-service` database: it has no `schema_migrations` table, or no migration was applied to it.
+- The database cannot be used.
+- The `--out` file exists.
+- The copy cannot be written.
 
 Before it exits with 1 or 2, `elm-service` prints the reason to standard error.
 
@@ -90,7 +177,13 @@ These settings do not follow the rule:
 | Setting | Environment variable | Type | Default | Range and notes |
 | --- | --- | --- | --- | --- |
 | `listen` | `ELM_LISTEN` | URL | `http://127.0.0.1:8080` | Where the service listens. An `http` or `https` URL without path, query, or fragment. The host is an IP address, `localhost`, `0.0.0.0`, or `[::]`. `https` needs `tls.certificate` and `tls.key`. |
-| `publicUrls` | `ELM_PUBLICURLS` | list of URLs | the `listen` URL, only when `listen` is a loopback address or `localhost` | The URLs that devices use to reach the service; a device's proof must name one of them. Each is an `https` URL without query or fragment. Required when `listen` is not a loopback address. Behind a proxy that ends TLS, these are `https` even when `listen` is `http`. With the admin UI's sign-in on, the admin UI is served at the first URL, which must be `https` with the path `/` (without `publicUrls`, at the loopback `listen` URL). |
+| `publicUrls` | `ELM_PUBLICURLS` | list of URLs | the `listen` URL, only when `listen` is a loopback address or `localhost` | The URLs that devices use to reach the service. Each is an `https` URL without query or fragment. Required when `listen` is not a loopback address. See the notes below. |
+
+Notes on `publicUrls`:
+
+- A device's proof must name one of them.
+- Behind a proxy that ends TLS, these are `https` even when `listen` is `http`.
+- With the admin UI's sign-in on, the admin UI is served at the first URL, which must be `https` with the path `/`. Without `publicUrls`, it is served at the loopback `listen` URL.
 
 ## `tls`
 
@@ -99,7 +192,21 @@ These settings do not follow the rule:
 | `tls.certificate` | `ELM_TLS_CERTIFICATE` | file path | none | The PEM certificate for an `https` `listen`, at most 64 KiB. If it has an Extended Key Usage, that must include server authentication (`1.3.6.1.5.5.7.3.1`). |
 | `tls.key` | `ELM_TLS_KEY` | file path | none | The PEM private key of `tls.certificate`, at most 64 KiB. |
 
-If your CA signs the service's certificate with an intermediate CA, put the intermediate's certificate in the same PEM file after the service's certificate, and the service sends it with its own; `tls.key` goes with the first certificate. The root CA is not needed. Every certificate after the first must be a CA certificate, or the service does not start (exit code 1). The service builds and sends the chain as `elm-server` does, with the same downloads of missing certificates, the same OCSP stapling on Linux, and the same certificate store of intermediate CAs on Windows. On Windows it also makes the same check at each start that the intermediates are sent, answers no request until the check ends, and stops with exit code 1 and the same messages, without `error:` before them, when one is not sent or the check gets no answer. What to check when every start stops this way is the same as for `elm-server`. See [Intermediate CA certificates](server-configuration.md#tls) in the `elm-server` configuration.
+Intermediate CA certificates:
+
+- If your CA signs the service's certificate with an intermediate CA, put the intermediate's certificate in the same PEM file after the service's certificate. The service sends it with its own.
+- `tls.key` goes with the first certificate.
+- The root CA is not needed.
+- Every certificate after the first must be a CA certificate, or the service does not start (exit code 1).
+
+The service works as `elm-server` does in these points. See [Intermediate CA certificates](server-configuration.md#intermediate-ca-certificates) in the `elm-server` configuration.
+
+- It builds and sends the chain the same way, with the same downloads of missing certificates.
+- It has the same OCSP stapling on Linux.
+- It uses the same certificate store of intermediate CAs on Windows.
+- On Windows, it makes the same check at each start that the intermediates are sent, and answers no request until the check ends.
+- When one is not sent or the check gets no answer, it stops with exit code 1 and the same messages, without `error:` before them.
+- What to check when every start stops this way is the same as for `elm-server`.
 
 ## `database`
 
@@ -125,6 +232,14 @@ Host=db.example.com;Port=5432;Database=elm;Username=elm;Password=example-passwor
 
 `setup` and the service refuse the other modes for such a host and stop with exit code 2: `Prefer` (Npgsql's default when `SSL Mode` is not set), `Allow`, and `Require`. `Prefer` and `Allow` can connect without TLS, and none of the three checks the server's certificate. Npgsql's `Require` does not check it even when `Root Certificate` is set.
 
+```mermaid
+flowchart TD
+    Hosts{"Is every host of the connection string on this machine?"} -- Yes --> Taken["The SSL Mode is taken"]
+    Hosts -- No --> Mode{"Is SSL Mode VerifyFull, VerifyCA, or Disable?"}
+    Mode -- Yes --> Taken
+    Mode -- "No: Prefer (also when not set), Allow, or Require" --> Refused["setup and the service stop with exit code 2"]
+```
+
 - On this machine means a loopback IP address (`127.0.0.0/8` or `::1`), the name `localhost`, or a Unix socket (a path from the root, or a name that starts with `@`). Any other name counts as another machine, even when it resolves to a loopback address. With several hosts (`Host=db1,db2`), every host must be on this machine for the other modes to be taken.
 - The trusted CA is the PEM file that `Root Certificate` names. Without it, Npgsql reads the file that the `PGSSLROOTCERT` environment variable names, then `root.crt` in `%APPDATA%\postgresql\` on Windows or in `~/.postgresql/` on Linux and macOS, and without any of them, the certificate must chain to a root that the operating system trusts.
 - `Root Certificate`, `SSL Certificate`, and `SSL Key` must name files that exist, or `setup` and the service stop with exit code 2. A relative path is read from the folder that `elm-service` starts in.
@@ -135,8 +250,14 @@ Host=db.example.com;Port=5432;Database=elm;Username=elm;Password=example-passwor
 | Setting | Environment variable | Type | Default | Range and notes |
 | --- | --- | --- | --- | --- |
 | `signing.key` | `ELM_SIGNING_KEY` | file path | none (required; `setup` and `backup` do not need it) | The signing key: an encrypted PKCS#8 PEM file of a P-256 key, at most 64 KiB. |
-| `signing.certificates` | `ELM_SIGNING_CERTIFICATES` | list of file paths | none (required; `setup` and `backup` do not need it) | The signing key's key certificate files: 1 to 4, none empty, each at most 16,386 bytes (one certificate and its line break; a certificate of 16 KiB saved with a UTF-8 byte order mark is larger, and is refused). The certificates must be valid now and allow signing licenses and leases, and logs too when `usageLog.directory` is set. |
+| `signing.certificates` | `ELM_SIGNING_CERTIFICATES` | list of file paths | none (required; `setup` and `backup` do not need it) | The signing key's key certificate files: 1 to 4, none empty, each at most 16,386 bytes. See the notes below. |
 | `signing.passphraseFile` | `ELM_SIGNING_PASSPHRASE` | file path | none (required when `ELM_SIGNING_PASSPHRASE` is not set; `setup` and `backup` do not need it) | The file that holds the signing key's passphrase. A secret: see [Secrets](#secrets). |
+
+Notes on `signing.certificates`:
+
+- 16,386 bytes hold one certificate and its line break. A certificate of 16 KiB saved with a UTF-8 byte order mark is larger, and is refused.
+- The certificates must be valid now and allow signing licenses and leases.
+- They must allow signing logs too when `usageLog.directory` is set.
 
 ## `trust`
 
@@ -202,12 +323,28 @@ The identity provider whose access tokens the administration API accepts. Withou
 | `oidc.cliScopes` | `ELM_OIDC_CLISCOPES` | list of strings | `openid`, `offline_access` | The scopes that `elm admin login` asks for. 1 to 20 scopes, each 1 to 100 printable ASCII characters without spaces, `"`, or `\`. |
 | `oidc.roleClaim` | `ELM_OIDC_ROLECLAIM` | string | `groups` | The token claim whose values name roles. 1 to 255 characters. |
 | `oidc.roleMap` | `ELM_OIDC_ROLEMAP` | object of strings | none | Claim values and the roles they give. 1 to 100 entries. A value is 1 to 255 characters; a role is `owner`, `admin`, `support`, or `viewer`. In the environment variable, each value appears once. |
-| `oidc.subjectClaim` | `ELM_OIDC_SUBJECTCLAIM` | string | `sub` | The token claim that tells administrators apart: `sub` or `oid` only; any other value stops the service from starting. Its value is the administrator's `subject`, and is compared with `bootstrapOwner.sub`. A token is refused when the claim is missing, appears more than once, or is not one string of 1 to 255 characters without control characters. Put the claim in both the ID token and the access token, with the same value. Changing it after administrators have signed in makes new administrators: see the paragraph below this table. |
+| `oidc.subjectClaim` | `ELM_OIDC_SUBJECTCLAIM` | string | `sub` | The token claim that tells administrators apart: `sub` or `oid` only; any other value stops the service from starting. See the notes below. |
 | `oidc.webClientId` | `ELM_OIDC_WEBCLIENTID` | string | none: the admin UI's sign-in is off | The confidential client of the admin UI's sign-in. 1 to 255 characters. Needs `oidc.issuer` and the web client's secret. Must differ from `oidc.cliClientId` and from `oidc.audience`. |
 | `oidc.webClientSecretFile` | `ELM_OIDC_WEBCLIENTSECRET` | file path | none | The file that holds the web client's secret: 1 to 1024 printable ASCII characters without spaces. Required with `oidc.webClientId`. A secret: see [Secrets](#secrets). |
-| `oidc.webScopes` | `ELM_OIDC_WEBSCOPES` | list of strings | `openid` | The scopes that the admin UI's sign-in asks for. 1 to 20 scopes, each 1 to 100 printable ASCII characters without spaces, `"`, or `\`. Must hold `openid`, in lower case. Needs `oidc.webClientId`. With Microsoft Entra ID and `oidc.subjectClaim` set to `oid`, use `openid profile`: Entra ID puts `oid` in a token only when the request asks for `profile`. |
+| `oidc.webScopes` | `ELM_OIDC_WEBSCOPES` | list of strings | `openid` | The scopes that the admin UI's sign-in asks for. 1 to 20 scopes, each 1 to 100 printable ASCII characters without spaces, `"`, or `\`. Must hold `openid`, in lower case. Needs `oidc.webClientId`. See the notes below. |
 
-The service does not move administrators from one claim to another. If you change `oidc.subjectClaim` after administrators have signed in, each person becomes a new administrator at their next sign-in, and the API keys of an old administrator stop working after `apiKeys.inactiveAdminDays`, because nobody signs in as that administrator any more. [Change the identity claim](../how-to/sign-in-with-oidc.md#change-the-identity-claim) in the OIDC how-to guide says how to change it on a running service. At most identity providers, `sub` and `oid` have values of different forms. At one where the two are the same, each person stays on their own administrator; nobody lands on another person's administrator.
+Notes on `oidc.subjectClaim`:
+
+- Its value is the administrator's `subject`, and is compared with `bootstrapOwner.sub`.
+- A token is refused when the claim is missing, appears more than once, or is not one string of 1 to 255 characters without control characters.
+- Put the claim in both the ID token and the access token, with the same value.
+- Changing it after administrators have signed in makes new administrators: see the paragraph below these notes.
+
+Notes on `oidc.webScopes`:
+
+- With Microsoft Entra ID and `oidc.subjectClaim` set to `oid`, use `openid profile`. Entra ID puts `oid` in a token only when the request asks for `profile`.
+
+The service does not move administrators from one claim to another. If you change `oidc.subjectClaim` after administrators have signed in:
+
+- Each person becomes a new administrator at their next sign-in.
+- The API keys of an old administrator stop working after `apiKeys.inactiveAdminDays`, because nobody signs in as that administrator any more.
+- [Change the identity claim](../how-to/sign-in-with-oidc.md#change-the-identity-claim) in the OIDC how-to guide says how to change it on a running service.
+- At most identity providers, `sub` and `oid` have values of different forms. At one where the two are the same, each person stays on their own administrator; nobody lands on another person's administrator.
 
 For the admin UI's sign-in, register the web client at the identity provider with these URLs, where `<origin>` is the scheme, host, and port of the first `publicUrls` entry (such as `https://activation.example.com`), or of the loopback `listen` URL without `publicUrls`:
 
