@@ -31,12 +31,12 @@ The figure shows what the steps below set up:
 
 ```mermaid
 flowchart LR
-    CA["CA, here the test CA"] -- "signs" --> CERT["certs/server.crt and certs/server.key, for 127.0.0.1"]
+    CA["CA, here the test CA"] -- "signs" --> CERT["certs/server.crt and certs/server.key, for 127.0.0.1 and localhost"]
     CERT -- "tls in server.json" --> S["elm-server"]
     subgraph M["Machine that runs the app"]
-        A["app: LicenseClient"]
+        A["app: LicenseClient, which no longer compares the certificate's key with the server license"]
     end
-    CA -. "trusted by the machine's operating system" .-> M
+    CA -. "trusted where the app runs: the user's trusted root CAs, the login keychain, or SSL_CERT_FILE" .-> M
     S -- "HTTPS with certs/server.crt" --> A
 ```
 

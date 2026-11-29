@@ -172,14 +172,16 @@ elm admin request GET /v1/admin/products/<pg-product-id> --url http://127.0.0.1:
 
 各ノードには別々の `node.name` を付け、それぞれが自分の利用ログのファイルを書くようにする。ノードは 1 つのロードバランサーの後ろに置き、そのアドレスをすべてのノードの `publicUrls` に入れる。[リクエストのレートを制限する](limit-request-rates.md#複数のノードと再起動)にあるとおり、レート制限はノードごとに設定する。
 
+ノードと、ノードが共有するものを図に示す。
+
 ```mermaid
 flowchart LR
     C["アプリ、elm、管理画面"] --> LB["ロードバランサー（そのアドレスを publicUrls に入れる）"]
-    LB --> N1["elm-service のノード（自分の node.name）"]
-    LB --> N2["elm-service のノード（自分の node.name）"]
+    LB --> N1["elm-service のノード（ノードごとに別の node.name）"]
+    LB --> N2["elm-service のノード（ノードごとに別の node.name）"]
     N1 --> DB[("PostgreSQL のデータベース")]
     N2 --> DB
-    SAME["どのノードでも同じ: ノンスのシークレット、署名鍵とその証明書、trust、dataProtection.kekFile"] -.- N1
+    SAME["どのノードでも同じ: ノンスのシークレット、署名鍵とその鍵証明書とパスフレーズ、trust、管理画面のサインインを使うなら dataProtection.kekFile"] -.- N1
     SAME -.- N2
 ```
 

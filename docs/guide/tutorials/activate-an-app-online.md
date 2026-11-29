@@ -14,7 +14,8 @@ sequenceDiagram
     participant S as elm-service (second terminal)
     participant A as app (ActivationClient)
     Note over E: elm key: root key, signing key, signing.cert
-    Note over S: elm-service setup: the database and the first API key
+    Note over E: elm-service setup: the database and the first API key
+    Note over S: elm-service --config service.json
     E->>S: elm admin request: product, feature, policies, license
     S-->>E: the license key
     A->>S: StartTrialAsync

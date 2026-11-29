@@ -347,18 +347,18 @@ valid: pro
 
 ## ネットワークが使えないあいだのクライアントの動き
 
-保存したライセンスファイルに対して `Check` が返すものが、時間とともにどう変わるかを、ポリシーの既定の値で図に示す。
+保存したライセンスファイルとクライアントのトークンの更新が、時間とともにどう進むかを、ポリシーの既定の値で図に示す。日数は、サービスがファイルを発行した日から数える。
 
 ```mermaid
 stateDiagram-v2
-    state "Valid" as V
-    state "Valid、トークンの更新の時期" as D
-    state "Valid、InGracePeriod が true" as G
-    state "ELM_EXPIRED" as E
+    state "Check: Valid" as V
+    state "Check: Valid。ここからクライアントがトークンの更新を試みる" as D
+    state "Check: Valid、InGracePeriod が true" as G
+    state "Check: ELM_EXPIRED" as E
     [*] --> V: アクティベーション
-    V --> D: 有効期限の 20 日前
-    D --> G: 有効期限を過ぎる（ファイルの発行から 30 日）
-    G --> E: 7 日の猶予期間が終わる
+    V --> D: 10 日目、トークンの更新を始める期間に入る
+    D --> G: 30 日目、有効期限を過ぎる
+    G --> E: 37 日目、猶予期間が終わる
     D --> V: トークンの更新が成功する
     G --> V: トークンの更新が成功する
     E --> V: トークンの更新が成功する

@@ -13,10 +13,9 @@ sequenceDiagram
     participant E as elm（1 つ目のターミナル）
     participant S as elm-server
     participant A as app（LicenseClient）
-    E->>S: elm-server --config server.json（最初の起動）
-    S-->>E: インストール鍵のサムプリントを出して止まる
+    Note over S: 1 つ目のターミナルで elm-server --config server.json: インストール鍵のサムプリントを出して止まる
     E->>E: elm license issue --kind server --bind-key にサムプリントを渡す: server.elmlic
-    E->>S: elm-server --config server.json（2 つ目のターミナル）
+    Note over S: 2 つ目のターミナルで elm-server --config server.json: server.elmlic を使う
     Note over S: 起動から 1 分間は新しいリースを断り、アプリは待つ
     A->>S: AcquireLeaseAsync
     Note over A,S: 最初のリクエストでは、クライアントがサーバーライセンスも取得し、root.pub.pem で確かめる

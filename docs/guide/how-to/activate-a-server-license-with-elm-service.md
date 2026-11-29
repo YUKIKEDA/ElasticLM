@@ -10,29 +10,31 @@ The figure shows who sends what in the steps below:
 
 ```mermaid
 sequenceDiagram
-    participant V as Vendor (elm admin request)
+    participant V as Vendor (elm)
     participant S as elm-service
     participant A as Administrator (elm server)
     participant R as elm-server
-    V->>S: POST /v1/admin/policies, POST /v1/admin/licenses
+    V->>S: elm admin request POST /v1/admin/policies, POST /v1/admin/licenses
     S-->>V: the license key
     V->>A: the license key
-    A->>R: elm-server --config server.json, the first start makes the installation key
+    Note over R: elm-server --config server.json, the first start: it makes the installation key and stops
     A->>S: elm server activate with the license key
     S-->>A: server.elmlic, seq 1
-    A->>R: elm-server --config server.json
+    Note over R: elm-server --config server.json
     alt Renew online, with service.url
-        R->>S: renews on its own in the last refreshWindow days
-        A->>S: or elm server refresh, at once
-        S-->>A: server.elmlic, seq 2
-        A->>R: the server reloads the license
+        R->>S: renewal, when the file has refreshWindow days left
+        S-->>R: the next file, written to the path of license
+        A->>S: or at once: elm server refresh
+        S-->>A: the next file, written to the path of license
+        A->>R: elm has the running server reload the license
     else Renew offline, without service.url
+        Note over R: service removed from server.json, and elm-server started again
         A->>A: elm server refresh-request writes refresh.elmreq
         A->>V: refresh.elmreq
         V->>S: elm offline process --in refresh.elmreq
         S-->>V: refresh.elmresp
         V->>A: refresh.elmresp
-        A->>R: elm server import: server.elmlic, seq 3, and the server reloads it
+        A->>R: elm server import writes the next file, and has the running server reload it
     end
 ```
 

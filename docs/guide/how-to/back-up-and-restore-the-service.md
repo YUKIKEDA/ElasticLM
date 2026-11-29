@@ -142,8 +142,8 @@ flowchart TD
     A["Save the audit log: GET /v1/admin/audit"] --> B["Stop the service"]
     B --> C["Move service.db, service.db-wal, and service.db-shm away"]
     C --> D["Copy the backup to service.db"]
-    D --> E["Start elm-service"]
-    E --> F{"Does its log show Schema versions applied?"}
+    D --> E["Start an elm-service that knows the copy's schema version"]
+    E --> F{"Does its log show Schema versions applied: 1, 2, …?"}
     F -- "Yes: it made an empty database" --> G["Stop it"]
     G --> D
     F -- "No" --> H["Read a license you know, and POST /v1/admin/audit/verify"]

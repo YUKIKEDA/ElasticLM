@@ -24,7 +24,7 @@ sequenceDiagram
     participant R as elm-server
     participant V as Vendor (elm license issue)
     A->>R: elm server status
-    R-->>A: the license, its expiry, and key, the thumbprint
+    R-->>A: license, expires, and key: the thumbprint of the installation key
     A->>V: the thumbprint
     V->>V: elm license issue with --bind-key and the other options as before
     V->>A: the new server.elmlic

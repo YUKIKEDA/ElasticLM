@@ -142,12 +142,12 @@ flowchart TD
     A["監査ログを保存する: GET /v1/admin/audit"] --> B["サービスを止める"]
     B --> C["service.db、service.db-wal、service.db-shm を別の場所に移す"]
     C --> D["バックアップを service.db にコピーする"]
-    D --> E["elm-service を起動する"]
-    E --> F{"ログに Schema versions applied が出たか"}
+    D --> E["コピーのスキーマのバージョンを知っている elm-service を起動する"]
+    E --> F{"ログに Schema versions applied: 1, 2, … が出たか"}
     F -- "出た: 空のデータベースを作った" --> G["止める"]
     G --> D
-    F -- "出ない" --> H["わかっているライセンスを読み、POST /v1/admin/audit/verify を送る"]
-    H --> I["保存した監査ログで、バックアップより後にしたことをもう一度する"]
+    F -- "出ない" --> H["知っているライセンスを読み、POST /v1/admin/audit/verify を送る"]
+    H --> I["保存した監査ログにある、バックアップより後の操作をもう一度する"]
 ```
 
 バックアップをデータベースの代わりに置くには、次のようにする。

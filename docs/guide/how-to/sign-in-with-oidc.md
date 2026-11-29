@@ -140,9 +140,10 @@ The figure shows how each client signs in:
 ```mermaid
 flowchart LR
     E["elm admin login"] -- "elm-cli: device authorization flow" --> K["Keycloak, realm elm"]
-    E -- "elm admin request with the access token: aud elm-service, groups" --> S["elm-service"]
-    B["Browser with the admin UI"] -- "session cookie" --> S
-    S -- "elm-web: authorization code flow with PKCE" --> K
+    B["Browser"] -- "alice signs in: approves the code of elm admin login, or signs in to the admin UI" --> K
+    R["elm admin request"] -- "the saved access token, with aud elm-service and groups" --> S["elm-service"]
+    B -- "admin UI, with a session cookie" --> S
+    S -- "elm-web: redeems the code, authorization code flow with PKCE" --> K
 ```
 
 ## Start Keycloak

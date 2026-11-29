@@ -6,20 +6,20 @@ sidebar_position: 3
 
 このガイドは、`elm-service` に一度もつながらないデバイスで顧客がアプリを動かすベンダーと、そのアプリを作る開発者に向けている。デバイス上のアプリがリクエストファイルを書き出し、人がそれをサービスにつながるコンピューターへ運ぶ。そのコンピューターで `elm offline process` がレスポンスファイルを受け取る。アプリはそのレスポンスを取り込み、ライセンスファイルを保存する。期限が切れる前のライセンスファイルの更新も、同じやり取りでする。このガイドは、`elm-service` が `http://127.0.0.1:8080` で動いていて、ターミナルの環境変数 `ELM_API_KEY` にサービスの API キーが 1 つ入っていて、サービスに機能を持つ製品がある状態から始める。[SaaS 型のアクティベーションサービスを動かして .NET のアプリをオンラインでアクティベーションする](../tutorials/activate-an-app-online.md)で、これをすべて準備できる。やり取りの仕組みは[ファイルの受け渡しによるオフラインのアクティベーション](../explanation/activation.md#ファイルの受け渡しによるオフラインのアクティベーション)で説明している。
 
-下の手順でするファイルのやりとりを図に示す。
+下の手順でするファイルのやり取りを図に示す。
 
 ```mermaid
 sequenceDiagram
     participant D as デバイス上のアプリ（offline-app）
     participant C as ネットワークにつながったコンピューターの elm
     participant S as elm-service
-    D->>D: request: CreateActivationRequestAsync が request.elmreq を書く
+    D->>D: コマンド request が CreateActivationRequestAsync を呼び、request.elmreq を書く
     D->>C: 人が request.elmreq を運ぶ
     C->>S: elm offline process --in request.elmreq
     S-->>C: レスポンスを response.elmresp に書く
     C->>D: 人が response.elmresp を運ぶ
-    D->>D: import: ImportResponseAsync がライセンスファイルを保存する
-    Note over D,S: ライセンスファイルの有効期限の前に、同じやり方でトークンを更新する。refresh は refresh.elmreq を書く
+    D->>D: コマンド import が ImportResponseAsync を呼び、それがライセンスファイルを保存する
+    Note over D,S: ライセンスファイルの期限が切れる前に、同じやり方でトークンを更新する。コマンド refresh は refresh.elmreq を書く
 ```
 
 <!-- steps:after page=docs/guide/tutorials/activate-an-app-online.md -->

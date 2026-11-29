@@ -140,9 +140,10 @@ Keycloak は、起動するときにレルムを JSON ファイルから読み�
 ```mermaid
 flowchart LR
     E["elm admin login"] -- "elm-cli: デバイス認可フロー" --> K["Keycloak（レルム elm）"]
-    E -- "アクセストークン（aud が elm-service、groups）で elm admin request" --> S["elm-service"]
-    B["管理画面を開いたブラウザー"] -- "セッションの Cookie" --> S
-    S -- "elm-web: PKCE 付きの認可コードフロー" --> K
+    B["ブラウザー"] -- "alice がサインインする: elm admin login のコードを承認する、または管理画面にサインインする" --> K
+    R["elm admin request"] -- "保存したアクセストークン（aud は elm-service、groups 付き）" --> S["elm-service"]
+    B -- "管理画面（セッションの Cookie）" --> S
+    S -- "elm-web: コードを引き換える。PKCE 付きの認可コードフロー" --> K
 ```
 
 ## Keycloak を起動する

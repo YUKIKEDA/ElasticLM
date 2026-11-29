@@ -347,18 +347,18 @@ valid: pro
 
 ## What the client does while the network is down
 
-The figure shows what `Check` returns for the kept license file as time goes on, with the policy's defaults:
+The figure shows how the kept license file and the client's refresh go as time goes on, with the policy's defaults, counted from the day the service issued the file:
 
 ```mermaid
 stateDiagram-v2
-    state "Valid" as V
-    state "Valid, and the refresh is due" as D
-    state "Valid with InGracePeriod true" as G
-    state "ELM_EXPIRED" as E
+    state "Check: Valid" as V
+    state "Check: Valid, and the client tries to refresh from now on" as D
+    state "Check: Valid with InGracePeriod true" as G
+    state "Check: ELM_EXPIRED" as E
     [*] --> V: activate
-    V --> D: 20 days before the expiry
-    D --> G: the expiry passes, 30 days after the file was issued
-    G --> E: the grace period of 7 days ends
+    V --> D: day 10, the refresh window starts
+    D --> G: day 30, the expiry passes
+    G --> E: day 37, the grace period ends
     D --> V: a refresh works
     G --> V: a refresh works
     E --> V: a refresh works

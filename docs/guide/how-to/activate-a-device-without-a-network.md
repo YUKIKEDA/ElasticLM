@@ -13,13 +13,13 @@ sequenceDiagram
     participant D as App on the device (offline-app)
     participant C as elm on a connected computer
     participant S as elm-service
-    D->>D: request: CreateActivationRequestAsync writes request.elmreq
+    D->>D: the command request calls CreateActivationRequestAsync and writes request.elmreq
     D->>C: a person carries request.elmreq
     C->>S: elm offline process --in request.elmreq
     S-->>C: the answer, written to response.elmresp
     C->>D: a person carries response.elmresp
-    D->>D: import: ImportResponseAsync keeps the license file
-    Note over D,S: Before the license file expires, refresh the same way: refresh writes refresh.elmreq
+    D->>D: the command import calls ImportResponseAsync, which keeps the license file
+    Note over D,S: Before the license file expires, refresh the same way: the command refresh writes refresh.elmreq
 ```
 
 <!-- steps:after page=docs/guide/tutorials/activate-an-app-online.md -->

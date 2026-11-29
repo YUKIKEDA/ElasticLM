@@ -172,14 +172,16 @@ Every node of the service connects to the same database, and holds the same:
 
 Each node has its own `node.name`, so that each writes its own usage log file. Put the nodes behind one load balancer whose address is in `publicUrls` of every node, and set the rate limits per node, as [Limit request rates](limit-request-rates.md#several-nodes-and-restarts) says.
 
+The figure shows the nodes and what they share:
+
 ```mermaid
 flowchart LR
     C["Apps, elm, and the admin UI"] --> LB["Load balancer, whose address is in publicUrls"]
-    LB --> N1["elm-service node, with its own node.name"]
-    LB --> N2["elm-service node, with its own node.name"]
+    LB --> N1["elm-service node, with a node.name of its own"]
+    LB --> N2["elm-service node, with a node.name of its own"]
     N1 --> DB[("PostgreSQL database")]
     N2 --> DB
-    SAME["The same on every node: nonce secret, signing key and its certificates, trust, dataProtection.kekFile"] -.- N1
+    SAME["The same on every node: nonce secret, signing key with its certificates and passphrase, trust, and dataProtection.kekFile when the admin UI's sign-in is on"] -.- N1
     SAME -.- N2
 ```
 

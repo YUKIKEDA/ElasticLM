@@ -35,16 +35,16 @@ sidebar_position: 23
 - **サービスの定義に秘密を書かない。** そこには `ELM_` で始まる変数を設定しない。ライセンスキーは、`elm server activate` に聞かれたときに入力する。自分の TLS 証明書を使うなら（[自分の TLS 証明書を使う](use-your-own-tls-certificate.md)）、PEM の証明書と鍵のファイル（`tls.certificate` と `tls.key`）で渡し、鍵のファイルはサービスのアカウントだけが読めるようにする。パスワード付きの PKCS#12 ファイルには `ELM_TLS_PASSWORD` が要るので、ここでは PEM のファイルを使う。
 - **クライアントがポートに届くようにする。** サーバーは、すべての IPv4 アドレスのポート 7070 で待ち受ける。マシンでファイアウォールが動いているなら、そのポートへの TCP の接続を受け入れるようにする。
 
-下の各節は、同じ手順を次の順序で進める。
+`elm-service` でアクティベーションするサーバーなら、下の各節は、同じ手順を次の順序で進める。
 
 ```mermaid
 flowchart TD
-    I["プログラム、設定ファイル、root.pub.pem を、root（Windows では管理者）だけが書ける場所に置く"]
-    I --> F["サービスのアカウントで elm-server を一度起動する。Windows では先に New-Service で登録し、Start-Service で起動する"]
-    F --> K["データフォルダーにインストール鍵を作り、サーバーライセンスがまだないので止まる"]
-    K --> A["サービスのアカウントで elm server activate: サーバーライセンスを書く"]
-    A --> M["サービスの定義を入れて起動する。Windows では sc.exe failure を設定し、Start-Service で起動する"]
-    M --> R["サーバーが待ち受け、失敗するとサービスマネージャーがもう一度起動する"]
+    U["Linux、macOS: サービスのアカウントとデータフォルダーを作る"] --> I["プログラム、設定、root.pub.pem を置く"]
+    I --> F["elm-server を一度起動する。Linux、macOS: サービスのアカウントで。Windows: New-Service のあと Start-Service"]
+    F --> K["インストール鍵を作り、ライセンスがまだないので止まる"]
+    K --> A["elm server activate。Linux、macOS: サービスのアカウントで"]
+    A --> M["サービスの定義を入れて起動する。Windows: sc.exe failure のあと Start-Service"]
+    M --> R["失敗すると、サービスマネージャーがサーバーをもう一度起動する"]
 ```
 
 ## Linux（systemd）

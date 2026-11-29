@@ -13,7 +13,7 @@ flowchart LR
     subgraph SM["Machine that runs the service"]
         K["elm key signing create: signing-2.key.pem and signing-2.pub.pem"]
         J["service.json: signing names signing-2.key.pem and signing-2.cert"]
-        R["Restart elm-service with the new key's passphrase"]
+        R["Restart elm-service with the new key's passphrase in ELM_SIGNING_PASSPHRASE"]
     end
     subgraph OM["Offline machine that holds the root key"]
         C["elm key certify with root.key.pem: signing-2.cert"]
@@ -21,7 +21,7 @@ flowchart LR
     K -- "carry signing-2.pub.pem" --> C
     C -- "carry back signing-2.cert" --> J
     J --> R
-    R --> D["Each device gets a file of the new key at its next refresh"]
+    R --> D["Each device gets a license file signed by the new key at its next refresh"]
 ```
 
 <!-- steps:after page=docs/guide/tutorials/activate-an-app-online.md -->

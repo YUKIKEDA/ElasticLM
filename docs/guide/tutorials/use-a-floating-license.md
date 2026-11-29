@@ -13,10 +13,9 @@ sequenceDiagram
     participant E as elm (first terminal)
     participant S as elm-server
     participant A as app (LicenseClient)
-    E->>S: elm-server --config server.json, the first start
-    S-->>E: the thumbprint of its installation key, then it stops
+    Note over S: elm-server --config server.json in the first terminal: it prints the thumbprint of its installation key and stops
     E->>E: elm license issue --kind server --bind-key with the thumbprint: server.elmlic
-    E->>S: elm-server --config server.json, in the second terminal
+    Note over S: elm-server --config server.json in the second terminal, with server.elmlic
     Note over S: For one minute after the start, it refuses new leases, and the app waits
     A->>S: AcquireLeaseAsync
     Note over A,S: On the first request, the client also fetches the server license and checks it with root.pub.pem

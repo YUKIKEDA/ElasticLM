@@ -14,9 +14,9 @@ flowchart TD
     W -- "The app on the device" --> N{"Can the device reach elm-service?"}
     N -- "Yes" --> O["The app calls DeactivateAsync"]
     N -- "No" --> P["The app calls CreateDeactivationProofAsync and writes device.elmdeact"]
-    P --> H["A person carries device.elmdeact to a connected computer: elm offline process --in device.elmdeact"]
+    P --> H["On a connected computer: elm offline process --in device.elmdeact"]
     H --> F["Once the user says it was handed in, the app calls ForgetDeactivationProofAsync"]
-    W -- "The vendor's administrator, for a lost device or a license at its deactivationLimit" --> A["POST /v1/admin/activations/{id}/deactivate"]
+    W -- "The vendor's administrator: a lost device, or a license at its deactivationLimit" --> A["POST /v1/admin/activations/{id}/deactivate"]
 ```
 
 <!-- steps:after page=docs/guide/tutorials/activate-an-app-online.md -->

@@ -29,9 +29,9 @@ The figure shows which step waits for which:
 
 ```mermaid
 flowchart TD
-    A["In elm-service, replace the key and list the old key ID in trust.revokedKeyIds, at one restart"] --> B["Give every customer a license signed by the new key: online and offline refreshes, files issued by hand, server licenses"]
-    B --> C["On each license server that has a server license of the new key: list the old key ID in trust.revokedKeyIds, and restart"]
-    B --> D["After the devices have refreshed: ship an app version whose trust store lists the old key ID as revoked"]
+    A["elm-service: switch to the new key and list the old key ID in trust.revokedKeyIds, at one restart"] --> B["Every customer gets a license signed by the new key"]
+    B --> C["Each license server with a server license of the new key: list the old key ID in trust.revokedKeyIds, and restart"]
+    B --> D["Ship an app version that lists the old key ID as revoked: after the devices have refreshed, or with an app that refreshes on ELM_KEY_REVOKED"]
 ```
 
 ## A license file that the key signed

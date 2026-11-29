@@ -22,13 +22,14 @@ The figure shows the volumes and the containers of this guide:
 
 ```mermaid
 flowchart LR
-    F["Files in the tutorial folder: container.json, database.connection, signing.key.pem, signing.cert, root.pub.pem, nonce.secret"] -- "docker cp into elm-config-helper" --> CFG[("elm-config at /config")]
+    F1["container/container.json, container/database.connection"] -- "docker cp into elm-config-helper" --> CFG[("elm-config at /config")]
+    F2["signing.key.pem, signing.cert, root.pub.pem, nonce.secret"] -- "docker cp into elm-config-helper" --> CFG
     CFG -- "read-only" --> SET["setup: the first API key"]
     CFG -- "read-only" --> SVC["elm-service at 127.0.0.1:8090"]
     CFG -- "read-only" --> BAK["backup: /data/backup-1.db"]
-    SET --> DATA[("elm-data at /data")]
-    SVC --> DATA
-    BAK --> DATA
+    SET -- "read-write" --> DATA[("elm-data at /data")]
+    SVC -- "read-write" --> DATA
+    BAK -- "read-write" --> DATA
 ```
 
 ## Write the settings for the container

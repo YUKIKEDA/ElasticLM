@@ -13,7 +13,7 @@ flowchart LR
     subgraph SM["サービスを動かすマシン"]
         K["elm key signing create: signing-2.key.pem と signing-2.pub.pem"]
         J["service.json: signing に signing-2.key.pem と signing-2.cert を指定する"]
-        R["新しい鍵のパスフレーズで elm-service を再起動する"]
+        R["ELM_SIGNING_PASSPHRASE に新しい鍵のパスフレーズを入れて elm-service を再起動する"]
     end
     subgraph OM["ルート鍵を持つオフラインのマシン"]
         C["root.key.pem で elm key certify: signing-2.cert"]
@@ -21,7 +21,7 @@ flowchart LR
     K -- "signing-2.pub.pem を運ぶ" --> C
     C -- "signing-2.cert を持ち帰る" --> J
     J --> R
-    R --> D["各デバイスは、次のトークンの更新で新しい鍵のファイルを受け取る"]
+    R --> D["各デバイスは、次のトークンの更新で、新しい鍵が署名したライセンスファイルを受け取る"]
 ```
 
 <!-- steps:after page=docs/guide/tutorials/activate-an-app-online.md -->

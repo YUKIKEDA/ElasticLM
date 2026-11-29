@@ -31,12 +31,12 @@ sidebar_position: 9
 
 ```mermaid
 flowchart LR
-    CA["CA（ここではテスト用の CA）"] -- "署名する" --> CERT["certs/server.crt と certs/server.key（127.0.0.1 用）"]
+    CA["CA（ここではテスト用の CA）"] -- "署名する" --> CERT["certs/server.crt と certs/server.key（127.0.0.1 と localhost 用）"]
     CERT -- "server.json の tls" --> S["elm-server"]
     subgraph M["アプリを動かすマシン"]
-        A["app: LicenseClient"]
+        A["app: LicenseClient。証明書の鍵をサーバーライセンスと比べなくなる"]
     end
-    CA -. "マシンの OS が信頼する" .-> M
+    CA -. "アプリを動かす場所で信頼する: ユーザーの信頼されたルート CA、ログインキーチェーン、SSL_CERT_FILE" .-> M
     S -- "certs/server.crt で HTTPS" --> A
 ```
 

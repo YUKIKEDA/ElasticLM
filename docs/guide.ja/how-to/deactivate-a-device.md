@@ -11,12 +11,12 @@ sidebar_position: 4
 ```mermaid
 flowchart TD
     W{"誰がアクティベーションを解除するか"}
-    W -- "デバイス上のアプリ" --> N{"デバイスは elm-service に届くか"}
-    N -- "届く" --> O["アプリが DeactivateAsync を呼ぶ"]
-    N -- "届かない" --> P["アプリが CreateDeactivationProofAsync を呼び、device.elmdeact を書く"]
-    P --> H["人が device.elmdeact をネットワークにつながったコンピューターに運ぶ: elm offline process --in device.elmdeact"]
-    H --> F["提出したとユーザーが言ったら、アプリが ForgetDeactivationProofAsync を呼ぶ"]
-    W -- "ベンダーの管理者（なくしたデバイス、deactivationLimit に達したライセンス）" --> A["POST /v1/admin/activations/{id}/deactivate"]
+    W -- "デバイス上のアプリ" --> N{"デバイスは elm-service につながるか"}
+    N -- "つながる" --> O["アプリが DeactivateAsync を呼ぶ"]
+    N -- "つながらない" --> P["アプリが CreateDeactivationProofAsync を呼び、device.elmdeact を書く"]
+    P --> H["ネットワークにつながったコンピューターで elm offline process --in device.elmdeact"]
+    H --> F["ユーザーが提出したと言ったら、アプリが ForgetDeactivationProofAsync を呼ぶ"]
+    W -- "ベンダーの管理者: なくしたデバイス、deactivationLimit に達したライセンス" --> A["POST /v1/admin/activations/{id}/deactivate"]
 ```
 
 <!-- steps:after page=docs/guide/tutorials/activate-an-app-online.md -->

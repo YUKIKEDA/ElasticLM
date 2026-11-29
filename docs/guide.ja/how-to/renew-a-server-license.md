@@ -24,7 +24,7 @@ sequenceDiagram
     participant R as elm-server
     participant V as ベンダー（elm license issue）
     A->>R: elm server status
-    R-->>A: ライセンス、有効期限、key（サムプリント）
+    R-->>A: license、expires、key（インストール鍵のサムプリント）
     A->>V: サムプリント
     V->>V: --bind-key とほかのオプションを前と同じにして elm license issue
     V->>A: 新しい server.elmlic

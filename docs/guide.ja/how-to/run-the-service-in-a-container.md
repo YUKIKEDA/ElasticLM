@@ -22,13 +22,14 @@ sidebar_position: 19
 
 ```mermaid
 flowchart LR
-    F["チュートリアルのフォルダーのファイル: container.json、database.connection、signing.key.pem、signing.cert、root.pub.pem、nonce.secret"] -- "elm-config-helper に docker cp" --> CFG[("elm-config（/config）")]
+    F1["container/container.json、container/database.connection"] -- "elm-config-helper に docker cp" --> CFG[("elm-config（/config）")]
+    F2["signing.key.pem、signing.cert、root.pub.pem、nonce.secret"] -- "elm-config-helper に docker cp" --> CFG
     CFG -- "読み取り専用" --> SET["setup: 最初の API キー"]
     CFG -- "読み取り専用" --> SVC["elm-service（127.0.0.1:8090）"]
     CFG -- "読み取り専用" --> BAK["backup: /data/backup-1.db"]
-    SET --> DATA[("elm-data（/data）")]
-    SVC --> DATA
-    BAK --> DATA
+    SET -- "読み書き" --> DATA[("elm-data（/data）")]
+    SVC -- "読み書き" --> DATA
+    BAK -- "読み書き" --> DATA
 ```
 
 ## コンテナ用の設定を書く

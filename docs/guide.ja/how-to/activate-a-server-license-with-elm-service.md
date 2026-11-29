@@ -10,29 +10,31 @@ sidebar_position: 22
 
 ```mermaid
 sequenceDiagram
-    participant V as ベンダー（elm admin request）
+    participant V as ベンダー（elm）
     participant S as elm-service
     participant A as 管理者（elm server）
     participant R as elm-server
-    V->>S: POST /v1/admin/policies、POST /v1/admin/licenses
+    V->>S: elm admin request で POST /v1/admin/policies、POST /v1/admin/licenses
     S-->>V: ライセンスキー
     V->>A: ライセンスキー
-    A->>R: elm-server --config server.json（最初の起動でインストール鍵を作る）
+    Note over R: elm-server --config server.json の最初の起動: インストール鍵を作って止まる
     A->>S: ライセンスキーで elm server activate
     S-->>A: server.elmlic、seq 1
-    A->>R: elm-server --config server.json
+    Note over R: elm-server --config server.json
     alt service.url があり、オンラインで更新する
-        R->>S: refreshWindow の最後の日数に入ると自分で更新する
-        A->>S: または elm server refresh ですぐに更新する
-        S-->>A: server.elmlic、seq 2
-        A->>R: サーバーがライセンスを読み直す
+        R->>S: ファイルの期限まで残り refreshWindow 日になると更新する
+        S-->>R: 次のファイル。license のパスに書く
+        A->>S: すぐに更新するなら elm server refresh
+        S-->>A: 次のファイル。license のパスに書く
+        A->>R: elm が、動いているサーバーにライセンスを読み直させる
     else service.url がなく、オフラインで更新する
+        Note over R: server.json から service を外し、elm-server を起動し直す
         A->>A: elm server refresh-request が refresh.elmreq を書く
         A->>V: refresh.elmreq
         V->>S: elm offline process --in refresh.elmreq
         S-->>V: refresh.elmresp
         V->>A: refresh.elmresp
-        A->>R: elm server import: server.elmlic、seq 3。サーバーが読み直す
+        A->>R: elm server import が次のファイルを書き、動いているサーバーに読み直させる
     end
 ```
 

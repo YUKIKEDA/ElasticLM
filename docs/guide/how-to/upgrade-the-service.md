@@ -13,7 +13,8 @@ flowchart TD
     B["elm-service backup: before-upgrade.db"] --> S["Stop the service"]
     S --> X["Extract the new archive into tools"]
     X --> T["Start elm-service: it applies the new migrations"]
-    T --> C{"Do you stay on the new version?"}
+    T --> Q["Check that it answers with your data: elm admin request GET /v1/admin/products/…"]
+    Q --> C{"Do you stay on the new version?"}
     C -- "Yes" --> K["Keep before-upgrade.db until you are sure"]
     C -- "No" --> G["Stop the service, restore before-upgrade.db if migrations were applied, put the old executable back, and start it"]
 ```

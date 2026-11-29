@@ -11,11 +11,11 @@ The figure shows the files you make with `elm` and what the program reads:
 ```mermaid
 flowchart LR
     RK["root.key.pem<br/>root key"] -- "elm key certify" --> SC["signing.cert<br/>key certificate"]
-    SP["signing.pub.pem"] -- "elm key certify" --> SC
+    SP["signing.pub.pem<br/>signing public key"] -- "elm key certify" --> SC
     SK["signing.key.pem<br/>signing key"] -- "elm license issue" --> LF["first.elmlic<br/>license file"]
     SC -- "elm license issue" --> LF
-    RP["root.pub.pem<br/>root public key"] -- "verifier" --> APP["app/app<br/>linked with libelasticlm"]
-    LF -- "app/app" --> APP
+    RP["root.pub.pem<br/>root public key"] -- "argument" --> APP["the program app/app<br/>linked with libelasticlm"]
+    LF -- "argument" --> APP
     APP --> OUT["valid or invalid"]
 ```
 

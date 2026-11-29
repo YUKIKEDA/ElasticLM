@@ -11,11 +11,11 @@ sidebar_position: 1
 ```mermaid
 flowchart LR
     RK["root.key.pem<br/>ルート鍵"] -- "elm key certify" --> SC["signing.cert<br/>鍵証明書"]
-    SP["signing.pub.pem"] -- "elm key certify" --> SC
+    SP["signing.pub.pem<br/>署名鍵の公開鍵"] -- "elm key certify" --> SC
     SK["signing.key.pem<br/>署名鍵"] -- "elm license issue" --> LF["first.elmlic<br/>ライセンスファイル"]
     SC -- "elm license issue" --> LF
-    RP["root.pub.pem<br/>ルート公開鍵"] -- "トラストストア" --> APP["app<br/>LicenseVerifier"]
-    LF -- "dotnet run" --> APP
+    RP["root.pub.pem<br/>ルート公開鍵"] -- "dotnet run の引数" --> APP["app<br/>LicenseVerifier"]
+    LF -- "dotnet run の引数" --> APP
     APP --> OUT["valid または invalid"]
 ```
 

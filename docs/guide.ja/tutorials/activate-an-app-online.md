@@ -14,7 +14,8 @@ sequenceDiagram
     participant S as elm-service（2 つ目のターミナル）
     participant A as app（ActivationClient）
     Note over E: elm key: ルート鍵、署名鍵、signing.cert
-    Note over S: elm-service setup: データベースと最初の API キー
+    Note over E: elm-service setup: データベースと最初の API キー
+    Note over S: elm-service --config service.json
     E->>S: elm admin request: 製品、機能、ポリシー、ライセンス
     S-->>E: ライセンスキー
     A->>S: StartTrialAsync
