@@ -1,6 +1,7 @@
 # design §20.5 (decision 0.109) and the threats it holds against, §5.3 T22-T25 and T28 (the documentation site, §20.7).
 # A tag v<version> builds, checks, attests, and drafts a release; the owner's approval of the environment "release" pushes
-# the NuGet packages and publishes the release. workflow_dispatch and every pull request run the same build and checks
+# the NuGet packages and publishes the release; a tag with a suffix (v1.0.0-rc.1) publishes only a GitHub prerelease
+# (V1e0a). workflow_dispatch and every pull request run the same build and checks
 # without publishing (workflow_dispatch also attests, once ci-passed passes). Every action is pinned to a commit of its own repository's tag.
 # design §20.5 ("出荷のゲート", Issue #552): attest, draft, publish, and pages wait for the ci-passed job, which passes
 # only when a ci.yml run for a push to main at this commit succeeded.
@@ -1094,7 +1095,8 @@ jobs:
   publish:
     # Q6, Q16, T23: after the owner approves the environment, check the draft and the image tar, push the packages from
     # the draft with Trusted Publishing, push the tested image unchanged and attest it (design §20.6, T26), then publish
-    # the draft. No checkout and no build code.
+    # the draft. No checkout and no build code. A tag with a suffix (v1.0.0-rc.1) publishes only the GitHub prerelease:
+    # it skips the NuGet and GHCR steps, and the pages job does not run (design §20.5, V1e0a).
     name: Publish
     needs: [version, image, checksums, ci-passed, draft]
     if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
@@ -1157,12 +1159,14 @@ jobs:
 
       # The nuget.org profile name is a repository variable the owner sets (docs/releasing.md); it is not a secret.
       - uses: NuGet/login@8d196754b4036150537f80ac539e15c2f1028841 # v1.2.0
+        if: needs.version.outputs.prerelease == 'false'
         id: login
         with:
           user: ${{ vars.NUGET_USER }}
 
       # Every .nupkg here is a line of SHA256SUMS: the check above refuses any other file.
       - name: Push to NuGet
+        if: needs.version.outputs.prerelease == 'false'
         working-directory: draft
         env:
           NUGET_API_KEY: ${{ steps.login.outputs.NUGET_API_KEY }}
@@ -1174,11 +1178,11 @@ jobs:
       - name: Push the image
         # design §20.6: docker login writes ~/.docker/config.json, which skopeo and actions/attest read; no third-party
         # login action runs in this job. The tested index is pushed with its digest kept, and checked before and after.
+        if: needs.version.outputs.prerelease == 'false'
         env:
           GITHUB_TOKEN: ${{ github.token }}
           DIGEST: ${{ needs.image.outputs.digest }}
           VERSION: ${{ needs.version.outputs.version }}
-          PRERELEASE: ${{ needs.version.outputs.prerelease }}
         run: |
           set -euo pipefail
           echo "$GITHUB_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
@@ -1187,12 +1191,11 @@ jobs:
           [ "$tested" = "$DIGEST" ] || { echo "::error::The image tar holds $tested, not the tested $DIGEST."; exit 1; }
           skopeo copy --all --preserve-digests --digestfile pushed oci-archive:image/elm-service-image.tar "docker://$IMAGE_NAME:$VERSION"
           [ "$(cat pushed)" = "$DIGEST" ] || { echo "::error::GHCR holds $(cat pushed), not $DIGEST."; exit 1; }
-          if [ "$PRERELEASE" = "false" ]; then
-            skopeo copy --all --preserve-digests --digestfile latest "docker://$IMAGE_NAME:$VERSION" "docker://$IMAGE_NAME:latest"
-            [ "$(cat latest)" = "$DIGEST" ] || { echo "::error::latest is $(cat latest), not $DIGEST."; exit 1; }
-          fi
+          skopeo copy --all --preserve-digests --digestfile latest "docker://$IMAGE_NAME:$VERSION" "docker://$IMAGE_NAME:latest"
+          [ "$(cat latest)" = "$DIGEST" ] || { echo "::error::latest is $(cat latest), not $DIGEST."; exit 1; }
 
       - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        if: needs.version.outputs.prerelease == 'false'
         with:
           subject-name: ${{ env.IMAGE_NAME }}
           subject-digest: ${{ needs.image.outputs.digest }}
@@ -1201,7 +1204,7 @@ jobs:
 
       # The token docker login wrote is not left in ~/.docker/config.json for the steps after this one.
       - name: Log out of GHCR
-        if: always()
+        if: always() && needs.version.outputs.prerelease == 'false'
         run: docker logout ghcr.io
 
       # design §20.5 (V1d10): the draft is read again right before it is published, by name and by GitHub's SHA-256 of
@@ -1286,9 +1289,10 @@ jobs:
   pages:
     # T28: after the release is published, the owner's approval of the environment "github-pages" deploys the site built
     # in this run. No checkout and no build code. The environment allows v* tags only and needs the owner's approval.
+    # A tag with a suffix (an rc) publishes no site (design §20.5, V1e0a).
     name: Publish the documentation site
-    needs: [site, ci-passed, publish]
-    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    needs: [version, site, ci-passed, publish]
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v') && needs.version.outputs.prerelease == 'false'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     environment:
