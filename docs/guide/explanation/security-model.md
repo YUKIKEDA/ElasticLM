@@ -79,7 +79,7 @@ The vendor holds the keys, issues licenses, and usually runs `elm-service`.
 - Every license, lease, and key certificate is signed with ECDSA P-256 (ES256).
 - Each is verified over the exact bytes received, so an edited payload fails.
 - The verifier uses only keys that chain from a root key in the app's trust store through a key certificate.
-- The token header's `alg` must be `ES256`. The verifier never takes the key or the algorithm from the token.
+- The token header's `alg` must be `ES256`, and `alg` never chooses the key or the algorithm.
 - So `none` or a swapped algorithm is refused.
 - Each kind of token has its own `typ`, so a lease cannot pass as a license.
 - The root key is kept offline and is used only to certify signing keys.

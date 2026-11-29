@@ -279,7 +279,7 @@ flowchart TD
     C -- flag --> F["Record the clone and renew as usual"]
 ```
 
-A lease restored by a reclaim takes no retry: the server does not know the request that got its token, so a `seq` one behind is a clone.
+The server accepts no retry for a lease restored by a [reclaim](#restarts-and-reclaim): it does not know which request got the token, so a `seq` one behind is a clone.
 
 ### Release
 
@@ -366,8 +366,9 @@ The client does not trust a lease because a server sent it. Each time it receive
 3. On premises, the lease is within the server license:
    - the license, the feature, and the seat count;
    - the lease or borrow length;
-   - the end date: no later than the server license's expiry plus its grace period;
-   - and no later than the feature's own expiry in the server license, which has no grace period.
+   - the end date, which is no later than:
+     - the server license's expiry plus its grace period;
+     - the feature's own expiry in the server license, which has no grace period.
 4. The clock checks, as for license files (see [license files and verification](license-files-and-verification.md)).
 
 If a check fails, the lease is not used (`ELM_LEASE_OUT_OF_BOUNDS` or the error of the failed step).

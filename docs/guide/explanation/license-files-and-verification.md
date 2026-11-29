@@ -328,7 +328,7 @@ flowchart TD
     C -- no --> W["Keep the later of the clock and the last time seen"]
 ```
 
-1. For every token that passes steps 1 to 6 of the order of checks, the guard records the later of the current time and the token's `iat` as the "last time seen". It records nothing when the check in the next item finds the clock set back.
+1. For every token that passes steps 1 to 6 of [the order of checks](#the-order-of-checks), the guard records the later of the current time and the token's `iat` as the "last time seen". It records nothing when the check in the next item finds the clock set back.
 2. If the current time is earlier than the last time seen minus the allowed skew, the clock has been set back, and the result is `ELM_CLOCK_TAMPERED`.
 3. The state is kept in a file.
    - In .NET, `FileClockGuard`.

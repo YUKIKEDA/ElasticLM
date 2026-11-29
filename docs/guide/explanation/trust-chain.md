@@ -76,7 +76,7 @@ It refuses to start unless some certificate certifies this key, chains to a root
 
 One certificate may cover both `license` and `lease`, or separate ones may.
 
-The service checks the current time here because it signs new tokens with the key, and a certificate's period is when the key may make new signatures. Verifiers compare the token's `iat` instead (see [Validity and the issue time](#validity-and-the-issue-time)).
+The service checks the current time at start because it signs new tokens with the key, and a certificate's period is when the key may make new signatures. Verifiers compare the token's `iat` instead (see [Validity and the issue time](#validity-and-the-issue-time)).
 
 The on-premises license server does not use a vendor signing key at all. It signs leases with its own installation key, and the vendor grants that key its authority through the server license (see below).
 

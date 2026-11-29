@@ -398,6 +398,7 @@ flowchart TD
 
 The service answers as follows:
 
+- The request must carry at least one fingerprint. Without one, the answer is `400` and `ELM_FINGERPRINT_UNAVAILABLE`.
 - The product must name a trial policy (`trialPolicyId`). Without one, or for an unknown product, the answer is `404` and `ELM_TRIAL_NOT_OFFERED`.
 - The service records each trial by product and fingerprint. If any of the device's fingerprints already has a trial of this product, the answer is `409` and `ELM_TRIAL_USED`, even from the same installation key.
 - If the product has already given its trial policy's `trialDailyLimit` trials in the last 24 hours, the answer is `429` and `ELM_RATE_LIMITED`.
