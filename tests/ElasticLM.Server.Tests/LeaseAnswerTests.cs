@@ -830,7 +830,7 @@ public sealed class LeaseAnswerTests : IAsyncDisposable
         Lease lease = Acquired(await client.AcquireLeaseAsync("pro", cancellationToken: TestContext.Current.CancellationToken));
         relay.ReplayToNextRenewal(Assert.Single(relay.Answers()), replaced);
 
-        await RetryUntilSettledAsync(lease);
+        await RetryUntilSettledAsync(client, relay, lease);
 
         string[] replacedIds = relay.ReplacedRenewals();
         Assert.Equal(replaced, replacedIds.Length);
@@ -869,7 +869,7 @@ public sealed class LeaseAnswerTests : IAsyncDisposable
         LicenseClient client = Client(server, relay);
         Lease lease = Acquired(await client.AcquireLeaseAsync("pro", cancellationToken: TestContext.Current.CancellationToken));
 
-        await RetryUntilSettledAsync(lease, () => relay.FailNextRenewals = 16);
+        await RetryUntilSettledAsync(client, relay, lease, () => relay.FailNextRenewals = 16);
 
         string lost = Assert.Single(relay.LostRenewals());
         string[] failed = relay.FailedRenewals();
@@ -921,7 +921,7 @@ public sealed class LeaseAnswerTests : IAsyncDisposable
         LicenseClient client = Client(server, relay);
         Lease lease = Acquired(await client.AcquireLeaseAsync("pro", cancellationToken: TestContext.Current.CancellationToken));
 
-        await RetryUntilSettledAsync(lease);
+        await RetryUntilSettledAsync(client, relay, lease);
 
         string lost = Assert.Single(relay.LostRenewals());
         Assert.Equal(16, relay.FailedRenewals().Length);
@@ -944,9 +944,10 @@ public sealed class LeaseAnswerTests : IAsyncDisposable
     ///
     /// Steps:
     /// - Move the clock 20 minutes (the renewal); once the relay holds it, move the clock 30 s (its time limit), so that
-    ///   the lease is Retrying; then move the clock 5 s at a time, waiting 20 ms of real time after each, until the lease is
-    ///   no longer Retrying. Each held renewal ends 30 s after it was sent; the retries come 15 s, 30 s, and then every
-    ///   60 s after each failure, so a step wakes one at most.
+    ///   the lease is Retrying; then move the clock to each retry in turn, 15 s, 30 s, and then 60 s after each failure, and
+    ///   30 s more once the relay holds the retry, until the lease is no longer Retrying (<see cref="RenewalRetries"/>).
+    ///   After each move the clock stands still until the relay holds the retry or the client has ended it, so the
+    ///   30-second time limit ends no renewal that reached the server.
     ///
     /// Expected:
     /// - The relay held 16 renewals and lost one answer. The last renewal's body is {"seq":1,"retry":[the jti of the lost
@@ -963,15 +964,10 @@ public sealed class LeaseAnswerTests : IAsyncDisposable
         LicenseClient client = Client(server, relay);
         Lease lease = Acquired(await client.AcquireLeaseAsync("pro", cancellationToken: TestContext.Current.CancellationToken));
 
-        _deployment.Time.Advance(TimeSpan.FromMinutes(20));
-        await Deployment.WaitUntilAsync(() => relay.HeldRenewals().Length == 1);
-        _deployment.Time.Advance(TimeSpan.FromSeconds(30));
-        await Deployment.WaitUntilAsync(() => lease.State == LeaseState.Retrying);
-        for (int i = 0; i < 480 && lease.State == LeaseState.Retrying; i++)
-        {
-            _deployment.Time.Advance(TimeSpan.FromSeconds(5));
-            await Task.Delay(20, TestContext.Current.CancellationToken);
-        }
+        using var retries = new RenewalRetries(client, _deployment.Time, relay);
+        await retries.RenewAsync(TimeSpan.FromMinutes(20));
+        Assert.Equal((LeaseState.Retrying, 1), (lease.State, relay.HeldRenewals().Length));
+        await retries.UntilSettledAsync(lease);
 
         string lost = Assert.Single(relay.LostRenewals());
         Assert.Equal(16, relay.HeldRenewals().Length);
@@ -1038,22 +1034,17 @@ public sealed class LeaseAnswerTests : IAsyncDisposable
     // The body of a retry from sequence 1 that names the renewals of these jti.
     private static string RetryBody(IEnumerable<string> named) => """{"seq":1,"retry":[""" + string.Join(",", named.Select(j => $"\"{j}\"")) + "]}";
 
-    // Moves the clock 20 minutes, to the first renewal of a lease of an hour, waits until the lease is Retrying, runs the
-    // given step, and then moves the clock 5 s at a time, waiting 20 ms of real time after each, until the lease is no
-    // longer Retrying. The retries come 15 s, 30 s, and then every 60 s after each failure, so a step wakes one at most; the
-    // 480 steps reach the lease's expiry, where it is Lost.
-    private async Task RetryUntilSettledAsync(Lease lease, Action? whenRetrying = null)
+    // Moves the clock 20 minutes, to the first renewal of a lease of an hour, and waits until the client has ended it, with
+    // the lease Retrying; runs the given step; and then moves the clock to each retry in turn, 15 s, 30 s, and then 60 s after
+    // each failure, until the lease is no longer Retrying (RenewalRetries). After each move the clock stands still until the
+    // client has ended that renewal, so the 30-second time limit ends none that reached the server.
+    private async Task RetryUntilSettledAsync(LicenseClient client, Recorder relay, Lease lease, Action? whenRetrying = null)
     {
-        _deployment.Time.Advance(TimeSpan.FromMinutes(20));
-        await Deployment.WaitUntilAsync(() => lease.State == LeaseState.Retrying);
+        using var retries = new RenewalRetries(client, _deployment.Time, relay);
+        await retries.RenewAsync(TimeSpan.FromMinutes(20));
+        Assert.Equal(LeaseState.Retrying, lease.State);
         whenRetrying?.Invoke();
-        for (int i = 0; i < 480 && lease.State == LeaseState.Retrying; i++)
-        {
-            _deployment.Time.Advance(TimeSpan.FromSeconds(5));
-            await Task.Delay(20, TestContext.Current.CancellationToken);
-        }
-
-        Assert.NotEqual(LeaseState.Retrying, lease.State);
+        await retries.UntilSettledAsync(lease);
     }
 
     /// <summary>
