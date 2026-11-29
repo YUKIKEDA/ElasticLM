@@ -129,5 +129,8 @@ error: ELM_WRONG_INSTALLATION: The server license does not verify: The license i
 ## 関連するページ
 
 - [`elm-server` の運用](../explanation/floating-licenses.md#elm-server-の運用): サーバーがベンダーから受け取るものと、更新の方法。
-- [`elm license issue`](../reference/elm-cli.md#elm-license-issue)、[`elm server reload`](../reference/elm-cli.md#elm-server-reload)、[`elm server status`](../reference/elm-cli.md#elm-server-status): すべてのオプション。
+- 次のコマンドのすべてのオプション:
+  - [`elm license issue`](../reference/elm-cli.md#elm-license-issue)
+  - [`elm server reload`](../reference/elm-cli.md#elm-server-reload)
+  - [`elm server status`](../reference/elm-cli.md#elm-server-status)
 - [借用を制限する](limit-borrowing.md): サーバーライセンスとサーバーでの借用の上限。

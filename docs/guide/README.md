@@ -1,8 +1,43 @@
 # ElasticLM documentation
 
-ElasticLM lets the vendor of a .NET or C/C++ application issue licenses, check them on their customers' machines, and count concurrent use. This documentation is for the people who issue the licenses, the developers who build the checks into an app, and the administrators who run a license server. It assumes you know your own platform; it does not assume you have read the design.
+ElasticLM lets the vendor of a .NET or C/C++ application issue licenses, check them on their customers' machines, and count concurrent use. This documentation is for the people who issue the licenses, the developers who build the checks into an app, and the administrators who run a license server. It assumes you know your own platform.
 
-> **Status:** During the trial, ElasticLM is distributed as GitHub prereleases on the [Releases page](https://github.com/YUKIKEDA/ElasticLM/releases). If no prerelease is there yet, you can build the programs and packages that the tutorials download by following [Build from source](https://github.com/YUKIKEDA/ElasticLM/blob/main/CONTRIBUTING.md#build-from-source) in `CONTRIBUTING.md`. These pages describe the `main` branch. The tutorials are still being written: [Issue a license and verify it in a .NET app](tutorials/verify-a-license-offline.md), [Run the hosted activation service and activate a .NET app online](tutorials/activate-an-app-online.md), [Run a license server and lease a floating license in a .NET app](tutorials/use-a-floating-license.md), and [Issue a license and verify it in a C app](tutorials/verify-a-license-in-c.md) are ready. The how-to guides are still being written: [Set up a policy](how-to/set-up-a-policy.md), [Offer a trial](how-to/offer-a-trial.md), [Activate a device without a network](how-to/activate-a-device-without-a-network.md), [Deactivate a device](how-to/deactivate-a-device.md), [Keep the root key safe](how-to/keep-the-root-key-safe.md), [Rotate the signing key](how-to/rotate-the-signing-key.md), [Revoke a license](how-to/revoke-a-license.md), [Revoke a signing key](how-to/revoke-a-signing-key.md), [Use your own TLS certificate](how-to/use-your-own-tls-certificate.md), [Renew a server license](how-to/renew-a-server-license.md), [Limit borrowing](how-to/limit-borrowing.md), [Verify the usage log](how-to/verify-the-usage-log.md), [Handle errors](how-to/handle-errors.md), [Run without a network](how-to/run-without-a-network.md), [Publish with NativeAOT](how-to/publish-with-nativeaot.md), [Limit request rates](how-to/limit-request-rates.md), [Back up and restore the service](how-to/back-up-and-restore-the-service.md), [Upgrade the service](how-to/upgrade-the-service.md), [Run the service in a container](how-to/run-the-service-in-a-container.md), [Run the service on PostgreSQL](how-to/run-the-service-on-postgresql.md), [Sign in with OIDC](how-to/sign-in-with-oidc.md), [Activate a server license with elm-service](how-to/activate-a-server-license-with-elm-service.md), and [Run elm-server as a system service](how-to/run-elm-server-as-a-system-service.md) are ready. The reference is partly written: the `elm` commands, the configuration of `elm-server` and `elm-service`, the administration API, the device protocol, the token and file formats, the error codes, the logs, the .NET API, and the C API. The explanation pages below explain how ElasticLM works.
+> **Status:** During the trial, ElasticLM is distributed as GitHub prereleases on the [Releases page](https://github.com/YUKIKEDA/ElasticLM/releases). If no prerelease is there yet, you can build the programs and packages that the tutorials download by following [Build from source](https://github.com/YUKIKEDA/ElasticLM/blob/main/CONTRIBUTING.md#build-from-source) in `CONTRIBUTING.md`. These pages describe the `main` branch.
+>
+> The tutorials are still being written. These are ready:
+>
+> - [Issue a license and verify it in a .NET app](tutorials/verify-a-license-offline.md)
+> - [Run the hosted activation service and activate a .NET app online](tutorials/activate-an-app-online.md)
+> - [Run a license server and lease a floating license in a .NET app](tutorials/use-a-floating-license.md)
+> - [Issue a license and verify it in a C app](tutorials/verify-a-license-in-c.md)
+>
+> The how-to guides are still being written. These are ready:
+>
+> - [Set up a policy](how-to/set-up-a-policy.md)
+> - [Offer a trial](how-to/offer-a-trial.md)
+> - [Activate a device without a network](how-to/activate-a-device-without-a-network.md)
+> - [Deactivate a device](how-to/deactivate-a-device.md)
+> - [Keep the root key safe](how-to/keep-the-root-key-safe.md)
+> - [Rotate the signing key](how-to/rotate-the-signing-key.md)
+> - [Revoke a license](how-to/revoke-a-license.md)
+> - [Revoke a signing key](how-to/revoke-a-signing-key.md)
+> - [Use your own TLS certificate](how-to/use-your-own-tls-certificate.md)
+> - [Renew a server license](how-to/renew-a-server-license.md)
+> - [Limit borrowing](how-to/limit-borrowing.md)
+> - [Verify the usage log](how-to/verify-the-usage-log.md)
+> - [Handle errors](how-to/handle-errors.md)
+> - [Run without a network](how-to/run-without-a-network.md)
+> - [Publish with NativeAOT](how-to/publish-with-nativeaot.md)
+> - [Limit request rates](how-to/limit-request-rates.md)
+> - [Back up and restore the service](how-to/back-up-and-restore-the-service.md)
+> - [Upgrade the service](how-to/upgrade-the-service.md)
+> - [Run the service in a container](how-to/run-the-service-in-a-container.md)
+> - [Run the service on PostgreSQL](how-to/run-the-service-on-postgresql.md)
+> - [Sign in with OIDC](how-to/sign-in-with-oidc.md)
+> - [Activate a server license with elm-service](how-to/activate-a-server-license-with-elm-service.md)
+> - [Run elm-server as a system service](how-to/run-elm-server-as-a-system-service.md)
+>
+> The reference is partly written: the `elm` commands, the configuration of `elm-server` and `elm-service`, the administration API, the device protocol, the token and file formats, the error codes, the logs, the .NET API, and the C API. The explanation pages below explain how ElasticLM works.
 
 ## How the documentation is organized
 
@@ -30,7 +65,10 @@ Read [Overview](explanation/overview.md) first, whoever you are. It names the pa
 7. [Revoke a license](how-to/revoke-a-license.md) and [Revoke a signing key](how-to/revoke-a-signing-key.md): how-to guides for ending a license for good, and for a signing key that leaked.
 8. [Renew a server license](how-to/renew-a-server-license.md): a how-to guide for issuing a server license again before it expires, and what a new file cannot take back.
 9. [Activate a server license with elm-service](how-to/activate-a-server-license-with-elm-service.md): a how-to guide for selling server licenses through `elm-service`, so that the customer's server activates and renews its license there.
-10. [Limit request rates](how-to/limit-request-rates.md), [Back up and restore the service](how-to/back-up-and-restore-the-service.md), and [Upgrade the service](how-to/upgrade-the-service.md): how-to guides for the request limits of `elm-service`, and for backing it up and upgrading it on SQLite.
+10. How-to guides for the request limits of `elm-service`, and for backing it up and upgrading it on SQLite:
+    - [Limit request rates](how-to/limit-request-rates.md)
+    - [Back up and restore the service](how-to/back-up-and-restore-the-service.md)
+    - [Upgrade the service](how-to/upgrade-the-service.md)
 11. [Run the service in a container](how-to/run-the-service-in-a-container.md) and [Run the service on PostgreSQL](how-to/run-the-service-on-postgresql.md): how-to guides for running `elm-service` from its image, and on the database that several nodes share.
 12. [Sign in with OIDC](how-to/sign-in-with-oidc.md): a how-to guide for letting administrators sign in with your identity provider instead of API keys.
 13. [Trust chain](explanation/trust-chain.md): the root key, signing keys, and how to keep them safe.
@@ -72,17 +110,31 @@ Read [Overview](explanation/overview.md) first, whoever you are. It names the pa
 **If you connect a sales or billing system (the vendor's systems).** Your system calls the hosted service's administration API with an API key.
 
 1. [Run the hosted activation service and activate a .NET app online](tutorials/activate-an-app-online.md): a tutorial that creates a product, its policies, and a license through the administration API with an API key.
-2. [Set up a policy](how-to/set-up-a-policy.md), [Offer a trial](how-to/offer-a-trial.md), [Deactivate a device](how-to/deactivate-a-device.md), and [Revoke a license](how-to/revoke-a-license.md): how-to guides for the calls that create policies and trials, deactivate devices, and revoke licenses.
+2. How-to guides for the calls that create policies and trials, deactivate devices, and revoke licenses:
+   - [Set up a policy](how-to/set-up-a-policy.md)
+   - [Offer a trial](how-to/offer-a-trial.md)
+   - [Deactivate a device](how-to/deactivate-a-device.md)
+   - [Revoke a license](how-to/revoke-a-license.md)
 3. [Activation](explanation/activation.md): products, policies, licenses, and devices as the service sees them.
 4. [Security model](explanation/security-model.md): API keys, roles, and the audit log.
 5. [Administration API](reference/administration-api.md): every route your system calls, with its request and answer.
 
 To understand why ElasticLM is built the way it is, read [Design choices](explanation/design-choices.md).
 
-**Reference.** To look up an exact name, use [elm command reference](reference/elm-cli.md), [elm-server configuration](reference/server-configuration.md), [elm-service configuration](reference/service-configuration.md), [Administration API](reference/administration-api.md), [Device protocol](reference/device-protocol.md), [Token and file formats](reference/formats.md), [Error codes](reference/error-codes.md), [Logs](reference/logs.md), [.NET API](reference/dotnet-api.md), or [C API](reference/c-api.md).
+**Reference.** To look up an exact name, use one of these pages:
+
+- [elm command reference](reference/elm-cli.md)
+- [elm-server configuration](reference/server-configuration.md)
+- [elm-service configuration](reference/service-configuration.md)
+- [Administration API](reference/administration-api.md)
+- [Device protocol](reference/device-protocol.md)
+- [Token and file formats](reference/formats.md)
+- [Error codes](reference/error-codes.md)
+- [Logs](reference/logs.md)
+- [.NET API](reference/dotnet-api.md)
+- [C API](reference/c-api.md)
 
 ## Elsewhere
 
 - Reporting a vulnerability, and checking the files you download: [SECURITY.md](https://github.com/YUKIKEDA/ElasticLM/blob/main/SECURITY.md).
 - Building and checking the `elm-service` container image, which is published from the first release that is not a prerelease: [docs/container.md](https://github.com/YUKIKEDA/ElasticLM/blob/main/docs/container.md). To run it, read [Run the service in a container](how-to/run-the-service-in-a-container.md).
-- The design, in Japanese: [docs/design.ja.md](https://github.com/YUKIKEDA/ElasticLM/blob/main/docs/design.ja.md).
