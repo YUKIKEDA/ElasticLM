@@ -366,18 +366,18 @@ OIDC を使わないとき:
 | `oidc.issuer` | `ELM_OIDC_ISSUER` | URL | なし。OIDC は無効 | 発行者（issuer）。クエリ、フラグメント、ユーザー情報のない `https` の URL（またはループバックのホストの `http`）で、2048 文字まで。トークンの `iss` とは文字列として比べる。設定したときは、`oidc.audience`、`oidc.cliClientId`、`oidc.roleMap` が必須になる |
 | `oidc.audience` | `ELM_OIDC_AUDIENCE` | 文字列 | なし | アクセストークンの `aud` が含んでいなければならない値。1 から 255 文字。`oidc.cliClientId` とは別の値にする |
 | `oidc.cliClientId` | `ELM_OIDC_CLICLIENTID` | 文字列 | なし | `elm admin login` が使うクライアント ID。シークレットを持たないパブリッククライアント。1 から 255 文字 |
-| `oidc.cliScopes` | `ELM_OIDC_CLISCOPES` | 文字列のリスト | `openid`、`offline_access` | `elm admin login` が要求するスコープ。1 から 20 個で、それぞれ空白、`"`、`\` を含まない 1 から 100 文字の印字可能な ASCII 文字 |
+| `oidc.cliScopes` | `ELM_OIDC_CLISCOPES` | 文字列のリスト | `openid`、`offline_access` | `elm admin login` が求めるスコープ。1 から 20 個で、それぞれ空白、`"`、`\` を含まない 1 から 100 文字の印字可能な ASCII 文字 |
 | `oidc.roleClaim` | `ELM_OIDC_ROLECLAIM` | 文字列 | `groups` | 値がロールを表すトークンのクレーム。1 から 255 文字 |
 | `oidc.roleMap` | `ELM_OIDC_ROLEMAP` | 文字列のオブジェクト | なし | クレームの値と、その値に与えるロール。1 から 100 個。値は 1 から 255 文字で、ロールは `owner`、`admin`、`support`、`viewer` のいずれか。環境変数では、同じ値を 2 回書かない |
 | `oidc.subjectClaim` | `ELM_OIDC_SUBJECTCLAIM` | 文字列 | `sub` | 管理者を見分けるトークンのクレーム。`sub` か `oid` のどちらか。ほかの値ではサービスが起動しない。表の下の注意を参照 |
 | `oidc.webClientId` | `ELM_OIDC_WEBCLIENTID` | 文字列 | なし。管理画面のサインインは無効 | 管理画面のサインインに使うコンフィデンシャルクライアント。1 から 255 文字。`oidc.issuer` と Web クライアントのシークレットが必要。`oidc.cliClientId` とも `oidc.audience` とも別の値にする |
 | `oidc.webClientSecretFile` | `ELM_OIDC_WEBCLIENTSECRET` | ファイルのパス | なし | Web クライアントのシークレットを入れたファイル。空白を含まない 1 から 1024 文字の印字可能な ASCII 文字。`oidc.webClientId` を設定したときは必須。シークレットだ。[シークレット](#シークレット)を参照 |
-| `oidc.webScopes` | `ELM_OIDC_WEBSCOPES` | 文字列のリスト | `openid` | 管理画面のサインインが要求するスコープ。1 から 20 個で、それぞれ空白、`"`、`\` を含まない 1 から 100 文字の印字可能な ASCII 文字。小文字の `openid` を含める。`oidc.webClientId` が必要。表の下の注意を参照 |
+| `oidc.webScopes` | `ELM_OIDC_WEBSCOPES` | 文字列のリスト | `openid` | 管理画面のサインインが求めるスコープ。1 から 20 個で、それぞれ空白、`"`、`\` を含まない 1 から 100 文字の印字可能な ASCII 文字。小文字の `openid` を含める。`oidc.webClientId` が必要。表の下の注意を参照 |
 
 `oidc.subjectClaim` の注意:
 
 - サービスはその値を管理者の `subject` にし、`bootstrapOwner.sub` と比べる。
-- クレームがないトークン、2 回以上あるトークン、制御文字を含まない 1 から 255 文字の文字列 1 つになっていないトークンは拒否する。
+- 次のトークンは拒否する: クレームがない、クレームが 2 回以上ある、クレームの値が、制御文字を含まない 1 から 255 文字の文字列 1 つではない。
 - クレームは ID トークンとアクセストークンの両方に、同じ値で入れる。
 - 管理者がサインインしたあとで変えると、新しい管理者になる。[管理者を見分けるクレームを変えたとき](#管理者を見分けるクレームを変えたとき)を参照。
 
@@ -393,10 +393,8 @@ OIDC を使わないとき:
 - 古い管理者としては誰もサインインしなくなるので、古い管理者の API キーは、`apiKeys.inactiveAdminDays` の日数が過ぎると使えなくなる。
 - 動いているサービスで変える手順は、OIDC のハウツーガイドの[管理者を見分けるクレームを変える](../how-to/sign-in-with-oidc.md#管理者を見分けるクレームを変える)にある。
 
-変えたことで、ある人がほかの人の管理者になることはあるか。ない。
-
-- ほとんどの ID プロバイダーでは、`sub` と `oid` の値は形が違う。そのため、上のとおり新しい管理者になる。
-- 2 つが同じ値になる ID プロバイダーでは、どの人も自分の管理者のままだ。ほかの人の管理者になることはない。
+- ほとんどの ID プロバイダーでは、`sub` と `oid` の値は形が違う。そのため、新しい値が既存の管理者の値と同じになることはなく、上のとおり、どの人も新しい管理者になる。
+- 2 つが同じ値になる ID プロバイダーでは、どの人も自分の管理者のままだ。
 
 ### 管理画面のサインイン
 
@@ -407,7 +405,7 @@ OIDC を使わないとき:
 | リダイレクト URI（コールバック） | `<origin>/auth/callback` |
 | ログアウト後のリダイレクト URI | `<origin>/` |
 
-サインインには PKCE 付きの認可コードフローを使い、`oidc.webScopes` のスコープ（既定は `openid`）を要求する。サインアウトのときは、ID プロバイダーのディスカバリードキュメントに `end_session_endpoint` があれば、管理画面はブラウザーを `client_id` と `post_logout_redirect_uri` 付きでそのエンドポイントに送る。
+サインインには PKCE 付きの認可コードフローを使い、`oidc.webScopes` のスコープ（既定は `openid`）を求める。サインアウトのときは、ID プロバイダーのディスカバリードキュメントに `end_session_endpoint` があれば、管理画面はブラウザーを `client_id` と `post_logout_redirect_uri` 付きでそのエンドポイントに送る。
 
 ## `apiKeys`
 

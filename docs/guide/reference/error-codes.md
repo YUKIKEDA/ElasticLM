@@ -191,14 +191,15 @@ The call is not allowed now for one of these causes:
 
 | Cause | What to do |
 | --- | --- |
-| There is no service URL. | Follow the message. |
+| There is no service URL. | Use the offline requests. |
 | An activation is already kept. | Deactivate first. |
-| No activation is kept. | Follow the message. |
-| A deactivation proof is still kept. | Follow the message. |
+| No activation is kept. | Activate first. |
+| A deactivation proof is still kept. | Pass the deactivation proof to the service, then forget it. |
 | A refresh is not due. | Wait. |
 | Another process holds the activation lock. | Wait. |
 | 16 requests got no answer. | An administrator deactivates the installation before it activates again. |
 | The call is made inside a callback of the same handle. | Call from outside the callback. |
+| `elm-server` or an `elm server` command finds that the activation kept in its data folder is not a server license. | Give the server its own `dataDirectory`, as the message says. |
 | `elm server activate-request` or `elm server refresh-request` runs while the running `elm-server` refreshes its license online on its own. | Use `elm server refresh`, as the message says. |
 
 ### `ELM_PROOF_INVALID`
@@ -220,7 +221,7 @@ The request proof is not valid.
 
 The exception is `POST /v1/admin/offline`, which gives the reason. The operational log of `elm-server` or `elm-service` says which check failed, at the `Information` level ([Logs](logs.md#operational-log)).
 
-If it repeats, someone reads that log line:
+If it repeats, have that log line read by:
 
 - For `elm-server`: the server's administrator.
 - For `elm-service`: the vendor.

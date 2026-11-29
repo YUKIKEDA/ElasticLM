@@ -4,9 +4,9 @@ sidebar_position: 10
 
 # C API
 
-このページには、ElasticLM の C ライブラリ `libelasticlm` のすべての関数、型、定数を載せる。読者は C と C++ のアプリの開発者だ。このライブラリは、.NET のパッケージと同じライセンスの検証、アクティベーション、リースを C の ABI で提供する。それぞれが何をするかは、先に[概要](../explanation/overview.md)を読むこと。
+このページには、ElasticLM の C ライブラリ `libelasticlm` のすべての関数、型、定数を載せる。読者は C と C++ のアプリの開発者だ。このライブラリは、.NET のパッケージと同じライセンスの検証、アクティベーション、リースを C の ABI で提供する。それぞれが何をするかは[概要](../explanation/overview.md)にあるので、先に読んでおく。
 
-各関数のプロトタイプはこのページにある。すべての引数の完全なリファレンスは `elasticlm.h` のコメントで、使っているライブラリに合うのはアーカイブ（[ライブラリの入手とリンク](#ライブラリの入手とリンク)を参照）に入っているヘッダーだ。`main` ブランチのヘッダーは <https://github.com/YUKIKEDA/ElasticLM/blob/main/include/elasticlm.h> にある。
+各関数のプロトタイプはこのページにある。すべての引数の完全なリファレンスは `elasticlm.h` のコメントだ。使っているライブラリに合うのは、アーカイブに入っているヘッダーだ（[ライブラリの入手とリンク](#ライブラリの入手とリンク)を参照）。`main` ブランチのヘッダーは <https://github.com/YUKIKEDA/ElasticLM/blob/main/include/elasticlm.h> にある。
 
 ライブラリを使う最初のプログラムを手順に沿って作るには、[ライセンスを発行して C のアプリで確かめる](../tutorials/verify-a-license-in-c.md)に従う。
 
@@ -85,7 +85,7 @@ sidebar_position: 10
 - Linux: `-Wl,-rpath,'$ORIGIN'` は、アプリ自身のフォルダーを実行時の検索パスに加える。`$ORIGIN` は次のように書く。
   - シェル: `'$ORIGIN'`
   - Makefile: `$$ORIGIN`
-  - PowerShell: オプション全体を単引用符で囲み、`'-Wl,-rpath,$ORIGIN'`
+  - PowerShell: オプション全体を単引用符で囲んで `'-Wl,-rpath,$ORIGIN'` と書く
 - macOS: `-Wl,-rpath,@executable_path` は、アプリ自身のフォルダーを加える。PowerShell ではオプション全体を単引用符で囲み、`'-Wl,-rpath,@executable_path'` と書く。囲まないと、PowerShell はカンマを一覧の区切りとして読み、その行は構文エラーになる。
 
 ### Linux で実行時に必要なもの
@@ -121,7 +121,7 @@ sidebar_position: 10
 文字列でない入力が 2 つある。`elm_verifier_verify` のライセンスファイルと、`elm_activation_import_response` のサービスのレスポンスだ。
 
 - どちらもポインターとバイト数の長さ（`const uint8_t*` と `size_t`）で渡す。
-- どちらも NUL は要らない。ライブラリが読むのは呼び出しのあいだだけだ。
+- どちらも NUL 終端は要らない。ライブラリが読むのは呼び出しのあいだだけだ。
 - 文字列の 16 KiB と 1 KiB の上限は当てはまらず、次の上限がある。
 
 | 関数 | バッファー | 上限 | 上限を超えたとき |
@@ -173,7 +173,10 @@ sidebar_position: 10
 - ハンドルは、複数のスレッドから同時に使ってよい。ライセンスは複数のスレッドから読んでよいが、ほかのスレッドが読んでいるあいだに解放してはいけない。
 - アクティベーションのオンラインの呼び出しと、クライアントでのリースの取得、借用、返却、借用中のリースの一覧は、終わるまで待ち、キャンセルできない。それぞれの最長の待ち時間はヘッダーに書いてある。
 - ある操作が起こすコールバックは、その関数が戻る前に戻り終わっている。ハンドルの `_destroy` が戻ったあとに始まるコールバックはない。
-- コールバックの中では、1 つ前の項目の関数を同じハンドルで呼ぶと `ELM_INVALID_STATE` を返し、そのハンドルの `_destroy` は何もしない。各コールバックの中で呼べる関数は[コールバック](#コールバック)に載せている。
+- コールバックの中で次の関数を同じハンドルで呼ぶと `ELM_INVALID_STATE` を返し、そのハンドルの `_destroy` は何もしない。
+  - アクティベーションの関数のうち、エラー番号を返すもの。ただし `elm_activation_check` と `elm_activation_id` は除く
+  - `elm_client_acquire_lease`、`elm_client_borrow_lease`、`elm_client_release_lease`、`elm_client_get_borrowed_leases`
+- 各コールバックの中で呼べる関数は[コールバック](#コールバック)に載せている。
 - ほかのスレッドが同じハンドルの関数の中にいるあいだに `elm_activation_destroy` や `elm_client_destroy` を呼んだときの動作は未定義だ。
 
 ### ABI バージョン
@@ -456,7 +459,7 @@ void elm_string_free(char* text);
 
 - 文字列は、呼び出しのあいだだけ有効だ。
 - `elm_state_callback`:
-  - 状態を変えた操作を終えるスレッドで呼ばれる。その呼び出しの中にいる自分のスレッドのこともあり、自動のトークンの更新ならライブラリのスレッドになる。
+  - 状態を変えた操作を終えるスレッドで呼ばれる。そのスレッドは、その呼び出しを実行している自分のスレッドのこともあれば、自動のトークンの更新ならライブラリのスレッドのこともある。
   - トークンの更新の時期がすでに来ていると、`elm_activation_create` が戻る前、つまりまだハンドルを持っていないうちに呼ばれることがある。
   - この中では、`elm_activation_state`、`elm_activation_id`、`elm_activation_check` を呼んでよい。
 - `elm_lease_callback`:
@@ -504,7 +507,7 @@ void elm_string_free(char* text);
 `clock_guard_path` の補足:
 
 - `NULL` なら、インストールのフォルダーの `clock`。インストールがなければ状態を持たない。
-- インストールがないと状態ファイルに署名しないので、そのファイルに書き込める人は誰でも対策をリセットできる。
+- インストールがないと状態ファイルに署名しないので、そのファイルに書き込める人は誰でも時刻巻き戻し対策をリセットできる。
 - 空か空白だけの値は `ELM_INVALID_ARGUMENT` になる。
 - ファイルの書き方は [`FileClockGuard`](dotnet-api.md#fileclockguard) と同じ。
 

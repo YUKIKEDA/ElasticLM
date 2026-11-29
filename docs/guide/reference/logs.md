@@ -554,7 +554,7 @@ A borrowed client is away from the network and cannot reclaim its lease after a 
   - when the server's timer, which runs once a minute, first runs on a new UTC day;
   - when that timer first runs after the file holds 1,000 `borrow.started` and `borrow.returned` lines written as borrows and returns happened. The lines a file copied when it started are not counted.
 
-- So the borrows and returns of up to the first minute of a day can be in the file of the day before, and a day can have several files.
+- Because of these triggers, the borrows and returns of up to the first minute of a day can be in the file of the day before, and a day can have several files.
 - After the chain line and its signature, a new file copies the borrows that have not expired and the early returns of the last 30 days. So the newest file alone holds the whole state.
 - A copied line has the `ts` of the copy.
 - A new file is written as `borrows-<UTC time>.jsonl.partial` and takes its name only when its first lines are signed and on the disk. A server that stops before that leaves the `.partial` file. The next start:

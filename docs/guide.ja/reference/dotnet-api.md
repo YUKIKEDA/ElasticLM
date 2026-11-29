@@ -214,7 +214,7 @@ LicenseVerificationResult result = verifier.Verify(File.ReadAllBytes(args[1]), r
 
 `VerifyHosted` は、リースについて次のことを確かめる。
 
-- 信頼するルート鍵のもとで、リースと一緒に送られた 1 から 4 個の鍵証明書のどれかがリース用に証明した鍵で署名されている。
+- リースと一緒に送られた 1 から 4 個の鍵証明書のどれかが、信頼するルート鍵のもとでリース用に証明した鍵で署名されている。
 - その鍵が失効していない。
 - その鍵証明書の有効期間内に発行された。
 - この製品とインストール鍵のためのものである。
@@ -271,7 +271,7 @@ LicenseVerificationResult result = verifier.Verify(File.ReadAllBytes(args[1]), r
 - 状態がない、書き換えられている、または読めないときは、トークンの発行時刻と、時刻巻き戻し対策がメモリに持つ時刻を代わりに使う。
 - ファイルに書き込めないときは、時刻をメモリにだけ持ち、60 秒後にもう一度書き込もうとする。
 - Linux と macOS では、状態のファイルを読めるのは、それを書いたユーザーだけだ（モード `0600`）。
-- 書き込みには、同じフォルダーに作る一時ファイル `<ファイル>.<16 進数 16 桁>.tmp` を使う。そのため、アプリを動かすユーザーがそのフォルダーにファイルを作れなければ、時刻はメモリにだけ持つ。
+- 書き込みには、同じフォルダーに作る一時ファイル `<file>.<16 hexadecimal digits>.tmp` を使う。そのため、アプリを動かすユーザーがそのフォルダーにファイルを作れなければ、時刻はメモリにだけ持つ。
 - 書き込む前には毎回、前の書き込みで残った一時ファイルのうち、いまほかの書き込みが開いていないものを、1 回に 1,000 個まで消す。
 
 守られない場合が 2 つある。
@@ -298,7 +298,7 @@ LicenseVerificationResult result = verifier.Verify(File.ReadAllBytes(args[1]), r
 
 `TryVerify` と `TryCreate` の失敗:
 
-- `TryVerify` は、検証のエラー、鍵が P-256 の JWK でなければ `ELM_MALFORMED`、別の鍵なら `ELM_SERVER_PIN_MISMATCH` で失敗する。`verifier` が `null` なら `ArgumentNullException` を、`productId` が空なら `ArgumentException` を投げる。
+- `TryVerify` は、検証に失敗すればそのエラーで、鍵が P-256 の JWK でなければ `ELM_MALFORMED` で、別の鍵なら `ELM_SERVER_PIN_MISMATCH` で失敗する。`verifier` が `null` なら `ArgumentNullException` を、`productId` が空なら `ArgumentException` を投げる。
 - `TryCreate` は、サーバーライセンスでないライセンスなら `ELM_WRONG_KIND`、鍵が P-256 の JWK でなければ `ELM_MALFORMED`、別の鍵なら `ELM_SERVER_PIN_MISMATCH` で失敗する。`license` が `null` なら `ArgumentNullException` を投げる。
 
 | プロパティ | 型 | 説明 |
@@ -333,7 +333,7 @@ LicenseVerificationResult result = verifier.Verify(File.ReadAllBytes(args[1]), r
 `ActivationState` の値:
 
 - `None`: 何も保存していない。
-- `Active`: アクティベーションを保存していて、このクライアントが始まってから、または最後にライセンスファイルを保存してから、トークンの更新に失敗していない。
+- `Active`: アクティベーションを保存していて、このクライアントが始まってから、または最後にライセンスファイルを保存してから、トークンの更新に失敗も拒否もされておらず、サービスがクローンを報告していない。
 - `RefreshFailing`: トークンの更新に失敗している。保存したファイルを期限まで使う。
 - `Refused`: サービスがライセンスを拒否した。失効、一時停止、または期限切れ。
 - `CloneDetected`: サービスがこのインストールの別のコピーを見つけた。自動のトークンの更新は止まる。
@@ -343,8 +343,8 @@ LicenseVerificationResult result = verifier.Verify(File.ReadAllBytes(args[1]), r
 状態を決めるもの。別の状態に変わるたびに `ActivationClient.StateChanged` が発生する。
 
 - `TryCreate` は、アクティベーションを保存していれば `Active`、していなければ `None` から始める。このときイベントは発生しない。
-- `ActivateAsync`、`StartTrialAsync`、`ImportResponseAsync` でライセンスファイルを保存すると、前の状態にかかわらず `Active` になる。保存したトライアルをアクティベーションで置き換えるときも、こうなる。
-- トークンの更新は、前の状態にかかわらず、その結果で状態を決める。自動のトークンの更新でも `RefreshAsync` でも同じで、下の図に示す。
+- `ActivateAsync`、`StartTrialAsync`、`ImportResponseAsync` で新しいライセンスファイルを保存すると、前の状態にかかわらず `Active` になる。保存したトライアルをアクティベーションで置き換えるときも、こうなる。
+- トークンの更新のリクエストは、前の状態にかかわらず、その結果で状態を決める。自動のトークンの更新でも `RefreshAsync` でも同じで、下の図に示す。`ServiceUrl` がない、アクティベーションを保存していない、別のプロセスが 10 秒経ってもアクティベーションのロックを持っている、のどれかで `RefreshAsync` が何も送らずに `ELM_INVALID_STATE` を返したときは、状態は変わらない。
   - ライセンスファイルを保存した: `Active`。
   - `ELM_LICENSE_REVOKED`、`ELM_LICENSE_SUSPENDED`、`ELM_EXPIRED`: `Refused`。
   - `ELM_CLONE_DETECTED`: `CloneDetected`。自動のトークンの更新は止まる。
@@ -352,13 +352,13 @@ LicenseVerificationResult result = verifier.Verify(File.ReadAllBytes(args[1]), r
   - `ELM_PROOF_INVALID`: `RefreshFailing`。自動のトークンの更新は止まる。
   - それ以外の失敗: `RefreshFailing`。
 - アクティベーションを保存しているときに、アクティベーション解除やアクティベーションにサービスが `ELM_CLONE_DETECTED` を返したときも、`CloneDetected` になる。
-- `DeactivateAsync` が成功したときと、`CreateDeactivationProofAsync` は、`None` にする。
+- `DeactivateAsync` が成功したときと、`CreateDeactivationProofAsync` を呼んだときは、`None` になる。
 
 トークンの更新が決める状態:
 
 ```mermaid
 flowchart TD
-    R["トークンの更新が終わる"] --> Q{"その結果"}
+    R["トークンの更新のリクエストが終わる"] --> Q{"その結果"}
     Q -->|"ライセンスファイルを保存した"| A["Active"]
     Q -->|"ELM_LICENSE_REVOKED、ELM_LICENSE_SUSPENDED、ELM_EXPIRED"| F["Refused"]
     Q -->|"ELM_CLONE_DETECTED"| C["CloneDetected"]
@@ -458,13 +458,13 @@ flowchart TD
   - 保存したトライアルは、成功すれば置き換える。
   - それ以外のアクティベーションか、アクティベーション解除のプルーフを保存しているときは、リクエストを送らずに `ELM_INVALID_STATE` を返す。先にアクティベーションを解除する。
   - キャンセルしたリクエストは `ELM_NETWORK_ERROR` で終わる。
-  - ライセンスファイルが別のリクエストに応えたものであるレスポンスは、`ELM_REQUEST_MISMATCH` で失敗し、保存したものを何も変えない。
+  - レスポンスのライセンスファイルが別のリクエストに応えたものなら、`ELM_REQUEST_MISMATCH` で失敗し、保存したものを何も変えない。
 - `StartTrialAsync`:
   - トライアルを含めて何かのアクティベーションを保存しているとき、またはアクティベーション解除のプルーフを保存しているときは、リクエストを送らずに `ELM_INVALID_STATE` を返す。
-  - ライセンスファイルが別のリクエストに応えたものであるレスポンスは、`ELM_REQUEST_MISMATCH` で失敗する。
+  - レスポンスのライセンスファイルが別のリクエストに応えたものなら、`ELM_REQUEST_MISMATCH` で失敗する。
 - `RefreshAsync`:
   - `ServiceUrl` がない、アクティベーションを保存していない、このデバイスの別のプロセスが 10 秒経ってもアクティベーションのロックを持っている、または 16 個のリクエストにレスポンスがなかった（待っているオフラインのリクエストは 1 つと数える）ときは、リクエストを送らずに `ELM_INVALID_STATE` を返す。
-  - ライセンスファイルが別のアクティベーションのもの、保持している値より大きいシーケンス番号を持たないもの、または別のリクエストに応えたものであるレスポンスは、`ELM_REQUEST_MISMATCH` で失敗する。保存したアクティベーションは残り、状態は `RefreshFailing` になる。
+  - レスポンスのライセンスファイルが、別のアクティベーションのものか、保持している値より大きいシーケンス番号を持たないか、別のリクエストに応えたものなら、`ELM_REQUEST_MISMATCH` で失敗する。保存したアクティベーションは残り、状態は `RefreshFailing` になる。
 - `DeactivateAsync`:
   - インストール鍵は残る。
   - サービスがもう持っていないアクティベーションは、解除したものとして扱う。
@@ -582,8 +582,8 @@ flowchart TD
   - すでに失われたリースや返却したリースは送り直さず、呼び出しは `null` を返す。
 - `ReleaseLeaseAsync` で、返却した借用のファイルを削除できないとき（たとえば、ほかのプログラムが削除を許さずにファイルを開いているときや、アクセス許可で削除が禁じられているとき）:
   - 呼び出しはそれでも `null` を返し、リースは `Released` になる。
-  - このクライアントはリース ID をメモリーに保持し、そのファイルを `GetBorrowedLeases` の結果に入れない。
-  - そのあと `GetBorrowedLeases` を呼ぶたびと、`BorrowLeaseAsync` が借用を保存するたびにその前に、削除が通るまでやり直す。
+  - このクライアントはリース ID をメモリに保持し、そのファイルを `GetBorrowedLeases` の結果に入れない。
+  - そのあと、`GetBorrowedLeases` を呼ぶたびと、`BorrowLeaseAsync` が借用を保存する前に毎回、削除が通るまでやり直す。
   - サーバーはそのシートをすでに引き取っているが、同じインストール鍵のフォルダーを使うほかのクライアントと、再起動したあとのこのクライアントは、そのファイルを、期限が切れるまで有効な借用として `GetBorrowedLeases` で返す。
 - `DisposeAsync`:
   - リースの更新のタイマーを止める。

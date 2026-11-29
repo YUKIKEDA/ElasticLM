@@ -173,7 +173,10 @@ Two inputs are not strings: the license file of `elm_verifier_verify` and the se
 - Handles may be used from several threads at once. A license may be read from several threads, but not freed while another thread reads it.
 - The online calls of an activation, and acquiring, borrowing, releasing, and listing borrows on a client, wait until they end and cannot be cancelled. The header gives the longest wait of each.
 - The callbacks an operation causes have returned before its function returns, and none starts after the handle's `_destroy` returns.
-- Inside a callback, the functions of the previous bullet, called on the same handle, return `ELM_INVALID_STATE`, and the handle's `_destroy` does nothing. [Callbacks](#callbacks) lists what each callback may call.
+- Inside a callback, these functions, called on the same handle, return `ELM_INVALID_STATE`, and the handle's `_destroy` does nothing:
+  - every function of an activation that returns an error number, except `elm_activation_check` and `elm_activation_id`
+  - `elm_client_acquire_lease`, `elm_client_borrow_lease`, `elm_client_release_lease`, and `elm_client_get_borrowed_leases`
+- [Callbacks](#callbacks) lists what each callback may call.
 - Calling `elm_activation_destroy` or `elm_client_destroy` while another thread is inside a function of the same handle is undefined behavior.
 
 ### ABI version
@@ -294,7 +297,6 @@ flowchart TD
 
 - It returns `ELM_REQUEST_MISMATCH` when the license file in the answer is not the answer to this request; the kept activation does not change.
 - It returns `ELM_INVALID_STATE` without a request when:
-
   - there is no `service_url`,
   - no activation is kept,
   - another process of this device still holds the activation lock after 10 seconds,

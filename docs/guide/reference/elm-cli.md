@@ -201,7 +201,7 @@ The default login file:
 | `0` | Success | The command did what it was asked. `elm log verify` returns 0 when the log is intact, even with warnings. |
 | `1` | Verification failed | A license file or log did not verify, or a server, `elm-service`, or the identity provider refused the request or answered with an error. |
 | `2` | Invalid input | The input is wrong or missing (see the list below the table). |
-| `3` | Network error | Something cannot be reached, or its answer cannot be used (see the list below the table). |
+| `3` | Network error | A server, `elm-service`, or the identity provider cannot be reached or does not answer in time, or its answer cannot be used (see the list below the table). |
 
 Exit code `2` means one of these:
 
@@ -461,7 +461,7 @@ Run the [server license commands](#server-license-commands) as the server's user
 - The folder must be owned by the user that runs the command, or by root on Linux and macOS, or by the Administrators group or SYSTEM on Windows.
 - The folder and every folder above it must pass the rest of that check.
 
-In these two cases, they stop with exit code 1:
+Run as another user than the server's, they stop with exit code 1 in these two cases:
 
 - Run as root on Linux and macOS, on a folder that the server's user owns, they write a line that starts with:
 
@@ -905,7 +905,7 @@ This command takes no options.
 
 When the revocation request fails in one of the ways that [elm admin](#elm-admin) lists, `elm admin logout`:
 
-1. writes one line to standard error: `The refresh token was not revoked: ` followed by that message without `error:`;
+1. writes one line to standard error: `The refresh token was not revoked: ` followed by the line that [elm admin](#elm-admin) shows for the failure, without `error:`;
 2. removes the login all the same;
 3. writes `Signed out.` to standard output;
 4. exits with 0.

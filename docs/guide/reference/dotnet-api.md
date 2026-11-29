@@ -184,7 +184,7 @@ var requirement = new LicenseRequirement(ProductId, LicenseKind.Standard, Featur
 LicenseVerificationResult result = verifier.Verify(File.ReadAllBytes(args[1]), requirement);
 ```
 
-The sample passes `StatelessClockGuard`, which keeps no state and so does not detect a clock set back. [Clock rollback detection and its limits](../explanation/license-files-and-verification.md#clock-rollback-detection-and-its-limits) explains what a guard with state, `FileClockGuard` or `InstallationClockGuard` (in `ElasticLM.Client`), detects and what it does not.
+The sample passes `StatelessClockGuard`, which keeps no state and so does not detect a clock set back. [Clock rollback detection and its limits](../explanation/license-files-and-verification.md#clock-rollback-detection-and-its-limits) explains what a guard with state, `FileClockGuard`, or `InstallationClockGuard` (in `ElasticLM.Client`), detects and what it does not.
 
 ### `LeaseVerifier`
 
@@ -333,7 +333,7 @@ The client for activation and leases. It depends on `ElasticLM.Licensing` and ch
 The values of `ActivationState`:
 
 - `None`: no activation is kept.
-- `Active`: an activation is kept, and no refresh has failed since this client started or since it last kept a license file.
+- `Active`: an activation is kept, and since this client started or last kept a license file, no refresh has failed or been refused and the service has not reported a clone.
 - `RefreshFailing`: refreshes fail. The kept file is used until it ends.
 - `Refused`: the service refused the license: revoked, suspended, or expired.
 - `CloneDetected`: the service found another copy of this installation. The automatic refresh stops.
@@ -343,8 +343,8 @@ In `Refused` and `CloneDetected` the kept file is still used until it ends: `Che
 What sets the state. Each change to another state raises `ActivationClient.StateChanged`:
 
 - `TryCreate` starts at `Active` when an activation is kept, and at `None` otherwise. This raises no event.
-- `ActivateAsync`, `StartTrialAsync`, or `ImportResponseAsync` whose license file is kept sets `Active`, whatever the state before. This is how an activation replaces a kept trial.
-- A refresh sets the state from its result, whatever the state before. This holds for the automatic refresh and for `RefreshAsync`, and the figure below shows it:
+- `ActivateAsync`, `StartTrialAsync`, or `ImportResponseAsync` whose new license file is kept sets `Active`, whatever the state before. This is how an activation replaces a kept trial.
+- A refresh request sets the state from its result, whatever the state before. This holds for the automatic refresh and for `RefreshAsync`, and the figure below shows it. A `RefreshAsync` that answers `ELM_INVALID_STATE` before it sends anything, because there is no `ServiceUrl`, no activation is kept, or another process still holds the activation lock after 10 seconds, leaves the state as it is:
   - A license file is kept: `Active`.
   - `ELM_LICENSE_REVOKED`, `ELM_LICENSE_SUSPENDED`, or `ELM_EXPIRED`: `Refused`.
   - `ELM_CLONE_DETECTED`: `CloneDetected`, and the automatic refresh stops.
@@ -358,7 +358,7 @@ The state a refresh sets:
 
 ```mermaid
 flowchart TD
-    R["A refresh ends"] --> Q{"Its result"}
+    R["A refresh request ends"] --> Q{"Its result"}
     Q -->|"a license file is kept"| A["Active"]
     Q -->|"ELM_LICENSE_REVOKED, ELM_LICENSE_SUSPENDED, or ELM_EXPIRED"| F["Refused"]
     Q -->|"ELM_CLONE_DETECTED"| C["CloneDetected"]

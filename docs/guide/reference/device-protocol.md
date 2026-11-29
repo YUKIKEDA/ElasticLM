@@ -55,7 +55,7 @@ flowchart TD
     C -->|no| X["Discard the answer and report ELM_SERVER_PIN_MISMATCH"]
 ```
 
-On later connections, a certificate that the OS validates is accepted. Any other certificate is accepted only when its key is the key of the server license the client verified; another key gets `ELM_SERVER_PIN_MISMATCH`.
+On later connections, a certificate that the OS validates is accepted. Any other certificate is accepted only when its key is the key of the server license the client verified; another key gets `ELM_SERVER_PIN_MISMATCH`. The next request then checks the server again as on a first connection.
 
 - A proxy that intercepts TLS is accepted only when the OS trusts its certificate.
 - `elm-service` is checked with the OS's trust only.
@@ -136,7 +136,7 @@ The server finds the key for the signature by `kid`, in this order:
 
 How `jwk` and the bound key are used:
 
-- `jwk` missing where the server does not know the key yet, such as on a first activation or after a restart: `401` with `ELM_PROOF_INVALID`. A proof without `jwk` passes on a route whose key is the `jwk` in the proof only while the server still remembers the key, so send `jwk` on those routes every time.
+- `jwk` missing where the server does not know the key yet, such as on a first activation or after a restart: `401` with `ELM_PROOF_INVALID`. A proof without `jwk` passes on a route of the first two rows of the table above (where the key is the proof's `jwk`) only while the server still remembers the key, so send `jwk` on those routes every time.
 - `jwk` present where the server knows the key: the known key checks the signature, and `jwk` is not used. It must still be an object with only the string members `kty`, `crv`, `x`, and `y`; otherwise the proof gets `ELM_PROOF_INVALID`.
 - A proof signed by another key than the one the activation or lease is bound to gets `401` with `ELM_PROOF_INVALID`.
 - `elm-server` does not keep the key of a borrow that it restored from its borrow record after a restart, so the return of a borrow must carry `jwk`.

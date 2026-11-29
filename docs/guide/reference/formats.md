@@ -13,14 +13,11 @@ The page covers, in this order:
 - key certificates
 - license tokens and license files
 - lease tokens
-- request proofs
+- request proofs (their members are in [Device protocol](device-protocol.md#the-proof))
 - the offline request, answer, and deactivation files
 - the server license
 
-It ends with the files that the client libraries keep on a device. Two formats are listed on other pages:
-
-- the members of a request proof, in [Device protocol](device-protocol.md#the-proof)
-- the members of a log signature, in [Logs](logs.md#signed-lines-and-the-chain)
+It ends with the files that the client libraries keep on a device. The members of a log signature are in [Logs](logs.md#signed-lines-and-the-chain).
 
 [`elm license inspect`](elm-cli.md#elm-license-inspect) shows the decoded contents of a license file.
 
@@ -294,8 +291,8 @@ Members of each item of `feat`:
 
 A comparator of `ver` is:
 
-- one of `>=`, `<=`, `>`, `<`, or `=`,
-- followed by a version `major.minor` or `major.minor.patch` of digits only, at most 9 digits each.
+- an operator: one of `>=`, `<=`, `>`, `<`, or `=`;
+- then a version: `major.minor` or `major.minor.patch`, of digits only, at most 9 digits each.
 
 A missing patch is 0.
 
@@ -357,7 +354,7 @@ flowchart TD
   F["License file (.elmlic)"] --> T["license: the license token, signed by the signing key that its kid names"]
   F --> C["certificates: 1 to 4 key certificates of that signing key"]
   R["A root key of the trust store"] -- "signs" --> C
-  C -- "certify the key that signed it, for the use license" --> T
+  C -- "certify, for the use license, the key that signed the token" --> T
 ```
 
 | Name | Type | Required | Range and meaning |
@@ -826,7 +823,7 @@ On Linux and macOS, telling a file that another writer holds from one left behin
 - `DOTNET_SYSTEM_IO_DISABLEFILELOCKING` is set;
 - the license is on a network file system.
 
-That write then fails and must be done again; the server tries again at its hourly check (see [Servers activated with elm-service](../how-to/renew-a-server-license.md#servers-activated-with-elm-service)). Keep the license on a local file system.
+That write then fails and must be done again. A server with `service.url` set tries again every hour to write a renewed license that it could not write. Keep the license on a local file system.
 
 #### The check at the start
 

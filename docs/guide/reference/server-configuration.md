@@ -37,15 +37,6 @@ Notes on `--set-aside-broken-records`:
 
 Before it exits with 1 or 2, `elm-server` prints `error:` and the reason to standard error. As a Windows service, it also writes that line to the Application event log, as an error with event ID 50 ([Windows service](#windows-service)).
 
-Exit code 2 means one of these:
-
-- An unknown argument.
-- `--config` without a path.
-- The configuration file does not exist, cannot be read, is larger than 64 KiB, or is not valid.
-- A value is not valid.
-- `product` is missing.
-- [`admin.listen`](#admin), which is not a setting, has a value.
-
 Exit code 1 means, for example:
 
 - There is no server license yet. This is what happens at the first start. The server makes its installation key, and the message gives the key's [thumbprint](../explanation/devices-and-proofs.md#the-installation-key) and the machine fingerprints:
@@ -152,6 +143,15 @@ Exit code 1 means, for example:
   ```
 
   It gives the `listen` URL as the server reads it, ending in `/`, and the absolute path of `admin.sock`.
+
+Exit code 2 means one of these:
+
+- An unknown argument.
+- `--config` without a path.
+- The configuration file does not exist, cannot be read, is larger than 64 KiB, or is not valid.
+- A value is not valid.
+- `product` is missing.
+- [`admin.listen`](#admin), which is not a setting, has a value.
 
 ## How settings are given
 
@@ -308,7 +308,9 @@ Moving the data folder:
   error: The folder '<folder>' is not safe for secrets
   ```
 
-- In the list below, "the server's user" is the user that runs the server or the command at the time of the check. That can be another account than the one that created the folder: see the end of this section.
+- In the rules below, "the server's user" is the user that runs the server or the command at the time of the check.
+
+The rules:
 
 - On Windows:
   - The folder is owned by the server's user, the Administrators group, or SYSTEM.
@@ -334,7 +336,7 @@ Let the server create its data folder, or create it as the server's user. A fold
 - On Linux and macOS, the server's user or root owns it, and its mode gives group and others nothing.
 - On Windows, its access list may name only the server's user, the Administrators group, and SYSTEM.
 - The server, and the `elm server` license commands, add the account that runs them to the access list of a folder they create.
-- So a folder that one administrator's run created is refused for a server that runs as another account.
+- So a folder that one administrator's run created is refused for a server that runs as another account: the account that runs the server is not always the one that created the folder.
 
 ### Access rules
 
@@ -494,7 +496,7 @@ error: The check that Windows sends the intermediate CA certificates of the TLS 
 What to do:
 
 1. Start the server again.
-2. If every start ends this way, find the cause in this table.
+2. If the start stops again, find the cause in this table.
 
 | Message | Cause | What to do |
 | --- | --- | --- |
@@ -577,7 +579,7 @@ sequenceDiagram
   - A server ended that way may not have written `server.stopped`. Then its next start waits for the leases of the run before, as after a crash ([Floating licenses](../explanation/floating-licenses.md)).
 - Account:
   - Run the service as LocalSystem, the account a service gets when none is given, or as a normal user account.
-  - A server that runs as a virtual service account (`NT SERVICE\<name>`) or as LocalService puts that account in the access list of its data folder. Nobody can sign in as it to run the [server license commands](elm-cli.md#server-license-commands) of `elm`.
+  - A server that runs as a virtual service account (`NT SERVICE\<name>`) or as LocalService puts that account in the access list of its data folder. Nobody can sign in as it to run the [server license commands](elm-cli.md#server-license-commands) of `elm`. See [Windows accounts](elm-cli.md#windows-accounts).
 - First start as LocalSystem:
   1. Start the service, and let it create its data folder. Without a server license, it creates the folder and the installation key and stops with exit code 1.
   2. Read the line with the key's thumbprint and the machine fingerprints in the event log.

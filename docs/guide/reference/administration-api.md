@@ -113,6 +113,8 @@ flowchart TD
   C -->|"yes"| S["Admin UI session"]
   C -->|"no"| U
   K -->|"not a valid key"| U
+  T -->|"not a valid token"| U
+  S -->|"no valid session"| U
 ```
 
 The settings are in [elm-service configuration](service-configuration.md#oidc). The sign-in itself (`/auth/login`, `/auth/callback`, `/auth/logout`) is part of the admin UI, not of this API.
@@ -153,6 +155,7 @@ Its `iss` and the claim that `oidc.subjectClaim` names (`sub` by default) name t
 - An `Authorization` header with another scheme is not a credential: it gets `401`, and the cookie is not tried.
 - These all get the same answer, `401` with `ELM_UNAUTHORIZED`:
   - a missing, unknown, revoked, or expired credential
+  - an access token that is not valid
   - a disabled administrator
   - an ended session
 - A valid access token whose role claim maps to no role gets `403` with `ELM_FORBIDDEN`.
@@ -1253,7 +1256,7 @@ stateDiagram-v2
 
 Other answers that the figure does not draw:
 
-- Suspending a suspended license, resuming a license that is not suspended, and revoking a revoked license change nothing and answer the same.
+- Suspending a suspended license, resuming an active or expired license, and revoking a revoked license change nothing and answer the same.
 - Extend of a license that has no expiry gets `409` with `ELM_CONFLICT`.
 
 #### `POST /v1/admin/licenses`
