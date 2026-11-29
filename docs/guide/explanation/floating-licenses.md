@@ -73,6 +73,26 @@ stateDiagram-v2
 
 The states are the values of `LeaseState`: `Held`, `Retrying`, `Reclaiming`, `Lost`, and `Released`.
 
+The requests of a lease that is held until the app releases it, explained in the sections below:
+
+```mermaid
+sequenceDiagram
+    participant A as App (LicenseClient)
+    participant S as elm-server or elm-service
+    Note over A,S: On premises, the client first checks the server (see The server license, below)
+    A->>S: POST /v1/leases {feature, count}<br/>proof with jwk
+    Note over S: Count the seats under a lock
+    S-->>A: 201 lease token (seq, exp)
+    Note over A: Check the lease. State Held
+    loop every third of the lease time
+        A->>S: POST /v1/leases/{id}/renew {seq}<br/>proof
+        S-->>A: 200 new lease token (seq one higher)
+    end
+    A->>S: DELETE /v1/leases/{id}<br/>proof
+    S-->>A: 204
+    Note over A: State Released
+```
+
 ### Acquire
 
 The client sends `POST /v1/leases` with the feature, the app's version of the feature, and `count`. The proof includes the public key, because the server does not know the key yet. The server answers `201` with the lease token. `count` must be from 1 to the feature's seats; otherwise the answer is `ELM_INVALID_ARGUMENT`. On premises, the first acquire also checks who the server is (see below). Every lease route of both programs, with its body and answer, is in [Device protocol](../reference/device-protocol.md).
@@ -101,7 +121,20 @@ A normal lease is `Released` after the call even if the server could not be reac
 
 An acquire or a borrow can reach the server while its answer does not reach the app: the network fails on the way back, no whole answer comes within 30 seconds, the app cancels the call, the answer is a success that the client does not take (larger than 256 KiB, a token that does not check, or the answer to another request), or, for a borrow, the client cannot save it. An error answer sends nothing: the server issued no lease for it. The server may then have issued a lease that nobody holds, and it would take the seats until it expires; a borrow would take them for its whole period. No later request names that lease, and the client does not know its ID.
 
-So, before the call returns its error, the client sends `DELETE /v1/leases/requests/{jti}`, naming the proof ID (`jti`) of the request whose answer it did not take. The server removes the lease it issued for that request, only when the lease is bound to the same installation key and has not been renewed since. A lease the answer carried for another request is left alone. A borrow released this way counts as an early return, under the same limits as [Early return](#early-return); when it is refused, the borrow keeps its seats until it expires. A stopped lease is refused with `ELM_CLONE_DETECTED`, as any return of it is.
+So, before the call returns its error, the client sends `DELETE /v1/leases/requests/{jti}`, naming the proof ID (`jti`) of the request whose answer it did not take. The server removes the lease it issued for that request, only when the lease is bound to the same installation key and has not been renewed since. A lease the answer carried for another request is left alone.
+
+```mermaid
+sequenceDiagram
+    participant A as App (LicenseClient)
+    participant S as elm-server or elm-service
+    A->>S: POST /v1/leases, proof with jti J
+    S--xA: 201 lease token, which the app does not take
+    A->>S: DELETE /v1/leases/requests/J<br/>proof with jwk
+    Note over S: Remove the lease issued for J, if it is bound<br/>to the same key and not renewed since
+    S-->>A: 204
+    Note over A: The call returns the error of the acquire
+```
+ A borrow released this way counts as an early return, under the same limits as [Early return](#early-return); when it is refused, the borrow keeps its seats until it expires. A stopped lease is refused with `ELM_CLONE_DETECTED`, as any return of it is.
 
 Either way, the call returns the error of the acquire or the borrow, and the release raises no `LeaseStateChanged` event. The release has its own limit of 30 seconds, so an acquire to a server that takes the connection and does not answer can take about 60 seconds. An acquire or a borrow that never left the device sends no release, because the server never saw it. Such a call is one whose connection was refused, which returns at once, or one that the 30-second limit or the app's cancellation ended before any byte of the request was written, such as while the connection was still being made. An acquire that the limit ended this way returns after about 30 seconds.
 
@@ -133,6 +166,18 @@ Before the client takes any lease from a server, it checks the server:
 3. It checks the pin. If the app set `ExpectedServerLicenseId` (C: `expected_server_license_id`), the license ID must equal it. If not, the client trusts the first server license it sees at that URL: it saves its license ID and `cnf.jkt` next to the installation key and requires them on every later connection.
 4. From then on, it verifies that server's leases with the `cnf.jkt` key.
 
+```mermaid
+sequenceDiagram
+    participant A as App (LicenseClient)
+    participant S as elm-server
+    A->>S: GET /v1/server/license
+    S-->>A: 200 {"license", "key"}
+    Note over A: Verify the server license from the root key, kind: server.<br/>The key's thumbprint equals cnf.jkt.<br/>The pin: ExpectedServerLicenseId, or the first license seen here
+    A->>S: POST /v1/leases
+    S-->>A: 201 lease token signed by the server's installation key,<br/>ELM-Server-License header
+    Note over A: Verify the lease with the cnf.jkt key,<br/>inside the limits of the server license
+```
+
 A trial or standard license cannot run a fake server, because step 2 requires `kind: server`. A real server license copied to another machine is no use either: leases must be signed by the key `cnf.jkt` names, which stays on the licensed server. An administrator who copies that key with the license runs a copied server, which is found only at the next renewal of the server license from `elm-service`, and never when the license was issued by hand ([What can go wrong](#what-can-go-wrong-and-what-to-do)). When the server renews its license, its answers carry the new token ID in the `ELM-Server-License` header, and the client repeats steps 1 to 3.
 
 When the administrator moves the server to another machine, the key changes. With `ExpectedServerLicenseId` set, the client accepts the new key as long as the license ID is the same. Without it, the pin refuses the new server until the app calls `ResetServerPin` (C: `elm_client_reset_server_pin`).
@@ -150,7 +195,40 @@ What the customer's administrator gives the server, and what it keeps:
 - **The data folder.** One folder holds the server's installation key, its clock state, the activation it got from `elm-service` (`activation.json`), the administrator token, the socket file of the local administration API (a file that programs on the same machine connect through, instead of a port), the lock file `server.lock`, the borrow record, and by default the usage log. Keep it on a local file system. The setting `dataDirectory` chooses it; without it, the server uses the machine-scope key folder of its `product`, such as `%ProgramData%\ElasticLM\<product>\` or `/var/lib/elasticlm/<product>/` (see [devices and proofs](devices-and-proofs.md)). An app of the same product that uses the machine scope on that machine uses the same folder, so the two would share one installation key and one `activation.json`. When the kept activation is not a server license, the `elm server` activation commands and the server's own license renewal stop with `ELM_INVALID_STATE`. Give the server its own `dataDirectory`.
 - **The usage log.** The server writes every lease, borrow, return, and admin action, and the refusals counted each minute, to daily files, `usage-<UTC time>.jsonl`, in the data folder by default (`log.usage`). They are signed in blocks with the server's key, and each file is chained to the previous one, so `elm log verify` finds edited, missing, or cut files. It cannot find the newest file deleted or cut after its last signature, nor the oldest files deleted, nor, while the server is stopped, the newest files deleted or the newest one cut right after a signature line, since the next start continues the chain from the files that are left. Nor can it find a log rewritten by someone who holds the server's key ([the security model](security-model.md#on-the-customers-license-server)). Copies of the finished files show such edits to the files that were copied ([Verify the usage log](../how-to/verify-the-usage-log.md#keep-copies-of-the-finished-files)). The log is a record for audits and billing questions; the seat count does not depend on it. ElasticLM does not send it to the vendor or anywhere else, and old files stay until you delete them. If the vendor asks for it, they can check it with `elm log verify`.
 
+How the files of the usage log are signed and chained:
+
+```mermaid
+flowchart LR
+    subgraph F1["A daily file"]
+        L1["Lines"] --> A1["auth line: signs the lines since the auth line before it"]
+    end
+    subgraph F2["The next daily file"]
+        C2["chain.start: names the previous file<br/>and the hash of its last auth line"] --> L2["Lines"] --> A2["auth line"]
+    end
+    A1 --> C2
+```
+
 On Windows, `elm-server` needs Windows 10 version 1803 or Windows Server 2019, or later ([elm-server configuration](../reference/server-configuration.md)).
+
+A server license from `elm-service` is activated and renewed like the license of any device:
+
+```mermaid
+sequenceDiagram
+    participant Ad as Customer's administrator
+    participant E as elm server
+    participant Srv as elm-server
+    participant Svc as elm-service
+    Ad->>E: elm server activate, with the license key
+    E->>Svc: POST /v1/activations<br/>proof by the server's installation key
+    Svc-->>E: 201 server license (seq 1)
+    E->>E: Write the server license file (--license)
+    Ad->>Srv: Start the server
+    Note over Srv,Svc: With service.url set, once the file is inside its refresh window
+    Srv->>Svc: POST /v1/activations/{id}/refresh {seq}
+    Svc-->>Srv: 200 new server license (seq one higher)
+    Srv->>Srv: Write the file and read it while running
+    Note over Ad,Svc: Without service.url: elm server refresh-request,<br/>the request file is handed in to elm-service, then elm server import
+```
 
 The server renews its license online when `service.url` names the vendor's `elm-service`; otherwise the administrator renews it with `elm server refresh-request` and `elm server import` ([Activate a server license with elm-service](../how-to/activate-a-server-license-with-elm-service.md)). Each renewal lets the service find a copied server machine by its `seq`. While `elm-service` cannot be reached, the server keeps lending until its license's expiry plus grace period, then refuses new acquires and renewals. A server license issued by hand is never renewed through the service, so a copied server is not detected; the license's expiry limits how long a copy works. `elm` prints two warnings when it issues one without an expiry ([`elm license issue`](../reference/elm-cli.md#elm-license-issue)). To renew it, the vendor issues a new file, and the administrator loads it with `elm server reload` ([Renew a server license](../how-to/renew-a-server-license.md)). The server does not compare that file with the one it replaces, since a file issued by hand has no `seq`: after a renewal that grants less, the administrator can load the older file again until it expires. A vendor who must be able to reduce a server's seats issues its files with a short expiry, or activates the server with `elm-service`.
 
@@ -193,6 +271,28 @@ Because clients renew at one third of the lease time, a lease has at least two t
 A borrow is a long lease that the app can use away from the network, for example on a laptop taken on a trip. The app calls `BorrowLeaseAsync` with a period (C: `elm_client_borrow_lease`); the token has `brw: true`.
 
 A borrow is not renewed and is valid until its `exp`. The client saves it next to the installation key with what verifies it (see [Files the client keeps](../reference/formats.md#files-the-client-keeps)), and `GetBorrowedLeases` reads and checks these files again after the app restarts, without asking the server. If the file cannot be saved, the borrow fails with `ELM_INTERNAL_ERROR`, and the client asks the server to release it (see [When an answer is lost](#when-an-answer-is-lost)). That release counts as an early return; if the server refuses it, the seat stays used until the borrow's expiry. No event is raised when a borrow expires and the state stays `Held`, so the app must compare `ExpiresAt` (C: `elm_lease_expires_at`) with the time before it relies on one. Disposing the client does not return a borrow. The request must include a machine fingerprint (otherwise `400` and `ELM_FINGERPRINT_UNAVAILABLE`).
+
+A borrow from `elm-server`, with an early return:
+
+```mermaid
+sequenceDiagram
+    participant A as App (LicenseClient)
+    participant S as elm-server
+    A->>S: POST /v1/leases {feature, count, borrow, fingerprints}<br/>proof with jwk
+    S->>S: Write the borrow to the borrow record
+    S-->>A: 201 lease token with brw: true
+    A->>A: Save it beside the installation key
+    Note over A: Away from the network, GetBorrowedLeases reads and checks<br/>the saved file. A borrow is not renewed
+    opt Early return
+        A->>S: DELETE /v1/leases/{id}<br/>proof with jwk
+        alt within the limits, and the server license has not changed in a way that matters
+            S->>S: Write the return to the borrow record
+            S-->>A: 204
+        else otherwise
+            S-->>A: 409 ELM_RETURN_NOT_ALLOWED
+        end
+    end
+```
 
 ### The three limits
 

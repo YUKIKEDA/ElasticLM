@@ -15,6 +15,18 @@ A node-locked license is meant for one device. A floating license lends a seat t
 
 ElasticLM answers both with a key pair that the app makes on the device, the installation key. The token names the key, and every request that changes state is signed with it. A second, weaker signal, the machine fingerprint, is derived from the operating system's machine ID. It helps to notice a license file that was copied to another device, and it limits trials and early borrow returns, but it is never the identity.
 
+```mermaid
+flowchart LR
+    subgraph Device["Device"]
+        IK["Installation key<br/>(the private key never leaves the device)"]
+        MID["Operating system's machine ID"]
+    end
+    IK -- "thumbprint" --> CNF["License token: cnf.jkt"]
+    IK -- "thumbprint" --> ACT["Activation: a license and a key thumbprint"]
+    IK -- "signs" --> P["Proof on every request that changes state"]
+    MID -- "derived per product" --> FP["Machine fingerprints, a hint:<br/>the token's fp, trials, early borrow returns"]
+```
+
 The operating system's machine ID is not the identity because it does not tell devices apart reliably: a cloned virtual machine or a copied image gives two devices the same ID, and an administrator can rewrite it. Sending the raw ID would also let different products track the same device. [Design choices](design-choices.md) compares the alternatives.
 
 ## The installation key

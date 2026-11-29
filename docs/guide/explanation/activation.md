@@ -19,6 +19,16 @@ A vendor sells a license with a limit, for example "this customer may use the pr
 
 `elm-service` keeps a small model. A vendor's sales or billing system, or a person in the admin UI, builds it through the [administration API](../reference/administration-api.md).
 
+```mermaid
+flowchart LR
+    Product["Product (code)"] -- "has several" --> Feature["Feature (code)"]
+    Product -- "has several" --> Policy["Policy: the rules"]
+    License["License: what a customer bought"] -- "follows one" --> Policy
+    License -- "grants some" --> Feature
+    Key["License key: the service keeps only its SHA-256"] -- "names one" --> License
+    Activation["Activation: one device, by its key thumbprint"] -- "holds one" --> License
+```
+
 - A **product** is something the vendor sells. Its `code` (lowercase letters, digits, and `-`) is what the app names when it activates, and what the license token carries.
 - A **feature** is a part of a product that a license can grant on its own, also named by a `code`. An app checks for a feature by that code.
 - A **policy** is a set of rules for licenses of one product: what kind of license it is, how many devices may use it, how long a license file lasts, how it is bound to a device, and whether its seats float. One product usually has a few policies, for example "standard, one device", "site, ten devices", and "trial".
@@ -136,11 +146,32 @@ An app with a kept activation that is not a trial cannot activate another licens
 
 The client sets a timer for the file's expiry minus its refresh window. With the defaults, that is 10 days after the file was issued. When it fires, the client sends [`POST /v1/activations/{id}/refresh`](../reference/device-protocol.md#post-v1activationsidrefresh) with `{seq}` in the body and a proof. The app can also call `RefreshAsync`.
 
+```mermaid
+sequenceDiagram
+    participant A as App (ActivationClient)
+    participant S as elm-service
+    Note over A: The timer fires at the file's expiry minus its refresh window,<br/>or the app calls RefreshAsync
+    A->>S: POST /v1/activations/{id}/refresh {seq}<br/>ELM-Proof
+    Note over S: The proof's key is the activation's key.<br/>Check the license's state and seq.
+    S-->>A: 200 {"activationId", "license"}, seq one higher
+    A->>A: Verify and keep the file, give its iat to the clock guard
+```
+
 The service checks that the proof's key is the activation's key (`ELM_PROOF_INVALID` otherwise), checks the license's state, and checks `seq` for clones (below). If all is well, it returns a new file with `seq` one higher. This is where a policy change, an extended expiry, a suspension, or a revocation reaches the device. When the client accepts a new file, it also gives the token's `iat` to the clock guard, so a user who moved the clock forward and back again gets unstuck.
 
 ## Deactivation
 
 The app calls `DeactivateAsync`, which sends [`POST /v1/activations/{id}/deactivate`](../reference/device-protocol.md#post-v1activationsiddeactivate) with `{seq}` and a proof. The service checks the key and `seq`, frees the activation, and answers `204`. The client then deletes `activation.json`. It does not delete the installation key, because borrowed leases, server pins, and the clock guard's state in the same folder depend on it.
+
+```mermaid
+sequenceDiagram
+    participant A as App (ActivationClient)
+    participant S as elm-service
+    A->>S: POST /v1/activations/{id}/deactivate {seq}<br/>ELM-Proof
+    Note over S: Check the key and seq, free the activation
+    S-->>A: 204
+    A->>A: Delete activation.json, keep the installation key
+```
 
 A vendor's administrator can also deactivate any activation from the admin UI or the administration API ([`POST /v1/admin/activations/{id}/deactivate`](../reference/administration-api.md#post-v1adminactivationsiddeactivate)), without a proof. This is the way back for a lost device, a damaged `activation.json`, or a device stopped by clone detection.
 
