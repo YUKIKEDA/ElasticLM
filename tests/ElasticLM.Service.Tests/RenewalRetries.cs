@@ -55,14 +55,16 @@ internal sealed class RenewalRetries : IDisposable
         {
             // The renewal's time limit was set when it was sent, at the time of the move above, and the clock has not moved
             // since.
-            _time.Advance(TimeSpan.FromSeconds(30));
+            _time.Advance(BoundedAnswer.Deadline);
             await TestService.WaitForAsync(() => Task.FromResult(Volatile.Read(ref _ended) > ended));
         }
     }
 
     /// <summary>
     /// Moves the clock to each retry in turn, 15 s, 30 s, and then 60 s after each failure, until <paramref name="lease"/>
-    /// is no longer Retrying. A retry that does not come at its due time fails the test.
+    /// is no longer Retrying. A retry that comes later than its move fails the test; one that comes earlier is not seen, so
+    /// the intervals themselves are not checked here. The 60 moves pass a lease's expiry when an hour's lease is renewed
+    /// after 20 minutes (15 s + 30 s + 58 × 60 s = 3,525 s against 2,400 s left), where the lease is Lost.
     /// </summary>
     /// <param name="lease">The lease, Retrying after its first failed renewal.</param>
     /// <returns>A task that completes when the lease is no longer Retrying.</returns>
@@ -83,6 +85,8 @@ internal sealed class RenewalRetries : IDisposable
 
     // The client raises one event at the end of each renewal that fails (Retrying with the error) or that changes the state
     // (Held after Retrying, Lost); a renewal from Held that succeeds raises none, so the renewals moved to here are of those
-    // kinds. It raises the event after it set the next renewal, so the next move of the clock finds that timer.
+    // kinds. It raises the event after it set the next renewal, so the next move of the clock finds that timer. A renewal that
+    // an on-premises server answers ELM_UNKNOWN_LEASE raises more than one (Reclaiming, then the state after the reclaim);
+    // the waits count with >, so they still end, but none of these tests reaches it.
     private void OnChanged(object? sender, LeaseStateChangedEventArgs e) => Interlocked.Increment(ref _ended);
 }
