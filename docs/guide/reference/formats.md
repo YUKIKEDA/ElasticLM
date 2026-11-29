@@ -4,9 +4,30 @@ sidebar_position: 8
 
 # Token and file formats
 
-This page lists the formats of the files and signed tokens that ElasticLM writes and reads: key files and key IDs, key certificates, license tokens and license files, lease tokens, the offline request, answer, and deactivation files, and the server license, with every member of each header and payload. The members of a request proof are in [Device protocol](device-protocol.md#the-proof), and those of a log signature in [Logs](logs.md#signed-lines-and-the-chain). It ends with the files that the client libraries keep on a device. It is for people who write their own verifier or client, inspect a file by hand, or need to know which files on a device may be copied or deleted. Read [Trust chain](../explanation/trust-chain.md) and [License files and verification](../explanation/license-files-and-verification.md) first for what these files are for. [`elm license inspect`](elm-cli.md#elm-license-inspect) shows the decoded contents of a license file.
+This page lists the formats of the files and signed tokens that ElasticLM writes and reads, with every member of each header and payload. It is for people who write their own verifier or client, inspect a file by hand, or need to know which files on a device may be copied or deleted. Read [Trust chain](../explanation/trust-chain.md) and [License files and verification](../explanation/license-files-and-verification.md) first for what these files are for.
 
-The examples come from files that `elm`, `elm-server`, and `elm-service` wrote. Key IDs, key coordinates, token IDs, activation and license IDs, fingerprints, nonces, and license keys are replaced with fake values of the same length; times are kept. Signatures and whole tokens are shortened to `eyJ…`, and the body of a PEM file to `…`. The programs write JSON on one line; the decoded payloads are indented here for reading. Strings are shown as the programs write them, with their `\uXXXX` escapes (see [Header](#header)).
+The page covers, in this order:
+
+- key files and key IDs
+- the rules of every signed token (JWS)
+- key certificates
+- license tokens and license files
+- lease tokens
+- request proofs (their members are in [Device protocol](device-protocol.md#the-proof))
+- the offline request, answer, and deactivation files
+- the server license
+
+It ends with the files that the client libraries keep on a device. The members of a log signature are in [Logs](logs.md#signed-lines-and-the-chain).
+
+[`elm license inspect`](elm-cli.md#elm-license-inspect) shows the decoded contents of a license file.
+
+The examples come from files that `elm`, `elm-server`, and `elm-service` wrote:
+
+- Key IDs, key coordinates, token IDs, activation and license IDs, fingerprints, nonces, and license keys are replaced with fake values of the same length.
+- Times are kept.
+- Signatures and whole tokens are shortened to `eyJ…`, and the body of a PEM file to `…`.
+- The programs write JSON on one line; the decoded payloads are indented here for reading.
+- Strings are shown as the programs write them, with their `\uXXXX` escapes (see [Header](#header)).
 
 ## Key files and key IDs
 
@@ -70,7 +91,8 @@ eyJ….eyJ….eyJ…
 - Only the canonical base64url form is accepted: no padding (`=`), no white space, and no other characters.
 - A token has at most 16,384 characters.
 - The signature is ES256 (ECDSA with P-256 and SHA-256) in the 64-byte `r || s` form, 86 characters in base64url. A DER signature is refused. The low-S form is not required: a signature with a high `s` that verifies is accepted.
-- The signature is checked over the ASCII bytes of `header.payload` exactly as received. The payload is not read as JSON before the signature is checked. The exceptions are the members that name the key which checks the signature: the `jwk` of a proof or of an [offline request](#offline-request-elm-actreqjws), and the `act` of an [offline deactivation proof](#offline-deactivation-proof-elm-deactjws). Only that member is read first.
+- The signature is checked over the ASCII bytes of `header.payload` exactly as received. The payload is not read as JSON before the signature is checked.
+  - The exceptions are the members that name the key which checks the signature: the `jwk` of a proof or of an [offline request](#offline-request-elm-actreqjws), and the `act` of an [offline deactivation proof](#offline-deactivation-proof-elm-deactjws). Only that member is read first.
 
 ### Header
 
@@ -82,7 +104,26 @@ The header is a JSON object with exactly three members:
 | `kid` | string | yes | The key ID of the key that signed the token. The header check requires only that it is not empty; it must then name a key that the verifier knows, and a value that names none fails later. |
 | `typ` | string | yes | The token type, from the table below. Each verifier accepts one type only. |
 
-A header with any other member (such as `jwk`, `x5c`, or `crit`), with a member missing or given twice, with a value that is not a string, or with the wrong `typ` gets `ELM_MALFORMED` in a license token, a lease token, an offline request, and an offline deactivation proof. What another `alg` and such a header get depends on which of the [token types](#token-types) the token is. A license token or a lease token with another `alg` gets `ELM_BAD_SIGNATURE`. A request proof with another `alg` or with such a header gets `ELM_PROOF_INVALID`. An offline request or an offline deactivation proof gets `ELM_MALFORMED` in both cases. A [key certificate](#key-certificate-elm-certjws) is skipped in both cases, and a token left without a certificate for its key gets `ELM_UNTRUSTED_KEY`. A log signature (`elm-log+jws`) gets no `ELM_` code in either case: [`elm log verify`](logs.md#verifying-the-usage-log) reports it as an error. Member names are compared exactly, case included. So a token cannot carry its own key, and one kind of token cannot be passed off as another.
+A header breaks these rules when:
+
+- it has any other member, such as `jwk`, `x5c`, or `crit`;
+- a member is missing or given twice;
+- a value is not a string;
+- `typ` is wrong.
+
+What such a header and another `alg` get depends on which of the [token types](#token-types) the token is:
+
+| Token | Another `alg` | A header that breaks the rules |
+| --- | --- | --- |
+| License token, lease token | `ELM_BAD_SIGNATURE` | `ELM_MALFORMED` |
+| Request proof | `ELM_PROOF_INVALID` | `ELM_PROOF_INVALID` |
+| Offline request, offline deactivation proof | `ELM_MALFORMED` | `ELM_MALFORMED` |
+| [Key certificate](#key-certificate-elm-certjws) | The certificate is skipped. | The certificate is skipped. |
+| Log signature (`elm-log+jws`) | No `ELM_` code: [`elm log verify`](logs.md#verifying-the-usage-log) reports it as an error. | No `ELM_` code: `elm log verify` reports it as an error. |
+
+A token left without a certificate for its key, once such certificates are skipped, gets `ELM_UNTRUSTED_KEY`.
+
+Member names are compared exactly, case included. So a token cannot carry its own key, and one kind of token cannot be passed off as another.
 
 The programs write some characters inside JSON strings as `\uXXXX` escapes: `+`, `<`, `>`, `&`, `'`, `"`, `` ` ``, and every character outside ASCII. So the header of a certificate reads `"typ":"elm-cert\u002Bjws"`, as in the examples on this page. A JSON parser reads an escape as the character itself, so a reader must decode the JSON and compare the values, not the raw text.
 
@@ -104,7 +145,8 @@ The payload is a UTF-8 JSON object. These rules hold for every payload on this p
 
 - Times are integers: seconds since 1970-01-01T00:00:00Z, from 0 to 253402300799 (the end of the year 9999).
 - Durations are integers: seconds, from 0 to 3162240000 (100 years of 366 days).
-- A member that is not in the token's table is ignored. A member of the table given twice, a required member missing, a value of the wrong type, or `null` where a value is required makes the token invalid.
+- A member that is not in the token's table is ignored.
+- A member of the table given twice, a required member missing, a value of the wrong type, or `null` where a value is required makes the token invalid.
 - Objects and arrays nest at most 8 levels deep.
 
 ### Size limits
@@ -190,8 +232,10 @@ Header:
 | Name | Type | Required | Range and meaning |
 | --- | --- | --- | --- |
 | `alg` | string | yes | `ES256`. |
-| `kid` | string | yes | The key ID of the signing key. A key certificate in the same file must certify this key for `license`. |
+| `kid` | string | yes | The key ID of the signing key. |
 | `typ` | string | yes | `elm-license+jws`. |
+
+A key certificate in the same file must certify the key that `kid` names for `license`.
 
 Payload:
 
@@ -207,13 +251,13 @@ Payload:
 | `kind` | string | yes | `standard`, `trial`, or `server`. |
 | `feat` | array of objects | yes | The features, 0 to 256, members below. |
 | `cnf` | object | in a `server` token; optional otherwise | The installation key the token is bound to: one member, `jkt`, its key ID. With `cnf`, the token verifies only for an installation with that key ID (`ELM_WRONG_INSTALLATION`). |
-| `fp` | array of strings | no | The machine fingerprints the token is bound to, 0 to 8, compared as `fpm` says. An empty or missing `fp` binds the token to no fingerprint, and `fpm` is then not read. |
+| `fp` | array of strings | no | The machine fingerprints the token is bound to, 0 to 8 (see below the table). |
 | `fpm` | string | when `fp` has an entry | How `fp` is compared: `any` (one must match), `all` (all must match), or `ignore` (not compared). |
-| `grace` | integer | no | How long after `exp` the token is still valid, in the grace period: a duration. It must be `0` or absent in a `trial` token. The issuers write it only with `exp`, and it has no effect without `exp`. |
+| `grace` | integer | no | How long after `exp` the token is still valid, in the grace period: a duration (see below the table). |
 | `refresh` | integer | no | How long before `exp` the client starts to refresh online: a duration. `elm-service` writes the policy's `refreshWindow`; `elm license issue` writes it only with `--refresh-days`. |
-| `seq` | integer | no | The activation's sequence number: `1` in the first file of an activation, and one more in each new file. `elm-service` writes it in every file of an activation; `elm license issue` and the file of an unbound license leave it out. |
-| `areq` | string | no | The ID of the request that this token answers, 1 to 64 characters of base64url (`A-Z`, `a-z`, `0-9`, `-`, and `_`): the `jti` of the [request proof](#request-proof-elm-proofjws) of an online activation, refresh, or trial, or the `nonce` of an [offline request](#offline-request-elm-actreqjws). `elm-service` writes it in every file of an activation. A request sent again after its answer was lost gets the earlier file, so that file names the earlier request. `elm license issue` and the file of an unbound license leave it out. |
-| `act` | string | no | The activation ID: a UUID, 36 characters with hyphens. `elm-service` writes it in every file of an activation; `elm license issue` and the file of an unbound license leave it out. |
+| `seq` | integer | no | The activation's sequence number: `1` in the first file of an activation, and one more in each new file. |
+| `areq` | string | no | The ID of the request that this token answers, 1 to 64 characters of base64url (`A-Z`, `a-z`, `0-9`, `-`, and `_`). |
+| `act` | string | no | The activation ID: a UUID, 36 characters with hyphens. |
 | `lease` | integer | in a `server` token; optional otherwise | The lease time, in seconds: a duration, and at least 1 in a `server` token. |
 | `borrow` | integer | in a `server` token; optional otherwise | The longest borrow, in seconds: a duration. `0` allows no borrowing. |
 | `overage` | integer | in a `server` token; optional otherwise | How many seats over `seats` may be lent, in percent: 0 to 1,000. |
@@ -222,14 +266,35 @@ Payload:
 | `sbrl` | integer | in a `server` token; optional otherwise | How many early returns of borrows the server takes in 30 days, from all installation keys and machines together: 1 to 10,000. |
 | `meta` | object | no | Vendor values: 0 to 32 members, each a string. A key is at most 64 bytes and a value at most 1,024 bytes in UTF-8. The verifier does not read them. |
 
+Notes on `fp` and `grace`:
+
+- `fp` is compared as `fpm` says.
+- An empty or missing `fp` binds the token to no fingerprint, and `fpm` is then not read.
+- `grace` must be `0` or absent in a `trial` token.
+- The issuers write `grace` only with `exp`, and it has no effect without `exp`.
+
+Notes on `seq`, `areq`, and `act`:
+
+- `areq` is the `jti` of the [request proof](#request-proof-elm-proofjws) of an online activation, refresh, or trial, or the `nonce` of an [offline request](#offline-request-elm-actreqjws).
+- A request sent again after its answer was lost gets the earlier file, so that file's `areq` names the earlier request.
+- `elm-service` writes `seq`, `areq`, and `act` in every file of an activation.
+- `elm license issue` and the file of an unbound license leave all three out.
+
 Members of each item of `feat`:
 
 | Name | Type | Required | Range and meaning |
 | --- | --- | --- | --- |
 | `id` | string | yes | The feature ID: 1 to 64 bytes in UTF-8, of any characters. |
-| `ver` | string | no | The feature versions the license covers: 1 to 4 comparators separated by spaces, all of which must hold. A comparator is `>=`, `<=`, `>`, `<`, or `=`, followed by a version `major.minor` or `major.minor.patch` of digits only, at most 9 digits each; a missing patch is 0. Without `ver`, every version. |
+| `ver` | string | no | The feature versions the license covers: 1 to 4 comparators separated by spaces, all of which must hold. Without `ver`, every version. |
 | `seats` | integer | in a `server` token; not allowed otherwise | The concurrent seats of the feature, 1 or more. Required in every feature of a `server` token, and not allowed in other kinds. |
 | `exp` | integer | no | The feature's own expiry: a time. No grace period is added. |
+
+A comparator of `ver` is:
+
+- an operator: one of `>=`, `<=`, `>`, `<`, or `=`;
+- then a version: `major.minor` or `major.minor.patch`, of digits only, at most 9 digits each.
+
+A missing patch is 0.
 
 Member of `cnf`:
 
@@ -274,11 +339,23 @@ A token that `elm license issue` wrote, decoded:
 }
 ```
 
-It was issued with `--feature "pro;ver=>=2.0 <3.0" --feature "export;exp=2027-06-30" --expires 2027-12-31 --meta customer=Contoso`. A token from `elm-service` for an activation also carries `cnf`, `refresh`, and `seq`, and `fp` and `fpm` when the device sent fingerprints and the policy's `fingerprintMatching` is not `ignore`; see the example in [Offline answer](#offline-answer-elmresp). `elm license issue` writes `fp` and `fpm` whenever it is given `--fingerprint`, even with `--fingerprint-matching ignore`.
+It was issued with `--feature "pro;ver=>=2.0 <3.0" --feature "export;exp=2027-06-30" --expires 2027-12-31 --meta customer=Contoso`. Tokens from other issuers carry more members:
+
+- A token from `elm-service` for an activation also carries `cnf`, `refresh`, and `seq`.
+- It also carries `fp` and `fpm` when the device sent fingerprints and the policy's `fingerprintMatching` is not `ignore`. See the example in [Offline answer](#offline-answer-elmresp).
+- `elm license issue` writes `fp` and `fpm` whenever it is given `--fingerprint`, even with `--fingerprint-matching ignore`.
 
 ## License file: `.elmlic`
 
 A license file carries a license token and the key certificates that let a verifier trace it to a root key, with nothing else needed. It is UTF-8 JSON, at most 65,536 bytes, with the extension `.elmlic`. The same JSON object is the `license` member of an activation answer and of `GET /v1/server/license`.
+
+```mermaid
+flowchart TD
+  F["License file (.elmlic)"] --> T["license: the license token, signed by the signing key that its kid names"]
+  F --> C["certificates: 1 to 4 key certificates of that signing key"]
+  R["A root key of the trust store"] -- "signs" --> C
+  C -- "certify, for the use license, the key that signed the token" --> T
+```
 
 | Name | Type | Required | Range and meaning |
 | --- | --- | --- | --- |
@@ -313,8 +390,13 @@ Header:
 | Name | Type | Required | Range and meaning |
 | --- | --- | --- | --- |
 | `alg` | string | yes | `ES256`. |
-| `kid` | string | yes | The key ID of the signer. From `elm-server`, the key ID of its installation key, which must be the `cnf.jkt` of its server license. From `elm-service`, the key ID of its signing key, which a certificate sent with the lease must certify for `lease`. |
+| `kid` | string | yes | The key ID of the signer (see below the table). |
 | `typ` | string | yes | `elm-lease+jws`. |
+
+The signer that `kid` names:
+
+- From `elm-server`, the key ID of its installation key, which must be the `cnf.jkt` of its server license.
+- From `elm-service`, the key ID of its signing key, which a certificate sent with the lease must certify for `lease`.
 
 Payload:
 
@@ -333,9 +415,19 @@ Payload:
 | `cnf` | object | yes | The installation key that holds the lease: one member, `jkt`, its key ID, which must be the client's own. |
 | `brw` | boolean | yes | `true` for a borrow, `false` for a lease that is renewed. |
 | `srv` | string | yes | The key ID of the issuing server. It must equal `iss`. |
-| `slic` | string | from `elm-server` | The token ID (`jti`) of the server license the lease was issued under. The client requires it to be the server license the client uses now (the one it fetched and verified last; the earlier ones it keeps never verify a new token); otherwise it refuses the lease with `ELM_LEASE_OUT_OF_BOUNDS` and fetches the server license again. `elm-service` leaves it out. |
+| `slic` | string | from `elm-server` | The token ID (`jti`) of the server license the lease was issued under. `elm-service` leaves it out. |
 | `seq` | integer | yes | The lease's sequence number. The verifier accepts 0 or more; `elm-server` and `elm-service` write 1 in the first token and one more at each renewal, so neither writes 0. |
-| `areq` | string | yes | The `jti` of the [request proof](#request-proof-elm-proofjws) that this token answers, 1 to 64 characters of base64url (`A-Z`, `a-z`, `0-9`, `-`, and `_`). A renewal sent again after an answer that was lost or refused gets the earlier token again, so that token names the earlier request. The verifier checks only this form (the length and the characters). The client that sent the request compares the value, and refuses a token that names another request with `ELM_REQUEST_MISMATCH`. |
+| `areq` | string | yes | The `jti` of the [request proof](#request-proof-elm-proofjws) that this token answers, 1 to 64 characters of base64url (`A-Z`, `a-z`, `0-9`, `-`, and `_`). |
+
+Notes on `slic` and `areq`:
+
+- `slic`:
+  - The client requires it to be the server license the client uses now: the one it fetched and verified last. The earlier ones it keeps never verify a new token.
+  - Otherwise the client refuses the lease with `ELM_LEASE_OUT_OF_BOUNDS` and fetches the server license again.
+- `areq`:
+  - A renewal sent again after an answer that was lost or refused gets the earlier token again, so that token names the earlier request.
+  - The verifier checks only its form (the length and the characters).
+  - The client that sent the request compares the value, and refuses a token that names another request with `ELM_REQUEST_MISMATCH`.
 
 Member of `cnf`:
 
@@ -343,9 +435,29 @@ Member of `cnf`:
 | --- | --- | --- | --- |
 | `jkt` | string | yes | The key ID of the installation key that holds the lease. |
 
-A lease from `elm-server` must also stay inside its server license: `exp` minus `iat` is at most the server license's `lease`, or its `borrow` when `brw` is `true`, and `exp` is no later than the server license's `exp` plus `grace`. `exp` is also no later than the `exp` of the server license's feature that the lease's `feat` names, which has no grace. A lease that breaks one of these gets `ELM_LEASE_OUT_OF_BOUNDS`.
+A lease from `elm-server` must also stay inside its server license:
 
-A client also compares the lease in an answer with what it asked for. For an acquisition or a borrow: the feature, the seats, whether it is a borrow, for a borrow that it is no longer than the period asked for, and `areq`. For a renewal: the lease ID, the feature, and the seats of the lease it holds, that it is not a borrow, a `seq` greater than the one it holds, and `areq`. A lease that differs gets `ELM_REQUEST_MISMATCH`. From `elm-server`, when the app asked for a version and the server license gives the feature a range, a version outside it gets `ELM_FEATURE_VERSION_NOT_LICENSED`, since the token has no version. Without a version, the range is not checked. [Floating licenses](../explanation/floating-licenses.md#what-the-client-checks-in-every-lease) explains the comparison.
+- `exp` minus `iat` is at most the server license's `lease`, or its `borrow` when `brw` is `true`.
+- `exp` is no later than the server license's `exp` plus `grace`.
+- `exp` is also no later than the `exp` of the server license's feature that the lease's `feat` names, which has no grace.
+
+A lease that breaks one of these gets `ELM_LEASE_OUT_OF_BOUNDS`.
+
+A client also compares the lease in an answer with what it asked for:
+
+| Request | What the client compares |
+| --- | --- |
+| An acquisition or a borrow | The feature, the seats, whether it is a borrow, for a borrow that it is no longer than the period asked for, and `areq`. |
+| A renewal | The lease ID, the feature, and the seats of the lease it holds; that it is not a borrow; a `seq` greater than the one it holds; and `areq`. |
+
+A lease that differs gets `ELM_REQUEST_MISMATCH`.
+
+From `elm-server`, the client also checks the feature version:
+
+- When the app asked for a version and the server license gives the feature a range, a version outside it gets `ELM_FEATURE_VERSION_NOT_LICENSED`, since the token has no version.
+- Without a version, the range is not checked.
+
+[Floating licenses](../explanation/floating-licenses.md#what-the-client-checks-in-every-lease) explains the comparison.
 
 A lease token that `elm-server` returned for `{"feature":"pro","version":"2.1","count":1}`, decoded:
 
@@ -376,7 +488,7 @@ A lease token that `elm-server` returned for `{"feature":"pro","version":"2.1","
 }
 ```
 
-The server license it was issued under is the one in the [offline answer](#offline-answer-elmresp) example: `lic` is that license's ID, `slic` its `jti`, and `exp` minus `iat` is its `lease` of 600 seconds.
+The server license it was issued under is the one in the [offline answer](#offline-answer-elmresp) example below: `lic` is that license's ID, `slic` its `jti`, and `exp` minus `iat` is its `lease` of 600 seconds.
 
 ## Request proof: `elm-proof+jws`
 
@@ -384,7 +496,14 @@ A proof is a short-lived token that a device sends in the `ELM-Proof` header of 
 
 ## Offline request: `elm-actreq+jws`
 
-An offline activation or refresh request is a file with the extension `.elmreq` that holds one `elm-actreq+jws` token, without a line break. A device writes it when it cannot reach `elm-service`: the app with `CreateActivationRequestAsync` or `CreateRefreshRequestAsync`, and `elm-server` through [`elm server activate-request`](elm-cli.md#elm-server-activate-request) and [`elm server refresh-request`](elm-cli.md#elm-server-refresh-request). Someone carries it to [`elm offline process`](elm-cli.md#elm-offline-process), which sends it to [`POST /v1/offline`](device-protocol.md#post-v1offline) or [`POST /v1/admin/offline`](administration-api.md#post-v1adminoffline). The file has no server nonce, because there is no round trip: it carries its own `nonce` and the device's public key.
+An offline activation or refresh request is a file with the extension `.elmreq` that holds one `elm-actreq+jws` token, without a line break. A device writes it when it cannot reach `elm-service`:
+
+- the app, with `CreateActivationRequestAsync` or `CreateRefreshRequestAsync`;
+- `elm-server`, through [`elm server activate-request`](elm-cli.md#elm-server-activate-request) and [`elm server refresh-request`](elm-cli.md#elm-server-refresh-request).
+
+Someone carries it to [`elm offline process`](elm-cli.md#elm-offline-process), which sends it to [`POST /v1/offline`](device-protocol.md#post-v1offline) or [`POST /v1/admin/offline`](administration-api.md#post-v1adminoffline).
+
+The file has no server nonce, because there is no round trip: it carries its own `nonce` and the device's public key.
 
 Header:
 
@@ -411,8 +530,25 @@ Payload:
 | `iat` | integer | yes | When the request was made: a time. The service refuses a request made more than 5 minutes ahead of its own clock with `ELM_MALFORMED`. |
 | `exp` | integer | yes | When the request expires: exactly `iat` + 604800 (7 days). After it, the service answers `ELM_REQUEST_EXPIRED`. |
 
-- `jwk` is the one claim read before the signature is checked: the service reads it, checks that its thumbprint is `kid` and that the point is on the curve, and checks the signature with it. A request that fails this gets `ELM_PROOF_INVALID`; every other broken claim gets `ELM_MALFORMED`.
-- Until the request is answered, the device keeps its claims and writes the same payload each time it is asked for the file; only the signature differs. A new request (`--renew`, or `renew` in the libraries) has a new `nonce` and replaces the earlier one, whose file must be discarded.
+`jwk` is the one claim read before the signature is checked. The service:
+
+1. reads `jwk`;
+2. checks that its thumbprint is `kid` and that the point is on the curve;
+3. checks the signature with it.
+
+A request that fails this gets `ELM_PROOF_INVALID`; every other broken claim gets `ELM_MALFORMED`.
+
+```mermaid
+flowchart TD
+  J["Read jwk"] --> K{"Is its thumbprint kid, and is the point on the curve?"}
+  K -- "no" --> P["ELM_PROOF_INVALID"]
+  K -- "yes" --> S{"Does the signature verify with jwk?"}
+  S -- "no" --> P
+  S -- "yes" --> O["Read the other claims"]
+  O -- "a broken claim" --> M["ELM_MALFORMED"]
+```
+
+Until the request is answered, the device keeps its claims and writes the same payload each time it is asked for the file; only the signature differs. A new request (`--renew`, or `renew` in the libraries) has a new `nonce` and replaces the earlier one, whose file must be discarded.
 
 A request that `elm server activate-request` wrote, decoded:
 
@@ -453,7 +589,17 @@ The answer file has the extension `.elmresp`. It is the body of the service's `2
 | `activationId` | string | yes | The activation ID, a UUID. |
 | `license` | object | yes | The [license file](#license-file-elmlic). Its token is bound to the request's installation key and fingerprints, its `areq` is the request's `nonce`, and its `act` is the activation ID. |
 
-The device accepts the answer only when it is at most 256 KiB and is this JSON with an `activationId` in UUID form, its license file verifies for this installation, its token's `act` equals `activationId`, and `areq` is the `nonce` of the request it is waiting for. An answer that is larger or is not this JSON gets `ELM_MALFORMED`, a license file that does not verify gets the verification error, and a token whose `act` is not `activationId`, or whose `areq` is not the waiting request's `nonce`, gets `ELM_REQUEST_MISMATCH`. The device keeps the activation ID of the token, which the signature covers.
+The device accepts the answer only when all of these hold:
+
+| Condition | When it does not hold |
+| --- | --- |
+| The answer is at most 256 KiB. | `ELM_MALFORMED` |
+| It is this JSON, with an `activationId` in UUID form. | `ELM_MALFORMED` |
+| Its license file verifies for this installation. | The verification error |
+| Its token's `act` equals `activationId`. | `ELM_REQUEST_MISMATCH` |
+| Its token's `areq` is the `nonce` of the request the device is waiting for. | `ELM_REQUEST_MISMATCH` |
+
+The device keeps the activation ID of the token, which the signature covers.
 
 The answer to the request above, as `elm offline process` saved it:
 
@@ -520,7 +666,11 @@ The license token in it, decoded. It is a server license, so it also has the mem
 
 ## Offline deactivation proof: `elm-deact+jws`
 
-An offline deactivation proof is a file with the extension `.elmdeact` that holds one `elm-deact+jws` token, without a line break. The app writes it with `CreateDeactivationProofAsync`, and `elm-server` through [`elm server deactivate-proof`](elm-cli.md#elm-server-deactivate-proof). Writing it removes the activation and its license file from the device. `elm offline process` sends it to the service, which frees the activation and answers `204` with no body; there is no answer file.
+An offline deactivation proof is a file with the extension `.elmdeact` that holds one `elm-deact+jws` token, without a line break.
+
+- The app writes it with `CreateDeactivationProofAsync`, and `elm-server` through [`elm server deactivate-proof`](elm-cli.md#elm-server-deactivate-proof).
+- Writing it removes the activation and its license file from the device.
+- `elm offline process` sends it to the service, which frees the activation and answers `204` with no body. There is no answer file.
 
 Header:
 
@@ -540,8 +690,23 @@ Payload:
 | `retry` | array of strings | no | The `jti` of requests that got no answer: at most 16, each 1 to 64 characters of any kind. |
 | `iat` | integer | yes | When the proof was made: a time. The service refuses a proof made more than 5 minutes ahead of its own clock with `ELM_MALFORMED`. |
 
-- The proof has no `jwk`, no `jti`, and no `exp`. The service reads `act` first (`ELM_MALFORMED` when it is not a UUID, `ELM_ACTIVATION_NOT_FOUND` when no activation has that ID), then checks that `kid` is the key ID of the key the activation was made with and that the signature verifies with it (`ELM_PROOF_INVALID` otherwise), and only then reads the other claims.
-- Until the user says that the proof was handed in, the device keeps it and returns the same file each time it is asked; `ForgetDeactivationProofAsync`, or [`elm server forget-proof`](elm-cli.md#elm-server-forget-proof), drops it.
+The proof has no `jwk`, no `jti`, and no `exp`. The service checks it in this order:
+
+1. It reads `act`: `ELM_MALFORMED` when it is not a UUID, `ELM_ACTIVATION_NOT_FOUND` when no activation has that ID.
+2. It checks that `kid` is the key ID of the key the activation was made with, and that the signature verifies with it: `ELM_PROOF_INVALID` otherwise.
+3. Only then does it read the other claims.
+
+```mermaid
+flowchart TD
+  A{"Is act a UUID?"} -- "no" --> M["ELM_MALFORMED"]
+  A -- "yes" --> F{"Does an activation have that ID?"}
+  F -- "no" --> N["ELM_ACTIVATION_NOT_FOUND"]
+  F -- "yes" --> K{"Is kid the key ID of the key the activation was made with, and does the signature verify with it?"}
+  K -- "no" --> P["ELM_PROOF_INVALID"]
+  K -- "yes" --> O["Read the other claims"]
+```
+
+Until the user says that the proof was handed in, the device keeps it and returns the same file each time it is asked. `ForgetDeactivationProofAsync`, or [`elm server forget-proof`](elm-cli.md#elm-server-forget-proof), drops it.
 
 A proof that `elm server deactivate-proof` wrote for the activation above, decoded:
 
@@ -576,7 +741,9 @@ A token of kind `server` must have these members, besides the ones every license
 | `brl` | integer | yes | Early returns of borrows allowed in 30 days: 0 to 1,000. |
 | `sbrl` | integer | yes | Early returns of borrows the server takes in 30 days, from all installations together: 1 to 10,000. |
 
-`fp` and `fpm` are optional: `elm-server` checks them against its own machine each time it reads the file, and clients do not check them. `elm-service` writes a server license from a policy with `licenseKind` `server`; `elm license issue --kind server` writes one by hand (see [elm command reference](elm-cli.md#elm-license-issue)).
+- `fp` and `fpm` are optional. `elm-server` checks them against its own machine each time it reads the file; clients do not check them.
+- `elm-service` writes a server license from a policy with `licenseKind` `server`.
+- `elm license issue --kind server` writes one by hand (see [elm command reference](elm-cli.md#elm-license-issue)).
 
 A server license that `elm license issue --kind server --feature "pro;seats=5" --borrow-days 1` wrote, with the server's key ID in `--bind-key` and its fingerprint in `--fingerprint`, decoded:
 
@@ -626,7 +793,51 @@ A server license that `elm license issue --kind server --feature "pro;seats=5" -
 - [`elm server import`](elm-cli.md#elm-server-import)
 - the server's own online renewal
 
-Each writes it first to a temporary file beside it, which then replaces it, so that a reader never sees half a file. The temporary file is `<license path>.<16 lowercase hex digits>.tmp`, with a new random part each time (for example `server.elmlic.3f9a0c27d1e4b856.tmp`). The writer makes it as a new file, keeps it open until it is in place, and removes it when the write or the replacement fails. Before it writes, it also looks at up to 1,000 files of that form beside the license, counting the ones it leaves in place, and removes the regular files among them that no other writer holds open, such as one that an earlier write could not remove. On Linux and macOS, telling a file that another writer holds from one left behind relies on .NET's file locks: with `DOTNET_SYSTEM_IO_DISABLEFILELOCKING` set, or on a network file system, a writer can remove the temporary file of another write that is still running, and that write then fails and must be done again (the server tries again at its hourly check). Keep the license on a local file system. At its start, a server with `service.url` set checks that it can create files beside the license: it removes whatever is at the fixed name `<license path>.tmp` (not a name of the form above), makes a new file there, and removes it again; when it cannot, the server does not start (see [elm-server configuration](server-configuration.md#top-level-settings)). On Linux and macOS the written file can be read and written by its owner only (mode `0600`): run the `elm server` commands that write it as the server's user.
+#### How a write replaces the file
+
+Each writer writes the file first to a temporary file beside it, which then replaces it, so that a reader never sees half a file. The temporary file is `<license path>.<16 lowercase hex digits>.tmp`, with a new random part each time (for example `server.elmlic.3f9a0c27d1e4b856.tmp`).
+
+A write goes in this order:
+
+1. The writer looks at up to 1,000 files of that form beside the license, and then stops looking. The files it leaves in place count toward the 1,000 too. It removes the regular files among them that no other writer holds open, such as one that an earlier write could not remove.
+2. It makes the temporary file as a new file, and keeps it open until it is in place.
+3. It writes the license to the temporary file.
+4. The temporary file replaces the license file.
+
+When the write or the replacement fails, the writer removes the temporary file.
+
+```mermaid
+flowchart TD
+  L["Look at up to 1,000 temporary files beside the license"] --> R["Remove the regular files that no other writer holds open"]
+  R --> N["Make a new temporary file and keep it open"]
+  N --> W["Write the license to it"]
+  W --> P["The temporary file replaces the license file"]
+  W -- "fails" --> D["Remove the temporary file"]
+  P -- "fails" --> D
+```
+
+#### Keep the license on a local file system
+
+On Linux and macOS, telling a file that another writer holds from one left behind relies on .NET's file locks. In these cases a writer can remove the temporary file of another write that is still running:
+
+- `DOTNET_SYSTEM_IO_DISABLEFILELOCKING` is set;
+- the license is on a network file system.
+
+That write then fails and must be done again. A server with `service.url` set tries again every hour to write a renewed license that it could not write. Keep the license on a local file system.
+
+#### The check at the start
+
+At its start, a server with `service.url` set checks that it can create files beside the license:
+
+1. It removes whatever is at the fixed name `<license path>.tmp` (not a name of the form above).
+2. It makes a new file there.
+3. It removes it again.
+
+When it cannot, the server does not start (see [elm-server configuration](server-configuration.md#top-level-settings)).
+
+#### Who may read the file
+
+On Linux and macOS the written file can be read and written by its owner only (mode `0600`). Run the `elm server` commands that write it as the server's user.
 
 ### `GET /v1/server/license`
 
@@ -641,14 +852,67 @@ The `jti` of the server license is also the value of the `ELM-Server-License` he
 
 ## Files the client keeps
 
-`ElasticLM.Client` and `libelasticlm` keep their files in the installation key's folder: by default a folder per product, in the user scope or the machine scope (see [Devices and proofs](../explanation/devices-and-proofs.md#where-the-key-is-stored)), or the folder the app passes. The table says what each file is and whether it may be copied or deleted. Their inner format is not a published interface and may change. The files of `elm-server` are listed in [elm-server configuration](server-configuration.md#data-folder).
+`ElasticLM.Client` and `libelasticlm` keep their files in the installation key's folder: by default a folder per product, in the user scope or the machine scope (see [Devices and proofs](../explanation/devices-and-proofs.md#where-the-key-is-stored)), or the folder the app passes. The table says what each file is and whether it may be copied or deleted; the sections below it give the details. Their inner format is not a published interface and may change. The files of `elm-server` are listed in [elm-server configuration](server-configuration.md#data-folder).
 
 | File or folder | Where | What it holds | Copy or delete |
 | --- | --- | --- | --- |
-| `installation.key` | The installation key's folder | The device's installation key, a P-256 private key. On Windows it is protected with DPAPI, for the user or the machine; on Linux and macOS it is a file that only its owner can read (`0600`, in a `0700` folder). | Do not copy it: a copy on another device acts as the same device, and the service treats the two as a clone once both go online. Do not delete it while an activation, a lease, a borrow, or a server pin depends on it: tokens bound to it stop verifying on this device, and the next activation makes a new key, which uses one more activation. A key that cannot be read is never replaced on its own (`ELM_INSTALLATION_KEY_UNREADABLE`). |
-| `activation.json` and `activation.lock` | The installation key's folder | The kept activation: its ID, its last `seq`, its kind, the license file it received, the `jti` of requests that got no answer, a waiting offline request, and a deactivation proof not yet handed in. `activation.lock` lets one process at a time send activation requests. | Do not copy it: with the key, a copy is a clone. Delete it only after the activation is deactivated, or when an administrator has deactivated it: an activation request without the last `seq` looks like a clone. A damaged file makes `Check` return `ELM_MALFORMED`. `activation.lock` holds nothing and is made again when it is needed. |
-| `borrows/` | A folder in the installation key's folder | One file per borrowed lease, `<lease ID>.json`: the lease token with what verifies it, the server license file and the server key from `elm-server`, or the certificates from `elm-service`. At most 1,000 files, each at most 256 KiB. The client deletes a file once its borrow has expired or has been released. A released borrow whose file cannot be deleted is left out of `GetBorrowedLeases` only by the client that released it, and only until that client restarts (see [`ReleaseLeaseAsync`](dotnet-api.md#licenseclient)). | A copy is of no use on another device: the lease names this installation key. Deleting a file loses the borrow on this device after a restart, while its seats stay taken on the server until it expires. |
-| `servers/` | A folder in the installation key's folder | One file per `elm-server` URL. Its name is the SHA-256 of the UTF-8 bytes of the server URL in normalized form, in 64 lowercase hexadecimal characters, with the `.json` extension. The normalized form is the one a proof signs in `htu` (see [Device protocol](device-protocol.md#the-target-url-in-htu)): scheme and host in lowercase, no default port, percent-encodings in uppercase, no query or fragment, so `https://Licenses.Example:443/` becomes `https://licenses.example/`. The file holds the normalized URL, and the license ID and the server key ID the client accepted first for that URL. | It holds no secret. Deleting a file makes the client accept the next server license it sees at that URL, as `ResetServerPin` (C: `elm_client_reset_server_pin`) does. A damaged file makes the client refuse that server. |
-| `clock` | The installation key's folder: `ActivationClient` and `LicenseClient` keep it there unless the app passes its own clock guard, the activation and the client of `libelasticlm` always do, and so does `libelasticlm`'s verifier with an installation unless `clock_guard_path` names another file | The clock state of the clock guard: the last time seen, signed with the installation key. Files `clock.<16 hexadecimal digits>.tmp` can appear beside it while it is written, or after a write was cut short; the clock guard deletes those that no write holds open (see [`FileClockGuard`](dotnet-api.md#fileclockguard)). | Deleting or editing it lets the clock be set back as far as the `iat` of the token being verified, and no further. A copy does not verify with another device's key and is ignored there. |
+| `installation.key` | The installation key's folder | The device's installation key, a P-256 private key. | Do not copy it. Do not delete it while an activation, a lease, a borrow, or a server pin depends on it. |
+| `activation.json` and `activation.lock` | The installation key's folder | The kept activation. `activation.lock` lets one process at a time send activation requests. | Do not copy `activation.json`. Delete `activation.json` only after the activation is deactivated, or when an administrator has deactivated it. |
+| `borrows/` | A folder in the installation key's folder | One file per borrowed lease, `<lease ID>.json`. | A copy is of no use on another device. Deleting a file loses the borrow on this device after a restart. |
+| `servers/` | A folder in the installation key's folder | One file per `elm-server` URL. | It holds no secret. Deleting a file makes the client accept the next server license it sees at that URL. |
+| `clock` | The installation key's folder, in the cases listed under [`clock`](#clock) | The clock state of the clock guard: the last time seen, signed with the installation key. | Deleting or editing it lets the clock be set back as far as the `iat` of the token being verified, and no further. |
 | The `FileClockGuard` state | The path the app passes to `FileClockGuard`, or to `clock_guard_path` in C | The same clock state. It is signed only when the app passes an installation key; without one, anyone who can write the file can reset it. | As for `clock`. |
 | The `InstallationClockGuard` state | The path the app passes to `CreateClockGuard` of `InstallationKey` | The same clock state, signed with the installation key. | As for `clock`. |
+
+### `installation.key`
+
+- On Windows it is protected with DPAPI, for the user or the machine.
+- On Linux and macOS it is a file that only its owner can read (`0600`, in a `0700` folder).
+- Do not copy it: a copy on another device acts as the same device, and the service treats the two as a clone once both go online.
+- Do not delete it while an activation, a lease, a borrow, or a server pin depends on it. Tokens bound to it stop verifying on this device, and the next activation makes a new key, which uses one more activation.
+- A key that cannot be read is never replaced on its own (`ELM_INSTALLATION_KEY_UNREADABLE`).
+
+### `activation.json` and `activation.lock`
+
+- The kept activation holds:
+  - its ID, its last `seq`, and its kind;
+  - the license file it received;
+  - the `jti` of requests that got no answer;
+  - a waiting offline request;
+  - a deactivation proof not yet handed in.
+- Do not copy `activation.json`: with the key, a copy is a clone.
+- Delete `activation.json` only after the activation is deactivated, or when an administrator has deactivated it: an activation request without the last `seq` looks like a clone.
+- A damaged file makes `Check` return `ELM_MALFORMED`.
+- `activation.lock` holds nothing and is made again when it is needed.
+
+### `borrows/`
+
+- Each file holds the lease token with what verifies it: the server license file and the server key from `elm-server`, or the certificates from `elm-service`.
+- At most 1,000 files, each at most 256 KiB.
+- The client deletes a file once its borrow has expired or has been released.
+- A released borrow whose file cannot be deleted is left out of `GetBorrowedLeases` only by the client that released it, and only until that client restarts (see [`ReleaseLeaseAsync`](dotnet-api.md#licenseclient)).
+- A copy is of no use on another device: the lease names this installation key.
+- Deleting a file loses the borrow on this device after a restart, while its seats stay taken on the server until it expires.
+
+### `servers/`
+
+- A file's name is the SHA-256 of the UTF-8 bytes of the server URL in normalized form, in 64 lowercase hexadecimal characters, with the `.json` extension.
+- The normalized form is the one a proof signs in `htu` (see [Device protocol](device-protocol.md#the-target-url-in-htu)):
+  - scheme and host in lowercase;
+  - no default port;
+  - the path with `.` and `..` segments resolved, percent-encoded unreserved characters decoded, and the remaining percent-encodings in uppercase;
+  - no query or fragment.
+- So `https://Licenses.Example:443/` becomes `https://licenses.example/`.
+- The file holds the normalized URL, and the license ID and the server key ID the client accepted first for that URL.
+- It holds no secret. Deleting a file makes the client accept the next server license it sees at that URL, as `ResetServerPin` (C: `elm_client_reset_server_pin`) does.
+- A damaged file makes the client refuse that server.
+
+### `clock`
+
+- Who keeps it in the installation key's folder:
+  - `ActivationClient` and `LicenseClient`, unless the app passes its own clock guard;
+  - the activation and the client of `libelasticlm`, always;
+  - `libelasticlm`'s verifier with an installation, unless `clock_guard_path` names another file.
+- Files `clock.<16 hexadecimal digits>.tmp` can appear beside it while it is written, or after a write was cut short. The clock guard deletes those that no write holds open (see [`FileClockGuard`](dotnet-api.md#fileclockguard)).
+- Deleting or editing it lets the clock be set back as far as the `iat` of the token being verified, and no further.
+- A copy does not verify with another device's key and is ignored there.
