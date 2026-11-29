@@ -71,6 +71,14 @@ To run the marked steps of `README.md`, the tutorials, and the how-to guides as 
 
 `-Elm`, `-ElmServer`, and `-ElmService` take the executables, such as `<work-folder>/tools/elm.exe` on Windows. The tutorial with the C app also needs `-Library`, the `<library-folder>` above, and `-Page` runs only the pages it names. The script runs each page in a new work folder of its own; a how-to guide runs there after the steps of the tutorial that its `steps:after` marker names.
 
+To make only the checks that the run above makes of each page's text before its steps (its markers, the image digests, and the comparison with its translation in `README.ja.md` and `docs/guide.ja/`), run the script without the programs:
+
+```shell
+./eng/docs/Test-GuideSteps.ps1 -TranslationOnly
+```
+
+It needs no executable, package, or `dotnet`, runs no step, and prints `ok: <page>: translation` for each page; `-Page` checks only the pages it names. It also checks the pages with `docker` lines. Run it before you mark ready a pull request that changes `README.md`, a tutorial, a how-to guide, or the translation of one of them.
+
 ### Build the container image
 
 The how-to guides that run `elm-service` in a container use an image named `elm-service`. No image is published before the first release that is not a prerelease, so build one for your machine's architecture. The NativeAOT executable for Linux is built on Linux: use a Linux machine, or a Linux distribution of WSL, with the .NET 10 SDK, PowerShell 7, `clang`, `zlib1g-dev`, the Node.js of [Requirements](#requirements) for `web/admin/dist`, and Docker with its buildx plugin. In PowerShell 7 (`pwsh`), in the clone, on an x64 machine:

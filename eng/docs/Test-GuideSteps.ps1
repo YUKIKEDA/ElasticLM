@@ -3,7 +3,9 @@
     Runs the marked steps of README.md, of every Tutorial page, and of every How-to page with a given elm, elm-server,
     elm-service, and package folder, and builds and runs the C sample of Tutorial 4 with libelasticlm; with -Docker, also
     the pages with docker lines and the elm-service image (design §20.7, V1c1, V1c3a, V1c3b, V1c3e, V1c3d, V1c3c, V1c4a,
-    V1c4b, V1c4e, V1c13, V1c4d2, and V1c4f).
+    V1c4b, V1c4e, V1c13, V1c4d2, and V1c4f). With -TranslationOnly, it only reads the pages and makes the checks of
+    their text that a run makes before the steps (the markers, the image digests, and the translations), without any
+    program.
 
 .DESCRIPTION
     A step is a fenced code block whose opening line comes right after a marker: <!-- steps:<kind> key=value ... -->. A
@@ -195,11 +197,21 @@
     block of the English page as fenced code blocks of its own, and each steps:prebuilt and steps:after marker as a line
     of its own that is the same apart from the spaces around it, all in the same order.
 
+    With -TranslationOnly, the script makes for each page only the checks of the page's text that a run makes before the
+    page's steps, with the same functions, and then ends: it checks the image digests of the page and its translation,
+    parses the page, reads its plan (without the checks that a program, -Feed, -Library, or -Image is given), and checks
+    its translation, every code block of a steps:e2e page, and the translation of the page that its steps:after names. It
+    reads the pages with docker lines as a run with -Docker does, so their translations are checked too. It starts no
+    program, builds nothing, makes no folder, and needs neither the programs nor dotnet. It prints ok: <page>: translation
+    for each page, and ok: <page>: checked earlier in this run for a page listed again, and stops at the first failure
+    with exit code 1. A PR that changes the pages runs it before it is marked ready (.cursor/rules/user-docs.mdc).
+
     A failing step stops the run with exit code 1. Only the page, the line, and the command's first two words are
     printed: arguments, output, and captured values are not.
 
 .PARAMETER Elm
-    The elm executable to run the steps with.
+    The elm executable to run the steps with. Required, except with -TranslationOnly, which takes none of the parameters
+    below other than -Page.
 
 .PARAMETER ElmServer
     The elm-server executable. A page with an elm-server line or a steps:prebuilt name=elm-server marker fails without it.
@@ -216,7 +228,8 @@
     The folder of the published libelasticlm for steps:prebuilt name=libelasticlm. A page with that marker fails without it.
 
 .PARAMETER Page
-    The pages to run. Default: README.md, docs/guide/tutorials/*.md, and docs/guide/how-to/*.md at the repository root.
+    The pages to run, or to check with -TranslationOnly. Default: README.md, docs/guide/tutorials/*.md, and
+    docs/guide/how-to/*.md at the repository root.
 
 .PARAMETER Docker
     Runs the pages with docker lines instead of skipping them (above). release.yml's container job passes it with the
@@ -229,23 +242,35 @@
 .PARAMETER ContainerCli
     The container CLI that docker lines run: docker (the default) or wslc, for a run on Windows with WSL containers
     (.cursor/rules/testing.mdc).
+
+.PARAMETER TranslationOnly
+    Checks the text of each page (its markers, image digests, and translation), and runs no step (above). It takes -Page
+    only.
 #>
-[CmdletBinding()]
+[CmdletBinding(DefaultParameterSetName = 'Run')]
 param(
-    [Parameter(Mandatory = $true)][string]$Elm,
-    [string]$ElmServer,
-    [string]$ElmService,
-    [string]$Feed,
-    [string]$Library,
+    [Parameter(Mandatory = $true, ParameterSetName = 'Run')][string]$Elm,
+    [Parameter(ParameterSetName = 'Run')][string]$ElmServer,
+    [Parameter(ParameterSetName = 'Run')][string]$ElmService,
+    [Parameter(ParameterSetName = 'Run')][string]$Feed,
+    [Parameter(ParameterSetName = 'Run')][string]$Library,
     [string[]]$Page,
-    [switch]$Docker,
-    [string]$Image,
-    [ValidateSet('docker', 'wslc')][string]$ContainerCli = 'docker'
+    [Parameter(ParameterSetName = 'Run')][switch]$Docker,
+    [Parameter(ParameterSetName = 'Run')][string]$Image,
+    [Parameter(ParameterSetName = 'Run')][ValidateSet('docker', 'wslc')][string]$ContainerCli = 'docker',
+    [Parameter(Mandatory = $true, ParameterSetName = 'TranslationOnly')][switch]$TranslationOnly
 )
 
 $ErrorActionPreference = 'Stop'
+# The parameter set decides the mode: -TranslationOnly:$false binds the TranslationOnly set too, without -Elm, and must
+# never start a run.
+if ($PSCmdlet.ParameterSetName -ceq 'TranslationOnly' -and -not $TranslationOnly) {
+    Write-Host '::error::-TranslationOnly:$false is not a run: give -Elm and the other parameters instead.'
+    exit 1
+}
 $repoRoot = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '../..'))
-$elmPath = (Resolve-Path $Elm).Path
+# -TranslationOnly takes none of the programs, so each path is $null there; a run always has -Elm.
+$elmPath = $Elm ? (Resolve-Path $Elm).Path : $null
 $elmServerPath = $ElmServer ? (Resolve-Path $ElmServer).Path : $null
 $elmServicePath = $ElmService ? (Resolve-Path $ElmService).Path : $null
 $feedPath = $Feed ? (Resolve-Path $Feed).Path : $null
@@ -265,6 +290,9 @@ $imageArch = 'amd64'
 # other subcommand that the pages and this script use (volume, exec, load, tag, create, run, start, stop, rm, inspect), and
 # has cp under container only (design §20.7, V1c4d2, review R16).
 $containerCliMap = @{ docker = @{}; wslc = @{ cp = @('container', 'cp') } }
+# Whether the pages with docker lines are read rather than skipped: with -Docker, which runs them, and with
+# -TranslationOnly, which checks their translations as the run with -Docker does and runs nothing.
+$readsContainers = $Docker -or $TranslationOnly
 # A container or volume that a page names, which the end of the page removes by that name.
 $containerName = '[A-Za-z0-9][A-Za-z0-9_.-]*'
 # The images that a page names by the digest of ci.yml (design §20.7, V1c4d2, Q10; V1c4d2b, review R4). Each has its name,
@@ -287,7 +315,8 @@ $libraryFiles = switch ($thisOs) { 'windows' { @('elasticlm.dll', 'elasticlm.lib
 $programOs = @{ cl = @('windows'); cc = @('linux', 'macos'); xattr = @('macos') }
 # The variables that env= may name (design §20.7, V1c3d; V1d19).
 $envVariables = @('ELM_API_KEY', 'ELM_LICENSE_KEY')
-$dotnetPath = (Get-Command dotnet -CommandType Application | Select-Object -First 1).Source
+# -TranslationOnly runs no dotnet line, so it does not need dotnet on the PATH.
+$dotnetPath = $TranslationOnly ? $null : (Get-Command dotnet -CommandType Application | Select-Object -First 1).Source
 $commandTimeout = [TimeSpan]::FromMinutes(10)
 $readyTimeout = [TimeSpan]::FromSeconds(60)
 $probeTimeout = [TimeSpan]::FromSeconds(5)
@@ -647,7 +676,7 @@ function Read-Command([string]$name, [object]$block, [Collections.Generic.HashSe
             'docker' {
                 # design §20.7, V1c4d2, Q9 and reviews R1, R2, and R13: only a run with -Docker runs docker lines, in a block
                 # without os or with os=linux, and the end of the page removes what they name.
-                if (-not $Docker) { throw "$($name):$($lineNumber): a docker line runs only with -Docker." }
+                if (-not $readsContainers) { throw "$($name):$($lineNumber): a docker line runs only with -Docker." }
                 if ($os -and $os -cne 'linux') { throw "$($name):$($lineNumber): a docker line stands in a block without os or with os=linux." }
                 [void](Read-ContainerName "$($name):$($lineNumber)" $words $made)
             }
@@ -883,7 +912,7 @@ function Read-Plan([string]$name, [object]$parsed) {
                     if ($attributes['name'] -cnotin 'image', 'elm-server', 'elm-service') { throw "$($at): a How-to page has no steps:prebuilt other than name=image, name=elm-server, and name=elm-service; it takes the other names of the page that steps:after names." }
                     if ($after -and $after.Plan.Prebuilt.Contains($attributes['name'])) { throw "$($at): $($after.Name) has steps:prebuilt name=$($attributes['name']) already, and the page takes it from there." }
                 }
-                if ($attributes['name'] -ceq 'image' -and -not $Docker) { throw "$($at): steps:prebuilt name=image runs only with -Docker." }
+                if ($attributes['name'] -ceq 'image' -and -not $readsContainers) { throw "$($at): steps:prebuilt name=image runs only with -Docker." }
                 if (-not $prebuilt.Add($attributes['name'])) { throw "$($at): steps:prebuilt name=$($attributes['name']) is given twice on the page." }
             }
             'after' {
@@ -935,11 +964,14 @@ function Read-Plan([string]$name, [object]$parsed) {
         throw "$($name): steps:e2e is the only steps marker of its page."
     }
     if (-not ($plan | Where-Object Kind -CNE 'after')) { throw "$name has no steps." }
-    if (-not $libraryPath -and $prebuilt.Contains('libelasticlm')) { throw "$name needs -Library: it puts libelasticlm in the folder app." }
-    if (-not $elmServerPath -and $prebuilt.Contains('elm-server')) { throw "$name needs -ElmServer: it runs elm-server." }
-    if (-not $elmServicePath -and $prebuilt.Contains('elm-service')) { throw "$name needs -ElmService: it runs elm-service." }
-    if (-not $feedPath -and $prebuilt.Contains('packages')) { throw "$name needs -Feed: it puts the ElasticLM packages in the folder packages." }
-    if (-not $imagePath -and $prebuilt.Contains('image')) { throw "$name needs -Image: it loads the elm-service image." }
+    # -TranslationOnly runs no step, so it needs none of the programs and folders that the steps use.
+    if (-not $TranslationOnly) {
+        if (-not $libraryPath -and $prebuilt.Contains('libelasticlm')) { throw "$name needs -Library: it puts libelasticlm in the folder app." }
+        if (-not $elmServerPath -and $prebuilt.Contains('elm-server')) { throw "$name needs -ElmServer: it runs elm-server." }
+        if (-not $elmServicePath -and $prebuilt.Contains('elm-service')) { throw "$name needs -ElmService: it runs elm-service." }
+        if (-not $feedPath -and $prebuilt.Contains('packages')) { throw "$name needs -Feed: it puts the ElasticLM packages in the folder packages." }
+        if (-not $imagePath -and $prebuilt.Contains('image')) { throw "$name needs -Image: it loads the elm-service image." }
+    }
     # A steps:file block does not write into a folder that a dotnet publish line of the page writes to, before or after
     # it, so that the program run from there is the published one (design §20.7, V1c4e, review R11).
     # The paths are compared without '.' and empty parts and without case, since Windows and macOS do not tell
@@ -1463,6 +1495,23 @@ function Copy-Protection([string]$source, [string]$target, [switch]$Folder) {
     }
 }
 
+# Parses a page, reads its plan, and checks its translation before any of its steps runs: the marked blocks and markers
+# (Test-Translation), every code block of a page whose steps run in the end-to-end tests (Test-TranslationBlocks), and the
+# translation of the page its steps:after names. Invoke-Page calls it for each page it runs, and -TranslationOnly for each
+# listed page alone, so that the two check the same (Issue #586). Returns the plan and the page's steps:e2e steps.
+function Read-CheckedPage([string]$path) {
+    $name = Get-PageName $path
+    $parsed = Get-Page $path
+    if (-not (Get-Marked $parsed)) { throw "$name has no steps." }
+    $plan = Read-Plan $name $parsed
+    Test-Translation $path $parsed
+    $endToEnd = @($plan.Steps | Where-Object Kind -CEQ 'e2e')
+    # steps:e2e is the only steps marker of its page (Read-Plan), so such a page has no steps:after.
+    if ($endToEnd) { Test-TranslationBlocks $path $parsed }
+    if ($plan.After) { Test-Translation $plan.After.Path $plan.After.Parsed }
+    return [pscustomobject]@{ Plan = $plan; EndToEnd = $endToEnd }
+}
+
 # Runs a page in new folders, or, for a How-to page whose Tutorial ran earlier in this run, in a copy of that Tutorial's end
 # state (design §20.7, V1c13). A Tutorial page that a later How-to page of the run names keeps its folders as the source of
 # those copies, until the last such page is done.
@@ -1472,21 +1521,17 @@ function Invoke-Page([string]$path) {
         "ok: $($name): ran earlier in this run"
         return
     }
-    $parsed = Get-Page $path
-    if (-not (Get-Marked $parsed)) { throw "$name has no steps." }
-    $plan = Read-Plan $name $parsed
-    Test-Translation $path $parsed
+    $checked = Read-CheckedPage $path
+    $plan = $checked.Plan
     # A page with steps:e2e runs in the end-to-end tests it names, not here (design §13.1, V1d30, Q30-i).
-    $endToEnd = @($plan.Steps | Where-Object Kind -CEQ 'e2e')
+    $endToEnd = $checked.EndToEnd
     if ($endToEnd) {
-        Test-TranslationBlocks $path $parsed
         "skip: $($name): its steps run in the end-to-end tests $($endToEnd[0].Tests -join ', ')"
         $script:ran.Add($name) | Out-Null
         return
     }
     $source = $null
     if ($plan.After) {
-        Test-Translation $plan.After.Path $plan.After.Parsed
         # The Tutorial runs once in the run, and is reported as its own page, also when the list does not hold it.
         if (-not $script:sources.ContainsKey($plan.After.Name)) { Invoke-Page $plan.After.Path }
         $source = $script:sources[$plan.After.Name]
@@ -1650,6 +1695,27 @@ $script:wanted = @{}
 $script:sources = @{}
 $failed = $false
 $errors = [Collections.Generic.List[string]]::new()
+# -TranslationOnly makes for each listed page the checks of its text that a run makes before the page's steps, the image
+# digests and Read-CheckedPage, and runs nothing: no program, no folder, no container (Issue #586).
+if ($TranslationOnly) {
+    try {
+        $checkedPages = [Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal)
+        foreach ($path in $Page) {
+            if (-not $checkedPages.Add((Get-PageName $path))) {
+                "ok: $(Get-PageName $path): checked earlier in this run"
+                continue
+            }
+            Test-ImageDigest $path
+            [void](Read-CheckedPage $path)
+            "ok: $(Get-PageName $path): translation"
+        }
+    }
+    catch {
+        Write-Host "::error::$($_.Exception.Message)"
+        exit 1
+    }
+    exit 0
+}
 try {
     # Without -Docker, a page that runs the container CLI is skipped as a whole, and does not count as a page that names a
     # Tutorial (design §20.7, V1c4d2, review R1).
