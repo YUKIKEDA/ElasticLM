@@ -85,10 +85,12 @@ The routes are under `/v1/admin/` on the address in `listen` (see [elm-service c
 
 | What | ID |
 | --- | --- |
-| Products, features, policies, licenses, activations, trials, API keys, administrators, and sessions | A UUID of version 7, written in lowercase as 36 characters, such as `01960000-0000-7000-8000-000000000501`. A trial's ID is the ID of its trial license. |
+| Products, features, policies, licenses, activations, trials, API keys, administrators, and sessions | A UUID of version 7, written in lowercase as 36 characters, such as `01960000-0000-7000-8000-000000000501`. |
 | Cloud leases | 22 base64url characters, such as `Xk2bQ9rT4mVn8sLp0wZa1g`. The leases of `elm-server` have IDs of the same form. |
 | Audit rows | The row number `n`. |
 | Usage log files | The file name. |
+
+A trial's ID is the ID of its trial license.
 
 #### Authentication
 
@@ -144,8 +146,10 @@ Its `iss` and the claim that `oidc.subjectClaim` names (`sub` by default) name t
 ##### Notes on sessions
 
 - Requests other than `GET` and `HEAD` also need the header `X-ELM-CSRF: 1`.
-- An `Origin` header, when present, must be the origin of the admin UI.
-- The session ends after `session.idleMinutes` without a request or after `session.maxHours`.
+- On those requests, an `Origin` header, when present, must be the origin of the admin UI. `GET` and `HEAD` requests are not checked for it.
+- The session ends `session.maxHours` after the sign-in.
+- It also ends when no request comes for `session.idleMinutes`. The service writes the time of the last request at most once a minute, so the session can end up to 60 seconds earlier: between `session.idleMinutes` less 60 seconds and `session.idleMinutes` after the last request.
+- A request refused by the CSRF or origin check does not count as a request here.
 
 ##### How a credential is checked
 
@@ -160,7 +164,7 @@ Its `iss` and the claim that `oidc.subjectClaim` names (`sub` by default) name t
   - an ended session
 - A valid access token whose role claim maps to no role gets `403` with `ELM_FORBIDDEN`.
 - When the token's `iss` and its value of the `oidc.subjectClaim` claim are those of `bootstrapOwner` (the first administrator, named in [elm-service configuration](service-configuration.md#bootstrapowner)), the role is `owner` whatever the claim says.
-- A session request without the CSRF header, or from another origin, gets `403` with `ELM_FORBIDDEN`.
+- A session request other than `GET` and `HEAD` without the CSRF header, or with an `Origin` that is another origin, gets `403` with `ELM_FORBIDDEN`.
 
 #### Roles and permissions
 
@@ -184,7 +188,7 @@ Each route needs one permission, named `resource.action`. An administrator has a
 | `license.create` | Create licenses | ✓ | ✓ | | |
 | `license.update` | Change, suspend, resume, and extend licenses | ✓ | ✓ | | |
 | `license.revoke` | Revoke licenses | ✓ | ✓ | | |
-| `license.file` | Get the license file of an unbound license (one whose policy has `binding` `unbound`, which is not activated) | ✓ | ✓ | | |
+| `license.file` | Get the license file of an unbound license | ✓ | ✓ | | |
 | `signingkey.read` | Read the signing key's status | ✓ | ✓ | ✓ | ✓ |
 | `activation.read` | Read activations | ✓ | ✓ | ✓ | ✓ |
 | `activation.deactivate` | Deactivate a device as an administrator | ✓ | ✓ | ✓ | |
@@ -200,6 +204,8 @@ Each route needs one permission, named `resource.action`. An administrator has a
 | `session.read` | List admin UI sessions | ✓ | | | |
 | `session.revoke` | End admin UI sessions | ✓ | | | |
 
+An unbound license is one whose policy has `binding` `unbound`. It is not activated.
+
 A call without the permission gets `403` with `ELM_FORBIDDEN`, and the message names the permission.
 
 #### Request bodies
@@ -209,6 +215,7 @@ A call without the permission gets `403` with `ELM_FORBIDDEN`, and the message n
 - A body must be one JSON object. Each of these gets `400` with `ELM_MALFORMED`:
   - a body that is not JSON or not an object
   - a member of the wrong type
+  - a number written with a decimal point or an exponent (such as `2.0` or `1e2`), or one that does not fit in 64 bits (32 bits for `expiresInDays` of `POST /v1/admin/api-keys`)
   - nesting deeper than 8
   - a required member that is missing or `null`
   - a member given twice
@@ -235,7 +242,10 @@ Every list route answers a page: an object with `items`, an array of objects, an
 | Query parameter | Range and meaning |
 | --- | --- |
 | `limit` | Items on a page: 1 to 200. Default 50. |
-| `after` | Start after this item: the `next` of the previous page. Items are in ID order, which is the order of creation, unless the route says otherwise. An `after` that names no item still works: the page starts after its place in that order. |
+| `after` | Start after this item: the `next` of the previous page. |
+
+- Items are in ID order, which is the order of creation, unless the route says otherwise.
+- An `after` that names no item still works: the page starts after its place in that order.
 
 `next` is left out on the last page. A `limit` or `after` outside its form, or a query parameter given twice, gets `400` with `ELM_INVALID_ARGUMENT`.
 
@@ -258,7 +268,7 @@ An error is a problem response (RFC 9457) with the type `application/problem+jso
 | Status | Code | When |
 | --- | --- | --- |
 | 401 | `ELM_UNAUTHORIZED` | No valid credential. See [Authentication](#authentication). |
-| 403 | `ELM_FORBIDDEN` | The permission is missing, or the access token maps to no role, or the CSRF check of a session failed. |
+| 403 | `ELM_FORBIDDEN` | The permission is missing, or the access token maps to no role, or a session request other than `GET` and `HEAD` failed the CSRF or origin check. |
 | 413 | `ELM_PAYLOAD_TOO_LARGE` | The body is larger than 64 KiB (routes that read a body). |
 | 429 | `ELM_RATE_LIMITED` | A rate limit was reached. The answer has `Retry-After: 1`. |
 | 500 | `ELM_INTERNAL_ERROR` | The database failed. The reason is in the operational log ([Logs](logs.md#operational-log)). |
@@ -286,7 +296,7 @@ The call is still recorded in the audit log, with `ELM_MALFORMED` or `ELM_NETWOR
 - Every request is first limited per source address (an IPv4 address, or an IPv6 /64) by `rateLimit.perIp`.
 - An authenticated request is then also limited by `rateLimit.perKey`: per API key, or per administrator for an access token or a session.
 
-The checks run in this order: the limit per source, authentication, the limit per key, the permission, then the route itself. Authentication answers `401` for a credential that is not valid. It answers `403` with `ELM_FORBIDDEN`, before the limit per key, for an access token whose role claim maps to no role and for a session request that fails the CSRF or origin check.
+The checks run in this order: the limit per source, authentication, the limit per key, the permission, then the route itself. Authentication answers `401` for a credential that is not valid. It answers `403` with `ELM_FORBIDDEN`, before the limit per key, for an access token whose role claim maps to no role and for a session request other than `GET` and `HEAD` that fails the CSRF or origin check.
 
 ```mermaid
 flowchart TD
@@ -320,6 +330,8 @@ Every authenticated call writes one row to the audit log, reads and refusals inc
 
 - A call that ends without a whole answer writes its row too.
 - A call refused for a missing permission is written with `result` `ELM_FORBIDDEN`.
+- A call with an access token whose role claim maps to no role is written with `result` `ELM_FORBIDDEN`, too. It is also counted in the `auth.failed` row below.
+- A session request refused by the CSRF or origin check is written with `result` `ELM_FORBIDDEN`, too.
 - Calls without a valid credential are counted and written as one `auth.failed` row a minute.
 - Rate-limited calls are not written. The exception is a check of the audit log refused because another check runs (see [`POST /v1/admin/audit/verify`](#post-v1adminauditverify)): it is written, with `result` `ELM_RATE_LIMITED`.
 
@@ -545,8 +557,12 @@ Permission: `apikey.create`.
 | Name | Type | Required | Range and meaning |
 | --- | --- | --- | --- |
 | `name` | string | Yes | 1 to 64 characters. |
-| `permissions` | array of strings | Yes | 1 to 32 permissions from [Roles and permissions](#roles-and-permissions), counted before repeats are removed; one given twice is kept once. Each must be one the caller holds now. |
+| `permissions` | array of strings | Yes | 1 to 32 permissions from [Roles and permissions](#roles-and-permissions). |
 | `expiresInDays` | number | No | Days until the key expires: 1 to 365. Default 90; `null` is the default. |
+
+- `permissions` is counted before repeats are removed. A permission given twice is kept once.
+- Each permission must be one the caller holds now.
+- `expiresInDays` must be a whole number that fits in 32 bits, written without a decimal point or an exponent. Any other number gets `400` with `ELM_MALFORMED`.
 
 Answers `201` with an [API key](#api-key) that includes `key`. Keep the key: it is not shown again.
 
@@ -583,6 +599,7 @@ The answer:
 Errors:
 
 - `ELM_INVALID_ARGUMENT` (400) for a name, permission count, unknown permission, or `expiresInDays` out of range.
+- `ELM_MALFORMED` (400) for an `expiresInDays` that is not a whole number of 32 bits.
 - `ELM_FORBIDDEN` (403) for a permission the caller does not hold.
 
 Audit action: `apikey.create`.
@@ -1363,8 +1380,13 @@ Permission: `license.read`.
 | `productId` | Only licenses of this product. |
 | `policyId` | Only licenses of this policy. |
 | `state` | Only licenses in this state: `active`, `suspended`, `expired`, or `revoked`. |
-| `q` | Only licenses whose name contains this text: 1 to 100 characters without control characters. ASCII letters match in either case; `%` and `_` match only themselves. |
+| `q` | Only licenses whose name contains this text: 1 to 100 characters without control characters. See the notes below the table. |
 | `keyHash` | Only the license of this license key, given as a hash of the key. See the notes below the table. |
+
+`q`:
+
+- ASCII letters match in either case.
+- `%` and `_` match only themselves.
 
 `keyHash`:
 
@@ -2119,11 +2141,20 @@ Permission: `session.read`.
 | `limit`, `after` | See [Paging](#paging); `after` is a session ID. |
 | `adminId` | Only the sessions of this administrator. |
 
-Answers `200` with a page of [sessions](#session). The example comes from a service whose admin UI sign-in was off, so it has no session:
+Answers `200` with a page of [sessions](#session). In this example one administrator is signed in:
 
 ```json
 {
-  "items": []
+  "items": [
+    {
+      "id": "01960000-0000-7000-8000-000000000901",
+      "adminId": "01960000-0000-7000-8000-000000000001",
+      "createdAt": "2026-11-01T09:00:00Z",
+      "lastSeenAt": "2026-11-01T09:42:10Z",
+      "expiresAt": "2026-11-01T21:00:00Z",
+      "ip": "192.0.2.10"
+    }
+  ]
 }
 ```
 
@@ -2203,7 +2234,7 @@ Returns the state of the server.
 | `product` | string | The product ID (setting `product`). |
 | `license` | string | The server license ID. |
 | `licenseToken` | string | The token ID (`jti`) of the server license file in use: 22 base64url characters. |
-| `licenseExpires` | number | The server license's expiry, in Unix seconds; left out when it has none. |
+| `licenseExpires` | number | When the server license file in use expires: the `exp` of its license token, in Unix seconds. Left out when the token has none. See the note below the table. |
 | `key` | string | The server's key ID: the thumbprint of its own installation key. |
 | `recovering` | boolean | Whether the server is in its reclaim window after a start, in which clients reclaim their leases ([Floating licenses](../explanation/floating-licenses.md#restarts-and-reclaim)). |
 | `recoveryEnds` | number | When the reclaim window ends, in Unix seconds. |
@@ -2215,6 +2246,8 @@ Returns the state of the server.
 | `features[].inUse` | number | The seats held, borrows included. |
 | `features[].borrowed` | number | The seats held by borrows. |
 | `autoRefresh` | boolean | Whether the server renews its server license from `elm-service` itself, through the activation that `elm server activate` keeps. |
+
+`licenseExpires` is not always the license's own expiry. A file that `elm-service` issues to an activation expires at the earlier of two times: the policy's `tokenLifetime` after the file was issued, and the license's `expiresAt`. So `licenseExpires` can be earlier than the `expiresAt` of the [license](#license) in the `elm-service` administration API.
 
 Answers `200`:
 
@@ -2366,6 +2399,7 @@ The new file gets the checks of a start (see [License files and verification](..
 | `ELM_WRONG_INSTALLATION` | The license is bound to another installation key. |
 | `ELM_FINGERPRINT_UNAVAILABLE`, `ELM_FINGERPRINT_MISMATCH` | The machine fingerprints cannot be computed, or do not match the license. |
 | `ELM_INTERNAL_ERROR` | The borrow record cannot record the new license. |
+| `ELM_INTERNAL_ERROR` | The server is stopping. The license was not reloaded. |
 
 ### `POST /admin/v1/log/seal`
 

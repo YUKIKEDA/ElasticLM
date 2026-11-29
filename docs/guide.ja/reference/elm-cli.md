@@ -709,7 +709,11 @@ flowchart TD
   error: Set the license key in the environment variable ELM_LICENSE_KEY; input is not interactive.
   ```
 
-- キーを読むのは、コマンド自身の確認がすべて通ったあとだ。確認するのは、データフォルダー、`--service`（`elm server activate`）、`--out` とサーバーの状態（`elm server activate-request`）、サーバーのインストール鍵である。そのどれかで止まるときは、キーを尋ねない。
+- キーを読むのは、コマンド自身の確認がすべて通ったあとだ。そのどれかで止まるときは、キーを尋ねない。確認するのは次のものだ。
+  - データフォルダー
+  - `--service`（`elm server activate`）、または `--out` とサーバーの状態（`elm server activate-request`）
+  - サーバーのインストール鍵
+  - `--trust` か `ELM_TRUST_ROOT_KEYS` のルート公開鍵と、`--revoked` の鍵 ID
 - コマンドが知らない語（引数や `--key` で渡したライセンスキーなど）があると、何も読まず、何も送らずに、終了コード 2 で止まる。出す行は下のとおりで、`<command>` は `activate` か `activate-request` だ。この行は語を繰り返さないので、そこに打ったキーがエラー出力に出ることはない。
 
   ```text
@@ -722,7 +726,7 @@ flowchart TD
 flowchart TD
     Word{"コマンドが知らない語があるか？"}
     Word -->|"ある"| Unknown["終了コード 2 で止まる: An argument is not recognized"]
-    Word -->|"ない"| Checks["コマンド自身の確認: データフォルダー、--service か --out とサーバーの状態、インストール鍵"]
+    Word -->|"ない"| Checks["コマンド自身の確認: データフォルダー、--service か --out とサーバーの状態、インストール鍵、ルート公開鍵"]
     Checks -->|"確認で止まる"| NoAsk["キーを尋ねずに止まる"]
     Checks -->|"すべて通る"| Env{"ELM_LICENSE_KEY が設定されていて空でないか？"}
     Env -->|"はい"| UseEnv["値をそのまま使う"]
@@ -903,6 +907,13 @@ elm admin logout
 
 このコマンドにはオプションがない。
 
+- 保存したログインがなければ、標準出力に `Not signed in.` を書き、終了コード 0 で終わる。
+- ID プロバイダーが失効に `200` 以外の状態を返したときは、標準エラー出力に次の行を書き、そのあとは失効したときと同じように進む。
+
+  ```text
+  The identity provider answered <status> to the revocation; the login is removed all the same.
+  ```
+
 失効のリクエストが、[elm admin](#elm-admin) に挙げたどれかの形で失敗したとき、`elm admin logout` は次のように動く。
 
 1. `The refresh token was not revoked: ` のあとに、[elm admin](#elm-admin) に挙げた、その失敗の行を続けた 1 行を、`error:` を付けずに標準エラー出力に書く。
@@ -919,18 +930,23 @@ elm admin request <METHOD> <path> [--body <file>] [--url <url>]
 管理 API を 1 回呼び出す。
 
 - 成功したレスポンスの本文は標準出力に書く。本文が改行で終わらなければ、最後に改行を書く。空の本文では何も書かない。
-- それ以外のレスポンスの本文は標準エラー出力に書き、終了コード 1 で終わる。
+- それ以外のレスポンスでは、終了コード 1 で終わる。標準エラー出力に次の行を書き、そのあとにレスポンスの本文の先頭 64 KiB を書く。
+
+  ```text
+  error: the service answered <status>.
+  ```
 
 | オプションまたは引数 | 値 | 既定 | 必須 | 意味 |
 | --- | --- | --- | --- | --- |
 | `<METHOD>` | `GET`、`POST`、`PUT`、`PATCH`、`DELETE` | — | はい | 引数。HTTP メソッド |
 | `<path>` | `/v1/admin/` で始まるパス | — | はい | 引数。パス。クエリを含めてもよい。2,048 文字以内で、フラグメント、バックスラッシュ、`.` や `..` のセグメント、`%2e`、`%2f`、`%5c` を含まないこと |
-| `--body` | ファイルのパス | — | いいえ | `application/json` として送る JSON ファイル。64 KiB まで |
+| `--body` | ファイルのパス | — | いいえ | `application/json` として送る JSON ファイル。64 KiB まで。それより大きいファイルでは、何も送らずに終了コード 2 で止まる |
 | `--url` | `https` の URL、またはループバックアドレスの `http` の URL | `ELM_SERVICE_URL`、次に保存したログインの URL | いいえ | `elm-service` の URL |
 
 - `ELM_API_KEY` が設定されていればそれを使い、なければ保存したログインを使う。どちらもなければ、終了コード 2 で止まる。
 - リダイレクトはたどらない。
 - レスポンスのヘッダーが 100 秒のうちに届かなければタイムアウトする。
+- タイムアウトしたときと、リクエストがサービスに届かないときは、終了コード 3 で止まる。出す行は `error: The service cannot be reached:` で始まる。
 - 本文には全体の時間の上限がないので、大きなファイルも最後まで読める。
 
 本文のバイトが 100 秒のあいだ 1 つも届かなければ、それまでに届いた分を書いたあとで、次の行を出し、終了コード 3 で止まる。
@@ -962,12 +978,20 @@ elm offline process --url <url> --in <file> [--out <file>] [options]
 - `ELM_API_KEY` があるか、`--url` と同じオリジンへの `elm admin login` を保存してあれば、サービスの管理用の窓口に送る。
 - そうでなければ、公開の窓口に送る。
 
+サービスがファイルを断ったときは、終了コード 1 で終わり、レスポンスのエラーコードとメッセージを書く。レスポンスが problem 形式でなければ、コードは `?` になり、メッセージは空になる。
+
+```text
+error: <code>: <message>
+```
+
 リダイレクトはたどらない。下の場合は、コマンドは終了コード 3 で打ち切り、レスポンスファイルは書かない。
 
 | 場合 | コマンドが出す行 |
 | --- | --- |
+| サービスに届かない | `error: The service cannot be reached: <reason>` |
 | リクエストから 30 秒以内に、本文を含むレスポンスの全体が届かない | `error: The service cannot be reached: No whole answer came within 30 seconds.` |
 | HTTP の状態にかかわらず、レスポンスの本文が 256 KiB より大きい | `error: ELM_MALFORMED: The service's answer is larger than 262144 bytes.` |
+| リクエストへの成功のレスポンスに、発行したライセンスがない | `error: The service's answer is not an issued license.` |
 
 ## elm secret
 
@@ -1014,7 +1038,7 @@ elm log verify <files>... [options]
 | `--stream` | `usage`、`borrows` | `usage` | いいえ | 検証するログ。利用ログか借用の記録か |
 | `--trust` | ファイルのパス | `ELM_TRUST_ROOT_KEYS` | いいえ | 信頼するルート公開鍵のファイル。複数を指定するときは繰り返す |
 | `--revoked` | 鍵 ID | — | いいえ | 失効した鍵 ID。複数を指定するときは繰り返す |
-| `--license` | サーバーライセンスの ID | — | いいえ | 各ファイルに署名しているはずのサーバーライセンス（表の下を参照） |
+| `--license` | サーバーライセンスの ID | — | いいえ | 各ファイルに署名していなければならないサーバーライセンス（表の下を参照） |
 | `--json` | — | オフ | いいえ | 結果を JSON で書く |
 
 `--license` を指定すると、次のファイルはエラーになる。

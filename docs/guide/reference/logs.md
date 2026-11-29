@@ -4,7 +4,16 @@ sidebar_position: 5
 
 # Logs
 
-This page lists what ElasticLM's logs hold: the signed usage log of `elm-server` and `elm-service`, the signed borrow record of `elm-server`, and the hash-chained audit log of `elm-service`. It gives the files, the line and row formats, every event and action, and how to verify each log. It is for administrators who read, keep, or hand over these logs, and for anyone who checks them for tampering. What the signatures protect against, and what they do not, is in the [Security model](../explanation/security-model.md). The operational log, which is not signed, comes first.
+This page lists what ElasticLM's logs hold:
+
+- the signed usage log of `elm-server` and `elm-service`;
+- the signed borrow record of `elm-server`;
+- the hash-chained audit log of `elm-service`;
+- the operational log of both programs, which is not signed. It comes first.
+
+For each log it gives the files, the line and row formats, every event and action, and how to verify the log.
+
+It is for administrators who read, keep, or hand over these logs, and for anyone who checks them for tampering. What the signatures protect against, and what they do not, is in the [Security model](../explanation/security-model.md).
 
 ## Operational log
 
@@ -83,7 +92,7 @@ Messages of `elm-server`:
   The server reached its limit of <N> early returns in 30 days; early returns are refused at least until <time>.
   ```
 
-  - `<time>` is in the round-trip form, such as `2026-12-14T09:30:00.0000000+00:00`.
+  - `<time>` is in UTC, with seven digits after the seconds and the offset `+00:00`, such as `2026-12-14T09:30:00.0000000+00:00`.
   - It is written at the first refusal, then at the first refusal 30 days or more after the last warning.
   - The server keeps the time of the last warning in memory only. So after a restart, while the limit still holds, the first refusal writes the warning again.
 - A failed cleanup.
@@ -120,6 +129,11 @@ Messages of `elm-service`:
 - A refused request proof, with the check that failed, as on `elm-server` (`A request proof was refused (<route>): <reason>`), for the routes of devices, `POST /v1/offline`, and `POST /v1/admin/offline`.
 - A request to a route of devices or to `POST /v1/offline` whose body could not be read, as on `elm-server` (`A device request (<route>) could not be read (<status>); the connection was closed.`).
 - At the `Debug` level, why an access token was refused, as `An access token was refused: <reason>` (see [Refused access tokens](#refused-access-tokens)).
+- Keys of the identity provider that cannot be read when the service checks an access token, as this warning (event 13):
+
+  ```text
+  The identity provider's keys cannot be read: <reason>
+  ```
 
 ### Entries that are not written
 
@@ -224,9 +238,12 @@ The usage log records leases, borrows, refusals, and events of the program that 
 
 | Program | When | Files | Setting |
 | --- | --- | --- | --- |
-| `elm-server` | Always | `<name>-<UTC time>.jsonl` beside the path in `log.usage` (environment variable `ELM_LOG_USAGE`); the default `usage.jsonl` gives `usage-<UTC time>.jsonl` | `log.usage`. A relative path is under the server's data folder (`dataDirectory`). |
-| `elm-service` | Only on a node with `usageLog.directory` set | `usage-<node>-<UTC time>.jsonl` in that folder | `usageLog.directory` (`ELM_USAGELOG_DIRECTORY`); the node name is `node.name` (`ELM_NODE_NAME`). |
+| `elm-server` | Always | `<name>-<UTC time>.jsonl` beside the path in `log.usage` | `log.usage` (`ELM_LOG_USAGE`) |
+| `elm-service` | Only on a node with `usageLog.directory` set | `usage-<node>-<UTC time>.jsonl` in that folder | `usageLog.directory` (`ELM_USAGELOG_DIRECTORY`) |
 
+- On `elm-server`, `<name>` is the file name of `log.usage` without its extension. The default `usage.jsonl` gives `usage-<UTC time>.jsonl`.
+- A relative path in `log.usage` is under the server's data folder (`dataDirectory`).
+- On `elm-service`, `<node>` is the node name, `node.name` (`ELM_NODE_NAME`).
 - On `elm-service`, each node has one chain. The node also holds `usage-<node>.lock` while it writes.
 - The UTC time in a name has the form `yyyyMMddTHHmmssfffZ`, for example `usage-20270125T093000123Z.jsonl`. Names sort in time order: a new file is never named before the newest one, even when the clock went back.
 - A new file starts at each start and at each new UTC day.
@@ -246,7 +263,9 @@ The usage log records leases, borrows, refusals, and events of the program that 
     ```
 
     It still verifies the file when the file's own path is given.
-  - A file of the log renamed to such a name goes unverified in a folder, as a deleted file would. Renaming hides no more than deleting does: only the newest files can drop out this way, as when they are deleted. A file renamed in the middle breaks the link of the file after it, which `elm log verify` reports as an error.
+  - A file of the log renamed to such a name goes unverified in a folder, as a deleted file would.
+    - Renaming hides no more than deleting does: only the newest files can drop out this way, as when they are deleted.
+    - A file renamed in the middle breaks the link of the file after it, which `elm log verify` reports as an error.
 - No file name comes after the time `99991231T235959999Z`. When the newest file has that time in its name, the program does not start. The error says that the usage log cannot be written, and ends with:
 
   ```text
@@ -321,7 +340,7 @@ flowchart LR
 | `chain.start` | First line of a file that continues the chain of the previous file | `stream` (`usage`); `prev`: `file` (the previous file's name: the newest file of the log before this one) and `auth` (the SHA-256 of its last `auth` line, base64url); `prev` is left out when there is no previous file; then the key members below. |
 | `chain.reset` | First line of a file whose chain cannot continue: the previous file cannot be read, has no signature in its last 1 MiB, or a write failed | `stream` (`usage`); `prev` (see the notes below the table); `reason`; then the key members below. |
 | `key.changed` | `elm-server` only, when the server license changes while it runs | `license` (the new server license file), `key` (the new public key, as a JWK). The next signature is still made with the old key; later ones use the new key. |
-| `auth` | At five points; see the notes below the table | `sig`: an `elm-log+jws` token. |
+| `auth` | At six points; see the notes below the table | `sig`: an `elm-log+jws` token. |
 
 Notes on `chain.reset`:
 
@@ -337,6 +356,7 @@ Notes on `chain.reset`:
 Notes on `auth`: an `auth` line is written
 
 - after the first lines of each file;
+- right after a `key.changed` line;
 - after every 100 lines;
 - every 60 seconds when lines are pending;
 - before a file is closed;
@@ -351,6 +371,7 @@ The `reason` of a `chain.reset` names a file by its name, without its folder. Th
 | `the previous file <name> cannot be read` | The previous file cannot be opened or read. |
 | `no signature was found at the end of the previous file <name>` | The last 1 MiB of the previous file holds no `auth` line. |
 | `a write to <name> failed` | A line or a signature could not be written to the file `<name>`; the next write started this file. See the notes below the table. |
+| `the broken record <name> was set aside by the operator` | Borrow record only: the server was started with `--set-aside-broken-records` and set the file `<name>` aside. |
 
 Notes on `a write to <name> failed`:
 
@@ -396,7 +417,7 @@ Lease lines carry `lic` (the server license ID), `feat` (the feature), `n` (the 
 | `lease.expired` | A lease expires without renewal | `lic`, `feat`, `n`, `key`, `lease` |
 | `borrow.expired` | A borrow reaches its end | `lic`, `feat`, `n`, `key`, `lease` |
 | `lease.reclaimed` | A client reclaims a lease after a server restart | `lic`, `key`, `lease`, `cloneFlagged` |
-| `lease.denied` | Refused acquisitions, renewals, reclaims, and early returns, counted every 60 seconds and at stop | `feat` (see the notes below the table), `code`, `count` |
+| `lease.denied` | Refused acquisitions, renewals, reclaims, and early returns, and refused releases of leases stopped as clones, counted every 60 seconds and at stop | `feat` (see the notes below the table), `code`, `count` |
 | `admin.denied` | Administration requests without the right token, counted every 60 seconds and at stop | `code` (`ELM_UNAUTHORIZED`), `count` |
 | `admin.action` | An administration request with the right token | `action`, `target`, `result` (see the notes below the table) |
 | `server.started` | The server starts | `lic`, `key` (here the server's key ID: the thumbprint of the server's own installation key, not a client's), `borrows` (the borrows restored) |
@@ -408,7 +429,7 @@ Lease lines carry `lic` (the server license ID), `feat` (the feature), `n` (the 
 Notes on the members:
 
 - `feat` of `lease.denied`:
-  - for an early return, the feature of the lease;
+  - for an early return, or a release refused with `ELM_CLONE_DETECTED`, the feature of the lease;
   - for an acquisition, the feature asked for when the server license grants it.
 - `admin.action`:
   - `action` is `status`, `leases`, `release`, `reload`, or `seal`.
@@ -419,7 +440,17 @@ A refusal line counts one kind (feature and code) for the period. Up to 100 kind
 
 ### Events of `elm-service`
 
-Lease lines carry `lic` (the license ID), `prd` (the product's `code`, the product ID that apps and license files use, such as `acme-cad`; not the product's `id` in the administration API), `feat`, `n` (the seats), `key` (the thumbprint of the device's installation key), and `lease`. `exp` is the lease's expiry in Unix seconds. `code` holds an error code name; see [Error codes](error-codes.md). License keys are never written. Activations, administration, and clone detection are in the audit log, not here.
+Lease lines carry these members:
+
+- `lic`: the license ID.
+- `prd`: the product's `code`, the product ID that apps and license files use, such as `acme-cad`. It is not the product's `id` in the administration API.
+- `feat`: the feature.
+- `n`: the seats.
+- `key`: the thumbprint of the device's installation key.
+- `lease`: the lease ID.
+- `exp`: the lease's expiry in Unix seconds.
+
+`code` holds an error code name; see [Error codes](error-codes.md). License keys are never written. Activations, administration, and clone detection are in the audit log, not here.
 
 | Type | Written when | Members |
 | --- | --- | --- |
@@ -444,9 +475,12 @@ elm log verify <files or folders>... [--product <ID>] [--node <name>] [--stream 
 
 Every option is listed in [`elm log verify`](elm-cli.md#elm-log-verify). For the usage log:
 
-- Give the log files, or folders of them. Files are verified in name order, oldest first. A folder stands for the files of the stream in it.
+- Give the log files, or folders of them. Files are verified in name order, oldest first.
+- A folder stands for the files named `usage-<UTC time>.jsonl` in it, or with `--node`, `usage-<node>-<UTC time>.jsonl`. A folder does not find these files:
+  - The files of `elm-service` without `--node`. When the folder holds no other usage log file, the error is `No usage log file was found; for elm-service's files, add --node <name>.`
+  - The files of an `elm-server` whose `log.usage` has another name than `usage`, such as `server-<UTC time>.jsonl` for `server.jsonl`. Give the paths of those files instead.
 - `--product` is needed for the log of `elm-server`, not for that of `elm-service`.
-- `--node` picks a node's `usage-<node>-*.jsonl` files in folders of `elm-service`'s usage logs. It is not allowed with file paths.
+- `--node` picks a node's `usage-<node>-<UTC time>.jsonl` files in folders of `elm-service`'s usage logs. It is not allowed with file paths.
 - `--license` names the server license that must have signed each file.
   - A file passes only when every server license whose key signed its lines is that one.
   - A server that reloads a server license with another ID while it runs goes on in the same file with the new key. So such a file holds two IDs and passes with neither.
@@ -514,11 +548,22 @@ Errors:
 - A `digest` or line count that does not match, a break in `prev` or `n`, or no old-key signature after `key.changed`.
 - A missing or cut file between files.
   - Before a file that starts with `chain.reset`, this covers a previous file that was deleted, or another file renamed to its name: the `chain.reset` line names the previous file and the hash of its first `auth` line.
-  - The message is one of these, where `<name>` is the file the first line names, or `nothing` when it names none:
+  - For a file that starts with `chain.start` or `chain.reset`, when the first line names another file than the one before it. `<name>` is the file that the first line names, or `nothing` when it names none:
 
     ```text
     The file follows '<name>', not '<previous file>': a file is missing.
+    ```
+
+  - For a file that starts with `chain.reset`, when the previous file's first `auth` line is not the one the `chain.reset` line names:
+
+    ```text
     The file follows another file named '<previous file>': that file was replaced or cut.
+    ```
+
+  - For a file that starts with `chain.start`, when the previous file's last `auth` line is not the one that the `chain.start` line names, or the previous file cannot be read or does not start with a chain line:
+
+    ```text
+    The link to '<previous file>' does not match its last signature: that file was cut or changed.
     ```
 
 - A file that continues with another key than the previous file's last key, under another license.
@@ -552,7 +597,7 @@ A borrowed client is away from the network and cannot reclaim its lease after a 
 - A new file starts:
   - at each start;
   - when the server's timer, which runs once a minute, first runs on a new UTC day;
-  - when that timer first runs after the file holds 1,000 `borrow.started` and `borrow.returned` lines written as borrows and returns happened. The lines a file copied when it started are not counted.
+  - when that timer first runs after the file holds 1,000 event lines written as they happened: `borrow.started`, `borrow.returned`, and `leases.until`. The lines a file copied when it started are not counted.
 
 - Because of these triggers, the borrows and returns of up to the first minute of a day can be in the file of the day before, and a day can have several files.
 - After the chain line and its signature, a new file copies the borrows that have not expired and the early returns of the last 30 days. So the newest file alone holds the whole state.
@@ -588,7 +633,7 @@ The lines are JSON Lines, and every line starts with `type` and `ts` (Unix secon
   ```
 
   The next line starts a new file with `chain.reset`.
-- After `--set-aside-broken-records`, the next file starts with `chain.reset` whose `reason` names the file that was set aside.
+- After `--set-aside-broken-records`, the next file starts with `chain.reset` whose `reason` names the file that was set aside: `the broken record <name> was set aside by the operator`.
 
 #### Lines after the last `auth` line
 
@@ -613,7 +658,9 @@ A stop right after a write can leave event lines after the last `auth` line. At 
 | `id` | The lease ID of the returned borrow. |
 | `key` | The thumbprint of the client's installation key that borrowed it. |
 | `at` | The time of the return, or of the stop, in Unix seconds. |
-| `until` | The latest time at which a lease issued so far under an earlier license or by an earlier run can be valid, in Unix seconds. The reclaim window after the next start lasts at least until then, unless every feature's seats are taken again earlier. |
+| `until` | The latest time at which a lease issued so far under an earlier license or by an earlier run can be valid, in Unix seconds. See the note below the table. |
+
+The reclaim window after the next start does not end before `until`, unless every feature's seats are taken again earlier. [At start](#at-start) gives when it ends.
 
 For example, an early return (fake values):
 
@@ -660,8 +707,10 @@ The options, the output, the exit codes, and the errors and warnings are those o
 
 ### What is recorded
 
-- Every authenticated call of the administration API, reads and refusals included, with the action of the call, also when the call ends without a whole answer. A successful `GET /v1/admin/me` writes no row, and neither does a request that the web server refuses before the service reads it, such as a path with a percent-encoded NUL character (see [Errors](administration-api.md#errors)).
-- Calls without valid authentication, counted and written as one `auth.failed` row a minute.
+- Every authenticated call of the administration API, reads and refusals included, with the action of the call, also when the call ends without a whole answer.
+  - A successful `GET /v1/admin/me` writes no row.
+  - Neither does a request that the web server refuses before the service reads it, such as a path with a percent-encoded NUL character (see [Paths and methods](administration-api.md#paths-and-methods)).
+- Calls without valid authentication, counted and written as one `auth.failed` row a minute. A call with an access token whose role claim maps to no role is counted there too, besides its own row.
 - Admin UI sign-ins, sign-outs, and session changes.
 - From devices: activations, deactivations, trials, and detected clones. Token refreshes and refused device requests are not recorded.
 
@@ -676,12 +725,19 @@ Secrets, such as API keys, are never written.
 | `actorType` | `apikey`, `oidc`, `system`, or `installation`. |
 | `actorId` | For `apikey`, the API key ID. For `oidc`, the administrator's ID. For `system`, `setup` or `auth`. For `installation`, the thumbprint of the device's installation key. |
 | `action` | The action, from the table below. |
-| `target` | What the action acted on, such as a license, activation, or lease ID, or a usage log file name; or `null`. An ID is written as the service parsed it, not as the path spelled it: a UUID in lowercase. An ID in the path that is not in the form of an ID, and a usage log file name that the node does not have, give `null`. |
+| `target` | What the action acted on, or `null`. See the notes below the table. |
 | `result` | `ELM_OK`, or the error code name of the refusal (see [Error codes](error-codes.md)). For a call that ended without a whole answer, see the notes below the table. |
 | `ip` | The source address, or `null`. |
 | `detail` | A JSON object with the action's details, or `null`. |
 | `prev` | The hash of the previous row (32 bytes). |
 | `hash` | The hash of this row (32 bytes). The administration API returns `prev` and `hash` in base64url. |
+
+Notes on `target`:
+
+- It is the ID of what the action acted on, such as a license, activation, lease, or session ID, or a usage log file name.
+- For a successful `usagelog.list` or `usagelog.seal`, it is the name of the node that answered (`node.name`).
+- An ID is written as the service parsed it, not as the path spelled it: a UUID in lowercase.
+- An ID in the path that is not in the form of an ID, and a usage log file name that the node does not have, give `null`.
 
 Notes on `result`:
 
@@ -747,8 +803,14 @@ Notes on `result`:
 | `lease.list` | `GET /v1/admin/licenses/{id}/leases`. |
 | `lease.release` | `DELETE /v1/admin/leases/{id}`; `detail` has `licenseId`, `feature`, `seats`. |
 | `usagelog.list` | `GET /v1/admin/usage-log/files`. |
-| `usagelog.get` | `GET /v1/admin/usage-log/files/{name}`. For a download that began, `detail` is `{"sent": ..., "size": ...}`: the bytes handed to the answer and the length the file had when the download began. `sent` equals `size` for a whole download; for one that ended early, it is the most that the caller can have received. |
+| `usagelog.get` | `GET /v1/admin/usage-log/files/{name}`. For a download that began, `detail` is `{"sent": ..., "size": ...}`; see the notes below the table. |
 | `usagelog.seal` | `POST /v1/admin/usage-log/seal`. |
+
+`detail` of `usagelog.get`:
+
+- `sent` is the bytes handed to the answer.
+- `size` is the length the file had when the download began.
+- `sent` equals `size` for a whole download. For one that ended early, `sent` is the most that the caller can have received.
 
 A call refused for a missing permission is recorded with its action, `result` `ELM_FORBIDDEN`, and `detail` `{"permission": ...}`. When the connection was closed before that answer could be written, `result` is `ELM_NETWORK_ERROR`, with the same `detail`.
 
