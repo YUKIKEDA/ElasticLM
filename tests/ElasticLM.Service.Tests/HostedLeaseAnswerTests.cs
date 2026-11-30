@@ -610,8 +610,9 @@ public sealed class HostedLeaseAnswerTests
     /// Steps:
     /// - Move the clock 1200 s (the renewal, a third of the hour); once it is Retrying, make the relay fail the next 16
     ///   renewals with HttpRequestError.Unknown, as for a connection cut after the request was written; then move the clock
-    ///   5 s at a time until the lease is no longer Retrying. The retries come 15 s, 30 s, and then every 60 s after each
-    ///   failure, so a step wakes one at most.
+    ///   to each retry in turn, 15 s, 30 s, and then 60 s after each failure, until the lease is no longer Retrying
+    ///   (<see cref="RenewalRetries"/>). After each move the clock stands still until the client has ended that renewal, so
+    ///   the 30-second time limit ends none that reached the service.
     ///
     /// Expected:
     /// - The relay lost one answer and failed 16 renewals. The last renewal's body is {"seq":1,"retry":[the jti of the lost
@@ -631,14 +632,11 @@ public sealed class HostedLeaseAnswerTests
         LicenseClient client = HostedLeaseClientTests.Client(test, service, key, test.FilePath("client"), wrap: relay.Over);
         Lease lease = Acquired(await client.AcquireLeaseAsync("core", cancellationToken: TestContext.Current.CancellationToken));
 
-        test.Time.Advance(TimeSpan.FromSeconds(1200));
-        await TestService.WaitForAsync(() => Task.FromResult(lease.State == LeaseState.Retrying));
+        using var retries = new RenewalRetries(client, test.Time, relay);
+        await retries.RenewAsync(TimeSpan.FromSeconds(1200));
+        Assert.Equal(LeaseState.Retrying, lease.State);
         relay.FailNextRenewals = 16;
-        for (int i = 0; i < 480 && lease.State == LeaseState.Retrying; i++)
-        {
-            test.Time.Advance(TimeSpan.FromSeconds(5));
-            await Task.Delay(20, TestContext.Current.CancellationToken);
-        }
+        await retries.UntilSettledAsync(lease);
 
         string lost = Assert.Single(relay.LostRenewals());
         string[] failed = relay.FailedRenewals();
@@ -665,8 +663,10 @@ public sealed class HostedLeaseAnswerTests
     ///
     /// Steps:
     /// - Move the clock 1200 s (the renewal, a third of the hour); once the relay holds it, 30 s (its time limit), so that
-    ///   the lease is Retrying; then 5 s at a time until the lease is no longer Retrying. Each held renewal ends 30 s after
-    ///   it was sent; the retries come 15 s, 30 s, and then every 60 s after each failure, so a step wakes one at most.
+    ///   the lease is Retrying; then to each retry in turn, 15 s, 30 s, and then 60 s after each failure, and 30 s more
+    ///   once the relay holds the retry, until the lease is no longer Retrying (<see cref="RenewalRetries"/>). After each
+    ///   move the clock stands still until the relay holds the retry or the client has ended it, so the 30-second time
+    ///   limit ends no renewal that reached the service.
     ///
     /// Expected:
     /// - The relay held 16 renewals and lost one answer. The last renewal's body is {"seq":1,"retry":[the jti of the lost
@@ -686,15 +686,10 @@ public sealed class HostedLeaseAnswerTests
         LicenseClient client = HostedLeaseClientTests.Client(test, service, key, test.FilePath("client"), wrap: relay.Over);
         Lease lease = Acquired(await client.AcquireLeaseAsync("core", cancellationToken: TestContext.Current.CancellationToken));
 
-        test.Time.Advance(TimeSpan.FromSeconds(1200));
-        await TestService.WaitForAsync(() => Task.FromResult(relay.HeldRenewals().Length == 1));
-        test.Time.Advance(TimeSpan.FromSeconds(30));
-        await TestService.WaitForAsync(() => Task.FromResult(lease.State == LeaseState.Retrying));
-        for (int i = 0; i < 480 && lease.State == LeaseState.Retrying; i++)
-        {
-            test.Time.Advance(TimeSpan.FromSeconds(5));
-            await Task.Delay(20, TestContext.Current.CancellationToken);
-        }
+        using var retries = new RenewalRetries(client, test.Time, relay);
+        await retries.RenewAsync(TimeSpan.FromSeconds(1200));
+        Assert.Equal((LeaseState.Retrying, 1), (lease.State, relay.HeldRenewals().Length));
+        await retries.UntilSettledAsync(lease);
 
         string lost = Assert.Single(relay.LostRenewals());
         Assert.Equal(16, relay.HeldRenewals().Length);
