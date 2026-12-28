@@ -1290,7 +1290,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit 1 }
 
       # Kept until the owner approves publish and pages (the action's default is one day; design §20.7).
-      - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
+      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         with:
           path: website/build
           retention-days: 7
